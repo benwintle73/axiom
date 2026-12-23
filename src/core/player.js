@@ -41,8 +41,8 @@ export class Player {
     this.dodgeT = (this.dodgeT || 0) - dt; this.dodgeWait = (this.dodgeWait || 0) - dt; if (ctl && I.dodge) this.dodge(fx, fz);
     const wantC = ctl && (this.crouchToggle || I.has('ControlLeft'));
     let c = damp(this.crouch, wantC ? 1 : 0, 13, dt); const nh = 1.78 - c * 0.62; if (c < this.crouch && physics.blockedAt(this.pos.x, this.pos.z, this.pos.y + 0.4, this.radius * .9, nh - 0.4)) c = this.crouch; this.crouch = c; this.height = 1.78 - c * 0.62;
-    this.sprinting = !!(ctl && I.has('ShiftLeft') && fz > 0.5 && this.ads < 0.3 && !this.noSprint); if (this.sprinting) this.crouchToggle = false;
-    const sp = (this.sprinting ? 6.3 : 4.1) * (1 - this.crouch * 0.48) * (1 - this.ads * 0.42) * this.moveScale;
+    this.sprinting = !!(ctl && I.has('ShiftLeft') && fz > 0.5 && this.ads < 0.3 && !this.noSprint && !(this.load < 1)); if (this.sprinting) this.crouchToggle = false;
+    const sp = (this.sprinting ? 6.3 : 4.1) * (1 - this.crouch * 0.48) * (1 - this.ads * 0.42) * this.moveScale * (this.load ?? 1);
     const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), tx = (fx * cs - fz * sn) * sp, tz = (-fx * sn - fz * cs) * sp;
     const k = this.grounded ? (moving ? 12 : 15) : 2.2; this.vel.x = damp(this.vel.x, tx, k, dt); this.vel.z = damp(this.vel.z, tz, k, dt);
     if (this.dodgeT > 0) { const v = 4 + 26 * this.dodgeT; this.vel.x = this.dodgeX * v; this.vel.z = this.dodgeZ * v; }

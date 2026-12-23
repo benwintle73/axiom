@@ -14,7 +14,7 @@ const T = {
   flood: { I: 420, o: 58, i: 30, r: 46, sh: 2, rad: .34, near: .6 }, work: { I: 95, o: 50, i: 18, r: 30, sh: 1, rad: .26 }, strip: { I: 26, o: 74, i: 40, r: 16, sh: 1, rad: .1 }, wall: { I: 34, o: 80, i: 30, r: 17, sh: 0, rad: .14 },
 };
 // Zones that can be seen from one another share one set of shadow maps and one pair of looks: see looks.js. split: z of the doorway between the two.
-export function groupsOf() { return [{ zones: ['lobby', 'avenue'], split: 28, door: { x: -3.4, hx: 1.8, h: 3.2 } }, { zones: ['arcade', 'plaza'], split: -98, door: { id: 'shutter', x: 2, h: 3 } }, { zones: ['metro'], split: -1e4 }, { zones: ['platform'], split: -1e4 }]; }
+export function groupsOf(layout) { return layout?.groups || [{ zones: ['lobby', 'avenue'], split: 28, door: { x: -3.4, hx: 1.8, h: 3.2 } }, { zones: ['arcade', 'plaza'], split: -98, door: { id: 'shutter', x: 2, h: 3 } }, { zones: ['metro'], split: -1e4 }, { zones: ['platform'], split: -1e4 }]; }
 // where a searchlight points at time t (seconds). `sweep` = [x half width, z half width, x speed, z speed] around the anchor's target
 export function sweepAt(l, t, o) { const s = l.sweep, x = l.t[0] + Math.sin(t * s[2] + s[0]) * s[0] - l.p[0], y = l.t[1] - l.p[1], z = l.t[2] + Math.sin(t * s[3] + 1.3) * s[1] - l.p[2], n = Math.hypot(x, y, z); o[0] = x / n; o[1] = y / n; o[2] = z / n; return o; }
 export function buildLights(layout) {
@@ -56,6 +56,6 @@ export function gridsOf(layout) {
 export const KEY = { az: 0, el: .2, wide: .75, high: .2 };
 export const keyDir = () => { const c = Math.cos(KEY.el); return [Math.sin(KEY.az) * c, Math.sin(KEY.el), -Math.cos(KEY.az) * c]; }; // azimuth from north (-Z), east positive
 export const MOON = [.456, .743, -.489]; // towards the moon: north-east, high enough to reach half of the road
-export const giFile = () => 'textures/render_gi.bin';
+export const giFile = L => `textures/render_gi${L.id > 1 ? L.id : ''}.bin`;
 // hashes the inputs only (no trig results), so node and every browser agree
 export function lightHash(layout) { let h = 2166136261; const s = JSON.stringify([layout.boxes.map(b => [b.kind, b.x, b.y, b.z, b.hx, b.hy, b.hz, b.yaw, !!b.see]), layout.lights, layout.doors ? Object.values(layout.doors).map(d => [d.id, d.x, d.z]) : 0, T, gridsOf(layout), KEY, 8]); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }

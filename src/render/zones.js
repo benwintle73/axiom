@@ -8,7 +8,7 @@ export function createZones(G, U, { set, sky }) {
   const { layout } = G, groups = set.groups, objs = {}, outdoor = id => !layout.zones.find(z => z.id === id).indoor;
   G.level.group.traverse(o => { const m = /^zone_([a-z]+)/.exec(o.name); if (m) (objs[m[1]] ||= []).push(o); });
   const two = ['uSkyC', 'uAmbC', 'uMixC', 'uRoomC', 'uFogC'].map(k => U[k].value), fr = new THREE.Frustum(), m4 = new THREE.Matrix4(), box = new THREE.Box3(), clone = l => mixLook(l, l, 0);
-  let cur = -1, soft = false, fade = 1; const old = [clone(LOOKS.avenue), clone(LOOKS.avenue)], eye = clone(LOOKS.avenue), tA = {}, tB = {}, key = [0, 0, 0];
+  let cur = -1, soft = false, fade = 1; const old = [clone(LOOKS[layout.zones[0].id]), clone(LOOKS[layout.zones[0].id])], eye = clone(LOOKS[layout.zones[0].id]), tA = {}, tB = {}, key = [0, 0, 0];
   G.events.on('ride:move', () => { soft = true; });
   const zoneOf = p => layout.zones.find(q => p.x >= q.x0 - 30 && p.x <= q.x1 + 30 && p.z >= q.z0 && p.z < q.z1) || layout.zones[0];
   const write = (l, i) => { const o = i * 4, [S, M, X, F, D] = two; for (let k = 0; k < 3; k++) { S[o + k] = l.sky[k]; M[o + k] = l.amb[k]; F[o + k] = l.room[k]; } M[o + 3] = l.env; F[o + 3] = l.vol; X[o] = l.out; X[o + 1] = l.gloss; D.set(l.fog, o); };

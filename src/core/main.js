@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { Events } from './events.js'; import { Physics } from './physics.js'; import { Input } from './input.js'; import { Player } from './player.js'; import { Combat } from './combat.js'; import { BlackoutMission } from './mission_blackout.js'; import { Story } from './story.js'; import { Axiom } from './axiom.js'; import { Emp } from './emp.js'; import { Hud } from './hud.js'; import { Touch, isTouch } from './touch.js'; import { Pad } from './gamepad.js'; import { Assist } from './assist.js'; import { layout } from '../level/layout.js';
-import { createLevel } from '../level/level.js'; import { createLighting } from '../render/lighting.js'; import { createWeapons } from '../weapons/weapons.js'; import { createEnemies } from '../enemies/enemies.js'; import { createAudio } from '../audio/audio.js';
-const Q = new URLSearchParams(location.search), TEST = window.__TEST || Q.has('test'), $ = s => document.querySelector(s);
+import { Events } from './events.js'; import { Physics } from './physics.js'; import { Input } from './input.js'; import { Player } from './player.js'; import { Combat } from './combat.js'; import { Story } from './story.js'; import { Axiom } from './axiom.js'; import { Emp } from './emp.js'; import { Hud } from './hud.js'; import { Touch, isTouch } from './touch.js'; import { Pad } from './gamepad.js'; import { Assist } from './assist.js'; import { People } from './people.js'; import { Hack } from './hack.js'; import { CHAPTERS, LAST, progress } from '../chapters.js';
+import { createLighting } from '../render/lighting.js'; import { createWeapons } from '../weapons/weapons.js'; import { createEnemies } from '../enemies/enemies.js'; import { createAudio } from '../audio/audio.js';
+const Q = new URLSearchParams(location.search), TEST = window.__TEST || Q.has('test'), $ = s => document.querySelector(s), N = CHAPTERS[Q.get('chapter')] ? +Q.get('chapter') : 1, CH = CHAPTERS[N];
+const { layout, createLevel, Mission } = await CH.load();
 const store = { get() { try { return JSON.parse(localStorage.axiom || '{}'); } catch { return {}; } }, set(v) { try { localStorage.axiom = JSON.stringify(v); } catch { } } };
-const G = window.__G = { THREE, TEST, events: new Events(), layout, time: { t: 0, dt: 0, raw: 0, scale: 1 }, settings: { sens: 1, fov: 78, volume: .8, invertY: false, quality: 'auto', showFps: false, stick: 1, rumble: true, ...store.get() }, assetBase: new URL('../../assets/', import.meta.url).href };
+const G = window.__G = { THREE, chapter: N, TEST, events: new Events(), layout, time: { t: 0, dt: 0, raw: 0, scale: 1 }, settings: { sens: 1, fov: 78, volume: .8, invertY: false, quality: 'auto', showFps: false, stick: 1, rumble: true, ...store.get() }, assetBase: new URL('../../assets/', import.meta.url).href };
 // Phones get half-size textures, 24 kHz sound, smaller shadow maps and start on the low tier.
 if (G.mobile = isTouch()) { document.documentElement.classList.add('touch'); THREE.DefaultLoadingManager.setURLModifier(u => u.replace(/\/assets\/(textures|models)\/([^/]+\.(webp|jpg))$/, '/assets/mobile/$1/$2')); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { } }
 if (Q.get('q')) G.settings.quality = Q.get('q');
@@ -14,16 +15,16 @@ async function boot() {
   G.viewScene = new THREE.Scene(); G.viewCamera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, .01, 10);
   G.physics = new Physics(); G.physics.bounds = layout.bounds; for (const b of layout.boxes) G.physics.add(b); G.physics.build();
   G.input = new Input(canvas); G.player = new Player(G); G.combat = new Combat(G);
-  prog(.05, layout.name); G.level = await createLevel(G, f => prog(.05 + f * .4, 'Downtown'));
+  prog(.05, layout.name); G.level = await createLevel(G, f => prog(.05 + f * .4, CH.place));
   prog(.45, 'Lights'); G.lighting = await createLighting(G); prog(.6, 'Weapons'); G.weapons = await createWeapons(G); prog(.75, 'Machines'); G.enemies = await createEnemies(G); prog(.88, 'Sound'); G.audio = await createAudio(G);
-  G.emp = new Emp(G); G.axiom = new Axiom(G); G.story = new Story(G); G.mission = new BlackoutMission(G, layout); G.hud = new Hud(G); G.assist = new Assist(G); G.pad = new Pad(G); if (G.mobile) G.touch = new Touch(G); G.player.spawn(layout.start.p, layout.start.yaw);
+  G.emp = new Emp(G); G.axiom = new Axiom(G); G.story = new Story(G); G.people = new People(G); G.hack = new Hack(G); G.folk = await layout.folk?.(G); G.mission = new Mission(G, layout); G.hud = new Hud(G); G.assist = new Assist(G); G.pad = new Pad(G); if (G.mobile) G.touch = new Touch(G); G.player.spawn(layout.start.p, layout.start.yaw);
   prog(.95, 'Compiling shaders'); await G.lighting.warmup?.(f => prog(.95 + f * .05, 'Compiling shaders')); prog(1, 'Ready');
   addEventListener('resize', resize); resize(); ui();
   if (!TEST) requestAnimationFrame(loop); G.ready = true; document.body.classList.add('ready');
 }
 function resize() { const w = innerWidth, h = innerHeight; for (const c of [G.camera, G.viewCamera]) { c.aspect = w / h; c.updateProjectionMatrix(); } const k = G.mobile ? Math.min(devicePixelRatio || 1, 2) : 1; G.lighting.resize?.(Math.round(w * k), Math.round(h * k)); }
 export function step(dt) { // one simulation tick. Order matters.
-  const t = G.time; t.dt = dt; t.t += dt; G.touch?.update(); if (G.pad.on) G.assist.update(dt, 2.4); else if (G.mobile) G.assist.update(dt); else G.assist.see = null; G.story.update(dt); G.player.update(dt); G.weapons.update(dt); G.emp.update(dt); if (G.hesT > 0) G.hesT -= dt; else G.enemies.update(dt); G.axiom.update(dt); G.mission.update(dt); G.level.update?.(dt); G.audio.update?.(dt); G.hud.update(dt); G.input.endFrame();
+  const t = G.time; t.dt = dt; t.t += dt; G.touch?.update(); if (G.pad.on) G.assist.update(dt, 2.4); else if (G.mobile) G.assist.update(dt); else G.assist.see = null; G.story.update(dt); G.player.update(dt); G.weapons.update(dt); G.emp.update(dt); G.hack.update(dt); if (G.hesT > 0) G.hesT -= dt; else { G.enemies.update(dt); if (G.people.list.length) G.people.update(dt); } G.axiom.update(dt); G.mission.update(dt); G.level.update?.(dt); G.folk?.update(dt); G.audio.update?.(dt); G.hud.update(dt); G.input.endFrame();
 }
 // The Hesitation: half a second in which every machine could still choose not to. Kade built it in; a well-timed dodge finds it. scripted: the first one, given for free
 G.hesT = 0; let hesNext = 0;
@@ -43,9 +44,12 @@ function ui() {
   const fresh = () => { for (const k in G.combat.stats) G.combat.stats[k] = 0; G.mission.done = false; G.mission.deaths = 0; G.mission.respawnT = 0; G.weapons.refill?.(); G.story.end(); G.started = false; };
   $('#start').onclick = () => { if (G.ready) go(); }; $('#resume').onclick = go; $('#restart').onclick = () => { fresh(); go(); };
   $('#again').onclick = () => { fresh(); document.body.classList.remove('ended'); go(); }; $('#full').onclick = () => document.documentElement.requestFullscreen?.().catch(() => { });
+  const open = n => { const u = new URL(location.href); n === 1 ? u.searchParams.delete('chapter') : u.searchParams.set('chapter', n); location.href = u.href; };
+  document.querySelector('#title .ch').textContent = `Chapter ${N}: ${CH.name}`; $('#chapters').innerHTML = Object.entries(CHAPTERS).map(([k, c]) => `<button data-n="${k}" class="${+k === N ? 'on' : ''}">${k} ${c.name}</button>`).join(''); for (const b of $('#chapters').children) b.onclick = () => +b.dataset.n !== N && open(+b.dataset.n);
+  $('#next').hidden = N >= LAST; if (N < LAST) { $('#next').textContent = 'Next: ' + CHAPTERS[N + 1].name; $('#next').onclick = () => open(N + 1); }
   I.onlockfail = () => { $('#lockmsg').hidden = false; };
   I.onlock = v => { if (v) { $('#lockmsg').hidden = true; if (!G.started) { G.started = true; G.hud.fadeV = 1; G.hud.fadeTo = 0; G.mission.start(0); } G.setPlaying(true); document.body.classList.remove('paused'); } else if (!G.mission.done) { G.setPlaying(false); if (G.started) document.body.classList.add('paused'); G.audio.pause?.(); } };
-  G.events.on('mission:complete', r => { const m = Math.floor(r.time / 60), s = String(Math.floor(r.time % 60)).padStart(2, '0'); $('#stats').innerHTML = [['Time', `${m}:${s}`], ['Accuracy', Math.round(r.hits / Math.max(1, r.shots) * 100) + '%'], ['Kills', r.kills], ['Headshots', r.heads], ['Deaths', r.deaths]].map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join(''); G.setPlaying(false); document.body.classList.add('ended'); document.exitPointerLock?.(); });
+  G.events.on('mission:complete', r => { progress.done(N); $('#end h2').textContent = `Chapter ${N} complete`; const m = Math.floor(r.time / 60), s = String(Math.floor(r.time % 60)).padStart(2, '0'); $('#stats').innerHTML = [['Time', `${m}:${s}`], ['Accuracy', Math.round(r.hits / Math.max(1, r.shots) * 100) + '%'], ['Kills', r.kills], ['Headshots', r.heads], ['Deaths', r.deaths]].map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join(''); G.setPlaying(false); document.body.classList.add('ended'); document.exitPointerLock?.(); });
 }
 G.test = { step(sec, dt = 1 / 60) { for (let n = Math.round(sec / dt); n-- > 0;) step(dt); }, render(n = 1) { for (; n-- > 0;) render(1 / 60); }, start(i = 0) { G.started = true; G.hud.fadeV = G.hud.fadeTo = 0; G.mission.start(i); document.body.classList.add('playing'); }, pose(x, y, z, yaw, pitch = 0) { G.player.pos.set(x, y, z); G.player.vel.set(0, 0, 0); G.player.yaw = yaw; G.player.pitch = pitch; G.player.update(0); }, resize };
 boot().catch(e => { console.error(e); $('#load span').textContent = 'Could not start: ' + e.message; });

@@ -3,7 +3,7 @@
 const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const BTN = {
   fire: ['Fire', '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>'], aim: ['Aim', '<rect x="5" y="5" width="14" height="14" rx="3"/><circle cx="12" cy="12" r="1.5"/>'],
-  dodge: ['Dodge', '<path d="M13 6l6 6-6 6M5 6l6 6-6 6"/>'], emp: ['Pulse grenade', '<circle cx="12" cy="14" r="6"/><path d="M12 8V4h4M12 11l-2 3h4l-2 3"/>'], reload: ['Reload', '<path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v4h-4"/>'], swap: ['Switch weapon', '<path d="M4 8h14l-3-3M20 16H6l3 3"/>'], crouch: ['Crouch', '<path d="M6 7l6 6 6-6M6 13l6 6 6-6"/>'], jump: ['Jump', '<path d="M6 17l6-6 6 6M6 11l6-6 6 6"/>'], use: ['Use', '<path d="M9 11V5a1.5 1.5 0 0 1 3 0v6-1a1.5 1.5 0 0 1 3 0v2a1.5 1.5 0 0 1 3 0v3a6 6 0 0 1-6 6h-1c-3 0-4-2-6-6-1-2 1-3 2-2l2 2"/>'], pause: ['Pause', '<path d="M8 5v14M16 5v14"/>'],
+  dodge: ['Dodge', '<path d="M13 6l6 6-6 6M5 6l6 6-6 6"/>'], emp: ['Pulse grenade', '<circle cx="12" cy="14" r="6"/><path d="M12 8V4h4M12 11l-2 3h4l-2 3"/>'], hack: ['Clicker', '<rect x="8" y="9" width="8" height="12" rx="2"/><path d="M12 13v.01M8.5 6a5 5 0 0 1 7 0M6 3.5a8.500 8.500 0 0 1 12 0"/>'], reload: ['Reload', '<path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v4h-4"/>'], swap: ['Switch weapon', '<path d="M4 8h14l-3-3M20 16H6l3 3"/>'], crouch: ['Crouch', '<path d="M6 7l6 6 6-6M6 13l6 6 6-6"/>'], jump: ['Jump', '<path d="M6 17l6-6 6 6M6 11l6-6 6 6"/>'], use: ['Use', '<path d="M9 11V5a1.5 1.5 0 0 1 3 0v6-1a1.5 1.5 0 0 1 3 0v2a1.5 1.5 0 0 1 3 0v3a6 6 0 0 1-6 6h-1c-3 0-4-2-6-6-1-2 1-3 2-2l2 2"/>'], pause: ['Pause', '<path d="M8 5v14M16 5v14"/>'],
 };
 export const isTouch = () => new URLSearchParams(location.search).has('touch') || (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches);
 export class Touch {
@@ -21,8 +21,8 @@ export class Touch {
   setAim(v) { this.aim = v; v ? this.I.down('Mouse2') : this.I.up('Mouse2'); this.aimB.classList.toggle('lit', v); }
   down(e) {
     e.preventDefault(); try { this.root.setPointerCapture(e.pointerId); } catch { } const b = e.target.closest('.tb'), k = b?.dataset.k, p = { x: e.clientX, y: e.clientY, k, b }, I = this.I; b?.classList.add('dn');
-    if (k === 'pause') return this.off(); if (k === 'aim') this.setAim(!this.aim); if (k === 'reload') I.down('KeyR'); if (k === 'swap') I.down('Swap'); if (k === 'dodge') I.down('KeyQ'); if (k === 'emp') I.down('KeyG'); if (k === 'crouch') I.down('KeyC'); if (k === 'jump') I.down('Space'); if (k === 'use') I.down('KeyE'); if (k === 'fire') I.down('Mouse0');
-    if (!k && e.clientX < innerWidth * .42) { for (const q of this.pt.values()) if (q.stick) return; p.stick = true; p.ox = p.x; p.oy = p.y; this.stick.style.transform = `translate(${p.x}px,${p.y}px)`; this.knob.style.transform = ''; this.stick.classList.add('on'); } else if (!k || k === 'fire' || k === 'aim') p.look = true;
+    if (k === 'pause') return this.off(); if (k === 'aim') this.setAim(!this.aim); if (k === 'reload') I.down('KeyR'); if (k === 'swap') I.down('Swap'); if (k === 'dodge') I.down('KeyQ'); if (k === 'emp') I.down('KeyG'); if (k === 'crouch') I.down('KeyC'); if (k === 'jump') I.down('Space'); if (k === 'use') I.down('KeyE'); if (k === 'fire') I.down('Mouse0'); if (k === 'hack') I.down('KeyF');
+    if (!k && e.clientX < innerWidth * .42) { for (const q of this.pt.values()) if (q.stick) return; p.stick = true; p.ox = p.x; p.oy = p.y; this.stick.style.transform = `translate(${p.x}px,${p.y}px)`; this.knob.style.transform = ''; this.stick.classList.add('on'); } else if (!k || k === 'fire' || k === 'aim' || k === 'hack') p.look = true;
     this.pt.set(e.pointerId, p);
   }
   move(e) {
@@ -32,7 +32,7 @@ export class Touch {
   }
   up(e) {
     const p = this.pt.get(e.pointerId); if (!p) return; this.pt.delete(e.pointerId); p.b?.classList.remove('dn'); const I = this.I;
-    if (p.stick) { I.axis.x = I.axis.y = 0; I.up('ShiftLeft'); this.stick.classList.remove('on', 'run'); } const K = { fire: 'Mouse0', reload: 'KeyR', swap: 'Swap', dodge: 'KeyQ', emp: 'KeyG', crouch: 'KeyC', jump: 'Space', use: 'KeyE' }[p.k]; if (K) I.up(K);
+    if (p.stick) { I.axis.x = I.axis.y = 0; I.up('ShiftLeft'); this.stick.classList.remove('on', 'run'); } const K = { fire: 'Mouse0', reload: 'KeyR', swap: 'Swap', dodge: 'KeyQ', emp: 'KeyG', crouch: 'KeyC', jump: 'Space', use: 'KeyE', hack: 'KeyF' }[p.k]; if (K) I.up(K);
   }
-  update() { const have = !!this.G.emp?.have; if (have !== this._e) { this._e = have; this.root.classList.toggle('noemp', !have); } const n = this.G.emp?.count ?? 0; if (n !== this._n) { this._n = n; this.root.querySelector('.emp').dataset.n = n; } const can = !!this.G.mission.prompt?.startsWith('Hold') && !this.G.pad.on; if (can !== this._u) { this._u = can; this.use.classList.toggle('on', can); if (!can) this.I.up('KeyE'); } }
+  update() { const have = !!this.G.emp?.have; if (have !== this._e) { this._e = have; this.root.classList.toggle('noemp', !have); } const n = this.G.emp?.count ?? 0; if (n !== this._n) { this._n = n; this.root.querySelector('.emp').dataset.n = n; } const hk = !!this.G.hack?.have; if (hk !== this._h) { this._h = hk; this.root.classList.toggle('hashack', hk); } const can = !!this.G.mission.prompt?.startsWith('Hold') && !this.G.pad.on; if (can !== this._u) { this._u = can; this.use.classList.toggle('on', can); if (!can) this.I.up('KeyE'); } }
 }

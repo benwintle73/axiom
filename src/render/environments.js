@@ -4,7 +4,7 @@ import * as THREE from 'three';
 export function createEnvironments(G, U, { hide, zones, set, refresh }) {
   const R = G.renderer, { scene, viewScene } = G, N = 256;
   // never on a round number: a vertex exactly beside the camera has w = 0, and some rasterizers turn that into NaN
-  const SPOTS = { lobby: [.13, 1.91, 34.47], avenue: [-4.23, 2.61, 7.33], arcade: [.13, 2.31, -76.57], plaza: [-4.23, 2.61, -110.47], metro: [.13, 2.11, -167.43], platform: [-5.13, 1.91, -209.47] };
+  const SPOTS = G.layout.env || { lobby: [.13, 1.91, 34.47], avenue: [-4.23, 2.61, 7.33], arcade: [.13, 2.31, -76.57], plaza: [-4.23, 2.61, -110.47], metro: [.13, 2.11, -167.43], platform: [-5.13, 1.91, -209.47] };
   const pm = new THREE.PMREMGenerator(R), cubeRT = new THREE.WebGLCubeRenderTarget(N, { type: THREE.HalfFloatType, generateMipmaps: false }), cube = new THREE.CubeCamera(.1, 300, cubeRT), caps = {}, w = {};
   // three.js prefilters into a mipmapped cube. `out` has the same shape and is the only one materials ever see: programs depend on having one, so it exists before anything compiles
   for (let i = 0; i < 6; i++) { R.setRenderTarget(cubeRT, i); R.clear(); } R.setRenderTarget(null); const out = pm.fromCubemap(cubeRT.texture); out.texture.name = 'environment'; scene.environment = viewScene.environment = out.texture; scene.environmentIntensity = viewScene.environmentIntensity = 1;

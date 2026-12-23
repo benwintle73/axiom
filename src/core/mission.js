@@ -12,11 +12,11 @@ export class Mission {
     }
   }
   left(...s) { return this.count(...s) + this.queue.length; }
-  count(...s) { return this.G.enemies.list.filter(e => e.alive && (!s.length || s.includes(e.squad))).length; }
+  count(...s) { return this.G.enemies.list.filter(e => e.alive && !e.turned && (!s.length || s.includes(e.squad))).length; }
   say(who, text, dur = 4.2) { this.G.events.emit('mission:radio', { who, text, dur }); }
   // a door is solid until it is mostly open. The level reads door.open (0 shut .. 1 open) to move the mesh
   setDoor(id, v) { const d = this.L.doors[id], P = this.G.physics, solid = v < .8; d.open = v; if (solid !== !!d.solid) { d.solid = solid; solid ? P.add(d) : P.remove(d); P.build(); } }
-  obj(text, p, r) { this.target = p ? { p, r } : null; this.G.events.emit('mission:objective', { text, p, r }); }
+  obj(text, p, r) { this.target = p ? { p, r } : null; if (p && this.marks) this.marks = []; this.G.events.emit('mission:objective', { text, p, r }); }
   later(t, f) { this.timers.push({ t, f }); }
   enter(i) {
     this.stage = i; this.timers = []; this.queue = []; this.st = 0; this.flags = {}; this.hold = 0; this.holding = false; this.useT = 0; this.prompt = null; const G = this.G; G.enemies.clear(); G.events.emit('mission:stage', { stage: i, stages: this.CP.length });

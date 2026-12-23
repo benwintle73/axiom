@@ -1,7 +1,7 @@
 // PS5, PS4 and Xbox controllers through the browser's Gamepad API, on computers, iPads and phones.
 // Buttons become the same keys the desktop uses. Menus can be driven with the pad too.
 const NAMES = { ps: { x: 'Cross', o: 'Circle', sq: 'Square', tr: 'Triangle', l: 'L2', r: 'R2', l1: 'L1', r1: 'R1', ls: 'L3', st: 'Options' }, xb: { x: 'A', o: 'B', sq: 'X', tr: 'Y', l: 'LT', r: 'RT', l1: 'LB', r1: 'RB', ls: 'left stick click', st: 'Menu' } };
-const HELP = n => [['Left stick', 'Move'], ['Right stick', 'Look'], [n.r, 'Fire'], [n.l, 'Aim'], [n.r1, 'Dodge'], [n.l1, 'Pulse grenade'], [n.sq, 'Reload, hold to use'], [n.tr, 'Switch weapon'], [n.ls, 'Sprint'], [n.o, 'Crouch'], [n.x, 'Jump'], [n.st, 'Pause']];
+const HELP = n => [['Left stick', 'Move'], ['Right stick', 'Look'], [n.r, 'Fire'], [n.l, 'Aim'], [n.r1, 'Dodge'], [n.l1, 'Pulse grenade'], [n.sq, 'Reload, hold to use'], [n.tr, 'Switch weapon'], [n.ls, 'Sprint'], [n.o, 'Crouch'], [n.x, 'Jump'], ['D-pad up', 'Clicker (chapter 2)'], [n.st, 'Pause']];
 const DEAD = .13, TURN = 3.3, TILT = 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // Firefox can list PlayStation pads in their raw order (mapping is empty). Put those into the standard order.
 function read(p) {
@@ -45,7 +45,7 @@ export class Pad {
     I.axis ||= { x: 0, y: 0 }; I.axis.x = lx; I.axis.y = -ly;
     if (hit(10)) this.sprint = !this.sprint; if (-ly < .5 || dn[6]) this.sprint = false; this.key('ShiftLeft', this.sprint);
     const use = !!G.mission.prompt?.startsWith('Hold'); this.key('Mouse0', dn[7]); this.key('Mouse2', dn[6]); this.key('KeyQ', dn[5]); this.key('KeyG', dn[4]); this.key('KeyE', dn[2] && use); if (!use && hit(2)) this.key('KeyR', true); else if (!dn[2]) this.key('KeyR', false);
-    this.key('Space', dn[0]); this.key('KeyC', dn[1]); this.key('Swap', dn[3]);
+    this.key('Space', dn[0]); this.key('KeyC', dn[1]); this.key('KeyF', dn[12]); this.key('Swap', dn[3]);
     if (rm) { // fine control near the middle, and an extra push when the stick is held right over
       this.hot = rm > .94 && !dn[6] ? Math.min(1, this.hot + dt * 3) : 0; const c = rm * rm * .75 + rm * .25, k = c / rm * G.settings.stick * (G.assist.see ? .55 : 1) * dt / (.0021 * G.settings.sens); I.look(rx * k * TURN * (1 + this.hot * .55), ry * k * TILT);
     } else this.hot = 0;
