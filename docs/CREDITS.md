@@ -24,3 +24,4 @@ People of chapter 2 (`folk*`): bodies start from the MakeHuman base mesh, target
 ## Chapter 3
 - Voices: synthetic, Piper libritts-high as above, speakers 132, 23, 131, 101, 12, 163 and 622 (Reyes); signal 73; crowd 261, 12, 121, 867, 93, 163, 22, 27; child 101. Sounds and music are computed from scratch by the scripts in `tools/audio`.
 - All `ml_*` textures and models: made for this game with our own Blender and Python scripts (`tools/blender/ml_*.py`).
+- Terminus models and textures (`mt_*`): made for this game. Lettering: Inter, SIL OFL.
