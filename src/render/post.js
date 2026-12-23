@@ -5,13 +5,13 @@ import { GRADE, VOLUME } from './dawn.js';
 const HF = THREE.HalfFloatType, V2 = () => ({ value: new THREE.Vector2() }), T = () => ({ value: null });
 const DEP = `uniform highp sampler2D tDepth; uniform vec2 uNF; float lin(float z){ return uNF.x * uNF.y / (uNF.y - z * (uNF.y - uNF.x)); }`;
 const edit = (src, list, on) => { if (on) for (const [a, b] of list) { if (!src.includes(a)) console.warn('render: dawn pass missing', a.slice(0, 60)); src = src.replace(a, () => b); } return src; };
-export function createPost(G, U, grids, dawn) {
+export function createPost(G, U, grids, dawn, metro) {
   const { GRID } = grids;
   const R = G.renderer, rt = (o = {}) => new THREE.WebGLRenderTarget(4, 4, { type: HF, depthBuffer: false, ...o });
   const depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); const world = rt({ depthBuffer: true, depthTexture, samples: 4 }), view = rt({ depthBuffer: true, samples: 4 }), vol = [rt(), rt()], ao = [rt({ type: THREE.UnsignedByteType }), rt({ type: THREE.UnsignedByteType })], NB = 6, dn = Array.from({ length: NB }, () => rt()), up = Array.from({ length: NB - 1 }, () => rt()), ana = [rt(), rt()];
-  const uNF = { value: new THREE.Vector2(.05, 400) }, uP = { value: new THREE.Vector4() }, uRot = { value: new THREE.Matrix4() }, pick = {}; for (const k of ['uTab', 'uSplit', 'uRoomC', 'uDynW', 'uFP', 'uFC', 'uGrid', 'uShadow', 'uNoise', 'uTime']) pick[k] = U[k];
+  const uNF = { value: new THREE.Vector2(.05, 400) }, uP = { value: new THREE.Vector4() }, uRot = { value: new THREE.Matrix4() }, pick = {}; for (const k of [...(metro ? ['uHeadP', 'uHeadD', 'uHeadC', 'uHeadB', 'uHeadBC'] : []), 'uTab', 'uSplit', 'uRoomC', 'uDynW', 'uFP', 'uFC', 'uGrid', 'uShadow', 'uNoise', 'uTime']) pick[k] = U[k];
   // ---- volumetric in-scattering: smoke and dust lit by the real lights through the real shadow maps ----
-  const mVol = fsMat(edit(/* glsl */`${DEP} uniform vec4 uP; uniform mat4 uRot; ${TAB} uniform vec4 uFP[${NF}], uFC[${NF}], uRoomC[2]; uniform float uSplit; uniform vec3 uDynW; uniform sampler2D uGrid, uNoise; uniform highp sampler2DShadow uShadow; uniform float uTime, uSteps; varying vec2 vUv;
+  const mVol = fsMat(edit(edit(/* glsl */`${DEP} uniform vec4 uP; uniform mat4 uRot; ${TAB} uniform vec4 uFP[${NF}], uFC[${NF}], uRoomC[2]; uniform float uSplit; uniform vec3 uDynW; uniform sampler2D uGrid, uNoise; uniform highp sampler2DShadow uShadow; uniform float uTime, uSteps; varying vec2 vUv;
     float tile(int t, vec3 p){ vec4 q = swTM(t) * vec4(p, 1.), r = TR(t); q.xyz /= q.w; if (q.w <= 0. || any(greaterThan(abs(q.xy - .5), vec2(.498)))) return 1.; return textureLod(uShadow, vec3(q.xy * r.z + r.xy, q.z - .0002), 0.); }
     void main(){ float z = lin(textureLod(tDepth, vUv, 0.).r); vec3 vd = vec3((vUv.x * 2. - 1.) * uP.x, (vUv.y * 2. - 1.) * uP.y, -1.); float il = length(vd); vec3 rd = normalize(mat3(uRot) * vd), ro = uRot[3].xyz; float D = min(z * il, 62.);
       float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715)))); vec3 S = vec3(0.); float n = uSteps, prev = 0., tr = 1.;
@@ -22,7 +22,7 @@ export function createPost(G, U, grids, dawn) {
           float c = dot(rd, tl), ph = .034 + .07 * pow(max(c, 0.), 3.) + .17 * pow(max(c, 0.), 14.); if (ld.w > .99) ph = .05; /* a searchlight aimed at the player must not burn out the street */ L += lc.rgb * ls.z * s * w * w * sh * ph / (d2 + (ld.w > .99 ? 2400. : 1.6)); }
         for (int k = 0; k < ${NF}; k++) if (uFC[k].w > 0.) { vec3 tl = uFP[k].xyz - p; L += uFC[k].rgb * .07 / (dot(tl, tl) + .8); }
         S += L * dens * dt * tr; tr *= exp(-dens * dt); }
-      gl_FragColor = vec4(min(S, vec3(12.)), z); }`, VOLUME, dawn), { ...pick, tDepth: { value: depthTexture }, uNF, uP, uRot, uSteps: { value: 14 } });
+      gl_FragColor = vec4(min(S, vec3(12.)), z); }`, VOLUME, dawn), metro?.vol, metro), { ...pick, tDepth: { value: depthTexture }, uNF, uP, uRot, uSteps: { value: 14 } });
   const mVolB = fsMat(`uniform sampler2D tD; uniform vec2 uS; varying vec2 vUv; void main(){ vec4 c = textureLod(tD, vUv, 0.); vec3 s = c.rgb * .3; float w = .3; for (int i = -3; i <= 3; i++) { if (i == 0) continue; vec4 q = textureLod(tD, vUv + uS * float(i), 0.); float g = exp(-float(i * i) * .16) * .3 * exp(-abs(q.a - c.a) / (.08 * c.a + .12)); s += q.rgb * g; w += g; } gl_FragColor = vec4(s / w, c.a); }`, { tD: T(), uS: V2() });
   // ---- SSAO, half res: spiral obscurance with normals from depth ----
   const mAO = fsMat(/* glsl */`${DEP} uniform vec4 uP; uniform vec2 uPx; uniform float uN; varying vec2 vUv; vec3 pos(vec2 uv){ float z = lin(textureLod(tDepth, uv, 0.).r); return vec3((uv * 2. - 1.) * uP.xy, -1.) * z; }

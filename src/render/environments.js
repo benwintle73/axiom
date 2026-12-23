@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 // Prefiltered surroundings for reflections on metal and paint. Each place is captured once at load, stored at unit brightness, and the ones that matter now are blended
 // into a single texture that every material uses, so changing place fades and never recompiles.
-export function createEnvironments(G, U, { hide, zones, set, refresh }) {
+export function createEnvironments(G, U, { hide, zones, set, metro, refresh }) {
   const R = G.renderer, { scene, viewScene } = G, N = 256;
   // never on a round number: a vertex exactly beside the camera has w = 0, and some rasterizers turn that into NaN
   const SPOTS = G.layout.env || { lobby: [.13, 1.91, 34.47], avenue: [-4.23, 2.61, 7.33], arcade: [.13, 2.31, -76.57], plaza: [-4.23, 2.61, -110.47], metro: [.13, 2.11, -167.43], platform: [-5.13, 1.91, -209.47] };
@@ -20,16 +20,16 @@ export function createEnvironments(G, U, { hide, zones, set, refresh }) {
   return {
     async capture(tick = async () => {}) {
       const pos = G.camera.position.clone();
-      for (const k in SPOTS) {
-        G.camera.position.fromArray(SPOTS[k]); G.camera.updateMatrixWorld(); refresh(); zones.update(0, true); refresh(); const undo = zones.showGroup(set.group);
-        const was = hide.map(m => m.visible), rw = U.uTier.value.w; hide.forEach(m => { m.visible = false; }); U.uCheap.value = 1; U.uTier.value.w = 0; U.uVM.value = 0; cube.position.fromArray(SPOTS[k]);
+      for (const k of [...Object.keys(SPOTS), ...(metro ? ['works', 'terminus'].map(q => q + '+') : [])]) { const id = k.replace('+', ''), at = SPOTS[id]; metro?.hold(q => q === 'landing' || k !== id ? 1 : 0); // with +: the place with its lamps on
+        G.camera.position.fromArray(at); G.camera.updateMatrixWorld(); refresh(); zones.update(0, true); refresh(); const undo = zones.showGroup(set.group);
+        const was = hide.map(m => m.visible), rw = U.uTier.value.w; hide.forEach(m => { m.visible = false; }); U.uCheap.value = 1; U.uTier.value.w = 0; U.uVM.value = 0; cube.position.fromArray(at);
         // CubeCamera renders six times with different cameras; keep view->world in sync through a hook on each face camera
         scene.add(cube); cube.updateMatrixWorld(true); const old = scene.onBeforeRender; scene.onBeforeRender = (r, s, c) => { U.uToWorld.value.copy(c.matrixWorld); }; cube.update(R, scene); scene.onBeforeRender = old; scene.remove(cube);
         hide.forEach((m, i) => { m.visible = was[i]; }); undo(); U.uCheap.value = 0; U.uTier.value.w = rw; const g = gain(); caps[k]?.tex.dispose(); caps[k] = { tex: pm.fromCubemap(cubeRT.texture), g }; await tick();
       }
-      G.camera.position.copy(pos); G.camera.updateMatrixWorld(); refresh(); zones.update(0, true); refresh(); last = ''; this.update(0, true);
+      metro?.hold(null); G.camera.position.copy(pos); G.camera.updateMatrixWorld(); refresh(); zones.update(0, true); refresh(); last = ''; this.update(0, true);
     },
-    update(dt, now) { const id = zones.zone.id, k = now ? 1 : 1 - Math.exp(-3 * dt); let key = ''; for (const c in caps) { w[c] = (w[c] || 0) + ((c === id ? 1 : 0) - (w[c] || 0)) * k; key += Math.round(w[c] * 60) + ','; } if (key !== last && Object.keys(caps).length && (now || ++skip % 2 === 0)) { last = key; blend(); } },
+    update(dt, now) { const id = zones.zone.id, k = now ? 1 : 1 - Math.exp(-3 * dt); let key = ''; const lit = metro && caps[id + '+'] ? Math.round(Math.min(1, id === 'works' ? metro.level('works') : metro.eyeLit.v) * 20) / 20 : 0; for (const c in caps) { w[c] = (w[c] || 0) + ((c === id ? 1 - lit : c === id + '+' ? lit : 0) - (w[c] || 0)) * k; key += Math.round(w[c] * 60) + ','; } if (key !== last && Object.keys(caps).length && (now || ++skip % 2 === 0)) { last = key; blend(); } },
     caps, w,
   };
 }

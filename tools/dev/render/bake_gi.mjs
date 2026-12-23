@@ -1,39 +1,21 @@
-// Offline GI: one-and-a-half bounce irradiance probes + sky visibility + per-cell visible light lists. Run: node tools/dev/render/bake_gi.mjs [2]
+// Offline GI: one-and-a-half bounce irradiance probes + sky visibility + per-cell visible light lists. Run: node tools/dev/render/bake_gi.mjs [2|3]
 // Re-run whenever boxes, lights, doors or lightdefs.js change (the game falls back to a flat ambient if the hash differs). Needs nothing but the layout, so scenery can change freely.
 // Probe = rgb bounce, sky seen, direction, and how much of the burning end of the city it sees.
-import fs from 'fs'; import { fileURLToPath } from 'url'; import { execFileSync } from 'child_process'; import { buildLights, atten, gridsOf, groupsOf, lightHash, giFile, keyOf, sweepAt, free } from '../../../src/render/lightdefs.js';
+import fs from 'fs'; import { tracer } from './tracer.mjs'; import { fileURLToPath } from 'url'; import { execFileSync } from 'child_process'; import { buildLights, atten, gridsOf, groupsOf, lightHash, giFile, keyOf, sweepAt, free } from '../../../src/render/lightdefs.js';
+if (process.argv[2] === '3') { await import('./bake_metro.mjs'); process.exit(0); } // rooms with their own power: see there
 const { layout } = await import(process.argv[2] === '2' ? '../../../src/level/suburb/layout.js' : '../../../src/level/layout.js'), { GI, GRID } = gridsOf(layout), groups = groupsOf(layout);
 const B = layout.boxes.filter(b => !b.see).map(b => ({ x: b.x, y: b.y, z: b.z, hx: b.hx, hy: b.hy, hz: b.hz, c: Math.cos(b.yaw), s: Math.sin(b.yaw), kind: b.kind, r: Math.hypot(b.hx, b.hz) }));
 for (const d of Object.values(layout.doors || {})) if (/cab/i.test(d.kind)) B.push({ x: d.x, y: d.y, z: d.z, hx: d.hx, hy: d.hy, hz: d.hz, c: 1, s: 0, kind: d.kind, r: Math.hypot(d.hx, d.hz) }); // cab doors shut, so both cabs of a pair match
 const ALB = { front: [.42, .42, .42], frontBay: [.42, .41, .39], arcadeFront: [.42, .42, .43], metroFront: [.40, .41, .43], lobbyWall: [.42, .41, .39], lobbyRoof: [.36, .36, .35], lobbyFront: [.36, .37, .38], pillar: [.42, .41, .40], desk: [.28, .20, .13], rubble: [.26, .25, .24], arcWall: [.34, .35, .37], arcRoof: [.22, .23, .25], shopFront: [.12, .14, .16], shopWall: [.36, .35, .34], metroWall: [.44, .45, .46], metroRoof: [.36, .37, .38], metroPillar: [.42, .43, .44], tunnelWall: [.30, .31, .30], tunnelRoof: [.24, .25, .25], house: [.48, .49, .46], homeWall: [.50, .50, .47], homeUpper: [.48, .48, .45], homeInner: [.46, .43, .38], schoolWall: [.46, .43, .38], schoolWing: [.42, .34, .28], schoolUpper: [.44, .42, .38], schoolPillar: [.46, .45, .42], bank: [.14, .17, .10], edge: [.14, .18, .10], hedge: [.09, .13, .06], tree: [.16, .13, .11], fence: [.32, .30, .26], car: [.26, .28, .29], van: [.36, .37, .37], roofWall: [.40, .36, .31], parapet: [.40, .39, .37], airUnit: [.40, .41, .41], tank: [.36, .35, .32], cot: [.32, .32, .30],
   cabWall: [.36, .38, .40], cabDoor: [.36, .38, .40], cabRoof: [.36, .38, .40], train: [.24, .27, .30], tram: [.34, .36, .36], bus: [.30, .31, .32], fountain: [.36, .36, .36], statue: [.30, .32, .32] }, DEF = [.24, .23, .22], GR = { lobby: [.26, .25, .24], arcade: [.24, .25, .26], metro: [.28, .29, .30], platform: [.24, .25, .26], tunnel: [.13, .135, .14], suburb: [.17, .185, .17], roof: [.25, .25, .24] }, ground = z => GR[layout.zones.find(q => z >= q.z0 && z < q.z1)?.id] || [.14, .14, .145];
 const dry = (x, z) => layout.dry?.some(d => x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1);
-// 2 m xz acceleration grid
-const b0 = layout.bounds, C = 2, OX = -Math.floor((b0.x0 - 50) / C), OZ = -Math.floor((b0.z0 - 60) / C), GX = Math.ceil((b0.x1 + 50) / C) + OX, GZ = Math.ceil((b0.z1 + 50) / C) + OZ, cells = Array.from({ length: GX * GZ }, () => []); const cx = v => Math.floor(v / C) + OX, cz = v => Math.floor(v / C) + OZ;
-B.forEach((b, i) => { for (let a = cx(b.x - b.r); a <= cx(b.x + b.r); a++) for (let k = cz(b.z - b.r); k <= cz(b.z + b.r); k++) if (a >= 0 && k >= 0 && a < GX && k < GZ) cells[a + k * GX].push(i); });
+const { ray, inside } = tracer(B, layout.bounds);
 // Chapter 2, daylight in rooms: the layout has no holes for windows (they are too high to matter to play), so the bake takes them from the art's own list. A ray that starts in a dry room and gets out, by glass or by a door, sees the bright fog.
 const two = process.argv[2] === '2', WIN = two ? (await import('../../../src/level/suburb/inside/shell.js')).WINDOWS : {}, DAY = [2.7, 3.15, 3.3], ROOMS = two ? layout.dry.map(d => ({ ...d, w: (WIN[d.id] || []).filter(w => !w.shut || (w.k = .3)), h: d.id === 'school' ? 3.6 : 3, z0: d.id === 'school' ? -60 : d.z0, day: d.id === 'school' ? .42 : .30 })) : [];
 const roomAt = (x, y, z) => ROOMS.find(d => x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && y < d.h);
 const exit = (R, x, y, z, d) => { // where the ray leaves the room: distance, and how clear the glass there is
   const tx = d[0] > 0 ? (R.x1 - x) / d[0] : d[0] < 0 ? (R.x0 - x) / d[0] : 1e9, tz = d[2] > 0 ? (R.z1 - z) / d[2] : d[2] < 0 ? (R.z0 - z) / d[2] : 1e9, t = Math.min(tx, tz), side = tx < tz ? d[0] > 0 ? 'e' : 'w' : d[2] > 0 ? 's' : 'n', a = side === 'e' || side === 'w' ? z + d[2] * t : x + d[0] * t, h = y + d[1] * t, w = R.w.find(w => w.side === side && a > w.a && a < w.b && h > w.y0 && h < w.y1); return [t, w ? w.k || .85 : 0]; };
-const stamp = new Int32Array(B.length); let tick = 0; const H = { t: 0, n: [0, 0, 0], b: null };
-function ray(ox, oy, oz, dx, dy, dz, max, any) {
-  tick++; let best = max, bb = null, nx = 0, ny = 0, nz = 0; if (dy < 0 && !any) { const t = -oy / dy; if (t < best && t > 1e-4) { best = t; bb = 'g'; ny = 1; } }
-  let i = cx(ox), k = cz(oz); const sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, ix = 1 / (Math.abs(dx) < 1e-9 ? 1e-9 : dx), iz = 1 / (Math.abs(dz) < 1e-9 ? 1e-9 : dz), iy = 1 / (Math.abs(dy) < 1e-9 ? 1e-9 : dy);
-  let tx = ((i - OX + (dx > 0)) * C - ox) * ix, tz = ((k - OZ + (dz > 0)) * C - oz) * iz, tc = 0; const ex = Math.abs(ix) * C, ez = Math.abs(iz) * C;
-  while (tc <= best) {
-    if (i >= 0 && k >= 0 && i < GX && k < GZ) for (const q of cells[i + k * GX]) {
-      if (stamp[q] === tick) continue; stamp[q] = tick; const b = B[q], px = ox - b.x, pz = oz - b.z, lx = px * b.c - pz * b.s, lz = px * b.s + pz * b.c, ax = dx * b.c - dz * b.s, az = dx * b.s + dz * b.c, jx = 1 / (ax || 1e-9), jz = 1 / (az || 1e-9);
-      const mx = -lx * jx, wx = b.hx * Math.abs(jx), mz = -lz * jz, wz = b.hz * Math.abs(jz), my = (b.y - oy) * iy, wy = b.hy * Math.abs(iy), n = Math.max(mx - wx, my - wy, mz - wz), f = Math.min(mx + wx, my + wy, mz + wz);
-      if (n > f || n < 1e-4 || n >= best) continue; if (any) return true; best = n; bb = b; if (n === my - wy) { nx = nz = 0; ny = -Math.sign(dy); } else if (n === mx - wx) { const s = -Math.sign(ax); nx = s * b.c; nz = -s * b.s; ny = 0; } else { const s = -Math.sign(az); nx = s * b.s; nz = s * b.c; ny = 0; }
-    }
-    if ((i < 0 && sx < 0) || (i >= GX && sx > 0) || (k < 0 && sz < 0) || (k >= GZ && sz > 0)) break;
-    if (tx < tz) { tc = tx; i += sx; tx += ex; } else { tc = tz; k += sz; tz += ez; }
-  }
-  if (any) return false; if (!bb) return null; H.t = best; H.b = bb; H.n[0] = nx; H.n[1] = ny; H.n[2] = nz; return H;
-}
 const seen = (x, y, z, l, off = .35) => { let dx = l.p[0] - x, dy = l.p[1] - y, dz = l.p[2] - z; const d = Math.hypot(dx, dy, dz); return !ray(x, y, z, dx / d, dy / d, dz / d, d * free(l, y) - off, true); };
-const inside = (x, y, z, m = .03) => B.some(b => { const px = x - b.x, pz = z - b.z; return Math.abs(px * b.c - pz * b.s) < b.hx + m && Math.abs(px * b.s + pz * b.c) < b.hz + m && Math.abs(y - b.y) < b.hy + m; });
 const L = buildLights(layout), LB = L.filter(l => l.type !== 'search'), MEAN = { fire: .95, fail: .8, dying: .3, breathe: .8, alarm: .65 }, [NX, NY, NZ] = GI.n, N = NX * NY * NZ, t0 = Date.now();
 const gz = z => { const q = layout.zones.find(q => z >= q.z0 && z < q.z1); return q ? groups.findIndex(g => g.zones.includes(q.id)) : -1; };
 const direct = (x, y, z, n, out) => { const g = gz(z); for (const l of LB) { if (g >= 0 && l.group !== g) continue; const a = atten(l, x, y, z); if (a < .02) continue; let dx = l.p[0] - x, dy = l.p[1] - y, dz = l.p[2] - z; const d = Math.hypot(dx, dy, dz), nl = (dx * n[0] + dy * n[1] + dz * n[2]) / d; if (nl <= 0) continue; if (!seen(x + n[0] * .02, y + n[1] * .02, z + n[2] * .02, l)) continue; const e = a * nl * (MEAN[l.flicker] || 1); for (let c = 0; c < 3; c++) out[c] += e * l.color[c]; } };
@@ -49,7 +31,7 @@ for (let pass = 0; pass < (two ? 4 : 2); pass++) {
     for (const d of dirs) {
       if (room) { const [t, k] = exit(room, x, y, z, d), b = ray(x, y, z, d[0], d[1], d[2], t - .35, true), g = b ? 0 : k || (ray(x, y, z, d[0], d[1], d[2], t + .5, true) ? 0 : 1); if (g) { const m = g * room.day, lum = (DAY[0] + DAY[1] + DAY[2]) / 3 * m; for (let c = 0; c < 3; c++) E[c] += DAY[c] * m; for (let c = 0; c < 3; c++) D[c] += lum * d[c]; continue; } }
       const h = ray(x, y, z, d[0], d[1], d[2], 60, false); if (!h) { if (d[1] > 0) sky++; continue; }
-      const px = x + d[0] * h.t, py = y + d[1] * h.t, pz = z + d[2] * h.t, n = [...H.n], e = [0, 0, 0], al = h.b === 'g' ? dry(px, pz) ? [.26, .20, .15] : ground(pz) : ALB[h.b.kind] || DEF; direct(px, py, pz, n, e); if (pass) sample(px, py, pz, n, e);
+      const px = x + d[0] * h.t, py = y + d[1] * h.t, pz = z + d[2] * h.t, n = [...h.n], e = [0, 0, 0], al = h.b === 'g' ? dry(px, pz) ? [.26, .20, .15] : ground(pz) : ALB[h.b.kind] || DEF; direct(px, py, pz, n, e); if (pass) sample(px, py, pz, n, e);
       let lum = 0; for (let c = 0; c < 3; c++) { const r = e[c] * al[c] / Math.PI; E[c] += r; lum += r / 3; } for (let c = 0; c < 3; c++) D[c] += lum * d[c];
     }
     if (pass) for (const d of keys) s4[q] += ray(x, y, z, d[0], d[1], d[2], 90, true) ? 0 : 1 / keys.length; let lm = 0; for (let c = 0; c < 3; c++) { a[q * 4 + c] = Math.PI * E[c] / RAYS; lm += a[q * 4 + c] / 3; } a[q * 4 + 3] = sky / (RAYS / 2); for (let c = 0; c < 3; c++) v[q * 3 + c] = lm > 1e-5 ? 2 * Math.PI * D[c] / RAYS / lm : 0;

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { NTAB, NDYN, buildLights, packTiles, groupsOf, atten, lightHash, giFile, sweepAt, free } from './lightdefs.js';
+import { NTAB, NDYN, buildLights, packTiles, groupsOf, atten, lightHash, giFile, sweepAt, free, metroOf, HEAD } from './lightdefs.js';
 import { NF } from './shader.js';
 const V = () => new THREE.Vector3();
 // Owns every light: definitions, the light table texture, baked light lists + GI volume, one shared shadow atlas, flicker and searchlights, pooled flashes, viewmodel light rig.
 // All lights of a level stay in the table. Only shadow tiles are scarce: they belong to one group of zones at a time and are redrawn when the group changes.
-export async function createLightSet(G, U, grids) {
+export async function createLightSet(G, U, grids, metro) { // metro: chapter 3, which brings its own probes and a headlamp with a shadow tile
   const UNIT = G.mobile ? 256 : 512, SIZE = UNIT * 8; // atlas of 8 x 8 cells: 2048 px on phones, 4096 elsewhere
   const R = G.renderer, L = buildLights(G.layout), n = L.length, { GI, GRID } = grids, groups = groupsOf(G.layout), zoneLights = L.filter(l => l.type !== 'glow');
   const tab = new Float32Array(NTAB * 9 * 4), table = new THREE.DataTexture(tab, NTAB, 9, THREE.RGBAFormat, THREE.FloatType); table.minFilter = table.magFilter = THREE.NearestFilter; table.needsUpdate = true; U.uTab.value = table;
@@ -17,11 +17,11 @@ export async function createLightSet(G, U, grids) {
   const bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1), m4 = new THREE.Matrix4();
   const setMat = (t, c) => { const e = m4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).premultiply(bias).elements; for (let k = 0; k < 4; k++) for (let j = 0; j < 4; j++) tab[row(4 + k, t) + j] = e[k * 4 + j]; };
   // ---- baked data ----
-  let tex = null, list = null; try { const b = await (await fetch(G.assetBase + giFile(G.layout))).arrayBuffer(), h = new Uint32Array(b, 0, 4); if (h[0] === lightHash(G.layout)) { tex = new Uint16Array(b, 16, h[1] / 2); list = new Uint8Array(b, 16 + h[1], h[2]); } else console.log('render: GI bake is stale, run tools/dev/render/bake_gi.mjs'); } catch (e) { console.log('render: no GI bake'); }
+  let tex = null, list = null, own = null; if (metro) try { own = await metro.loadGI(G, U); if (own) { tex = own.tex; list = own.list; } } catch (e) { console.log('render: no GI bake', e.message); } else try { const b = await (await fetch(G.assetBase + giFile(G.layout))).arrayBuffer(), h = new Uint32Array(b, 0, 4); if (h[0] === lightHash(G.layout)) { tex = new Uint16Array(b, 16, h[1] / 2); list = new Uint8Array(b, 16 + h[1], h[2]); } else console.log('render: GI bake is stale, run tools/dev/render/bake_gi.mjs'); } catch (e) { console.log('render: no GI bake'); }
   const [nx, ny, nz] = GI.n, stale = !tex;
   if (!tex) { tex = new Uint16Array(nx * ny * nz * 8); for (let i = 0; i < tex.length / 2; i += 4) { tex[i] = tex[i + 1] = tex[i + 2] = 0x3000; tex[i + 3] = 0x3800; } for (let i = tex.length / 2 + 3; i < tex.length; i += 4) tex[i] = 0x3400; }
   if (!list) { const gOf = z => { const q = G.layout.zones.find(o => z >= o.z0 && z < o.z1); return q ? groups.findIndex(g => g.zones.includes(q.id)) : -1; }; list = new Uint8Array(GRID.w * GRID.h * GRID.k * 4).fill(255); for (let k = 0; k < GRID.h; k++) for (let i = 0; i < GRID.w; i++) { const x = GRID.o[0] + (i + .5) * GRID.cell, z = GRID.o[1] + (k + .5) * GRID.cell, g = gOf(z); L.map((l, q) => [g >= 0 && l.group !== g ? 0 : Math.max(atten(l, x, 1, z), atten(l, x, 4, z)), q]).filter(a => a[0] > .03).sort((a, b) => b[0] - a[0]).slice(0, 8).forEach(([, q], s) => list[(k * GRID.w * 2 + i * 2 + (s >> 2)) * 4 + (s & 3)] = q); } }
-  const gi = new THREE.Data3DTexture(tex, nx, nz, ny * 2); gi.format = THREE.RGBAFormat; gi.type = THREE.HalfFloatType; gi.minFilter = gi.magFilter = THREE.LinearFilter; gi.needsUpdate = true; U.uGI.value = gi;
+  const gi = new THREE.Data3DTexture(tex, nx, nz, ny * 2); gi.format = THREE.RGBAFormat; gi.type = THREE.HalfFloatType; gi.minFilter = gi.magFilter = THREE.LinearFilter; gi.needsUpdate = true; U.uGI.value = gi; if (own) own.gi = gi;
   const grid = new THREE.DataTexture(list, GRID.w * GRID.k, GRID.h); grid.needsUpdate = true; U.uGrid.value = grid;
   // ---- shadow atlas ----
   const depth = new THREE.DepthTexture(SIZE, SIZE, THREE.UnsignedIntType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
@@ -36,7 +36,7 @@ export async function createLightSet(G, U, grids) {
   const queue = [], bakeList = ls => { if (ls.length) wrap(group, () => withCasters(o => !isDyn(o), true, () => { for (const i of ls) { tileRender(L[i].tile, cams[i]); L[i].ready = true; } })); };
   // give the atlas to another group. now: draw everything at once (respawn, menu); otherwise two tiles per frame, nearest lamp first, each lamp dark until its shadows are there
   function setGroup(g, now, eye) {
-    if (g !== group) { group = g; tiles = packTiles(L, g); tiles.forEach((q, t) => tab.set([q.x, q.y, q.s, 0], row(8, t))); }
+    if (g !== group) { group = g; tiles = packTiles(L, g, !!metro); tiles.forEach((q, t) => tab.set([q.x, q.y, q.s, 0], row(8, t))); }
     queue.length = 0; L.forEach((l, i) => { const a = row(3, i); tab[a] = l.tile; if (l.sh) l.ready = false; if (l.tile < 0) return; setMat(l.tile, cams[i]); tab[a + 3] = 2 * Math.tan(l.half) / (tiles[l.tile].s * SIZE); queue.push(i); });
     if (eye) queue.sort((a, b) => L[a].pos.distanceToSquared(eye) - L[b].pos.distanceToSquared(eye)); for (const s of slots) { s.i = -1; s.w = 0; } snap = true;
     if (now) bakeList(queue.splice(0)); else bakeList(queue.splice(0, 2));
@@ -61,6 +61,12 @@ export async function createLightSet(G, U, grids) {
     const cast = casters; for (const a of actors) a[0].geometry = a[2]; if (!cast.length && !dirty) { restore(); return; } dirty = cast.length > 0;
     const lv = G.level.group, vis = lv.visible, keep = dynRoots.size > 0; if (!keep) lv.visible = false; for (const o of cast) o.layers.enable(9);
     G.scene.overrideMaterial = dm; slots.forEach((S, s) => { if (S.i < 0) return; const c = cams[S.i]; c.layers.set(9); tileRender(s, c); c.layers.set(0); }); G.scene.overrideMaterial = null; lv.visible = vis; restore();
+  }
+  // the headlamp: everything that casts, still or moving, in one tile, every frame. Only what stands in the cone is drawn
+  const HQ = { x: 0, y: .75, s: .25 }; let headT = 0; if (metro) tab.set([HQ.x, HQ.y, HQ.s, 0], row(8, HEAD));
+  function headShadow(c, dt) {
+    if ((headT -= dt) <= 0) { headT = .5; scan(); for (const o of casters) o.layers.enable(9); G.level.group.traverse(o => { if (o.isMesh && o.castShadow && !o.layers.isEnabled(9)) { const m = [].concat(o.material); if (!m.every(q => q.transparent || q.alphaTest)) o.layers.enable(9); } }); }
+    setMat(HEAD, c); table.needsUpdate = true; for (const a of actors) a[0].geometry = a[2]; c.layers.set(9); G.scene.overrideMaterial = dm; atlas.viewport.set(HQ.x * SIZE, HQ.y * SIZE, HQ.s * SIZE, HQ.s * SIZE); atlas.scissor.copy(atlas.viewport); R.setRenderTarget(atlas); R.render(G.scene, c); G.scene.overrideMaterial = null; restore();
   }
   let dirty = true; const actors = [], restore = () => { for (const a of actors) a[0].geometry = a[1]; }; // [mesh, full, light]: bodies cast with their light model
   // ---- flashes ----
@@ -108,7 +114,7 @@ export async function createLightSet(G, U, grids) {
     wash.t = Math.max(0, wash.t - dt); fl.forEach((f, i) => { const k = f.t > 0 ? (f.t / f.d) : 0; f.t -= dt; const I = f.I * k; FP[i * 4] = f.pos.x; FP[i * 4 + 1] = f.pos.y; FP[i * 4 + 2] = f.pos.z; FP[i * 4 + 3] = f.r; FC[i * 4] = f.c.r * I; FC[i * 4 + 1] = f.c.g * I; FC[i * 4 + 2] = f.c.b * I; FC[i * 4 + 3] = k > 0 ? 1 : 0; });
   }
   let base = .06; const ambientAt = pos => { let s = base; for (const l of zoneLights) { if (l.sh && l.tile < 0) continue; const a = atten(l, pos.x, pos.y + 1, pos.z) * l.k; if (a > .05) { p.set(pos.x, pos.y + 1.2, pos.z); tip(l, p); if (G.physics.clear(p, q)) s += a * .25; } } return Math.min(1, s); };
-  return { L, groups, wash, kill, get glow() { return glow; }, actors, stale, update, flash, viewRig, dynamicShadows, setGroup, work, setDynRoots: d => { dynRoots = d; }, setWrap: f => { wrap = f; }, setBase: v => { base = v; }, rebake: () => setGroup(group, true), get group() { return group; }, get queue() { return queue; }, ambientAt, setDyn: v => nDyn = v, atlas, withCasters, casterMat: dm, slots, warm() { if (cams[0]) withCasters(() => true, true, () => tileRender(0, cams.find(c => c))); 
+  return { own, headShadow, L, groups, wash, kill, get glow() { return glow; }, actors, stale, update, flash, viewRig, dynamicShadows, setGroup, work, setDynRoots: d => { dynRoots = d; }, setWrap: f => { wrap = f; }, setBase: v => { base = v; }, rebake: () => setGroup(group, true), get group() { return group; }, get queue() { return queue; }, ambientAt, setDyn: v => nDyn = v, atlas, withCasters, casterMat: dm, slots, warm() { if (cams[0]) withCasters(() => true, true, () => tileRender(0, cams.find(c => c))); 
     // three does not notice when geometry without normals follows geometry with them, so that variant would only be compiled when such a mesh happens to follow a skinned body: ask for it here
     const g = new THREE.BufferGeometry(), s = new THREE.Scene(), m = new THREE.Mesh(g, dm); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); m.frustumCulled = false; s.fog = G.scene.fog; s.add(m); dm.needsUpdate = true; R.setRenderTarget(atlas); R.render(s, cams.find(c => c)); g.dispose(); dirty = true; } }; // warm: every caster once, so each kind of body has its depth program
 }

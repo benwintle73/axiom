@@ -1,5 +1,5 @@
 // node tools/shot.mjs tools/dev/render/look.mjs [--q low]   fixed viewpoints + brightness of the picture (0..1, display values; lin = linear light)
-// chapter 2: node tools/shot.mjs tools/dev/render/look.mjs --chapter 2   (VIEWS2)
+// chapter 2: node tools/shot.mjs tools/dev/render/look.mjs --chapter 2   (VIEWS2), chapter 3 the same with 3
 // env: ONLY=a,b  PRE=name_  NOGUN=1 hides the weapon and the HUD   T=seconds of extra time before the shot
 export const VIEWS = {
   menu: [-1, -1, 25.5, 0], menu2: [-1, -1, 19.5, .08],
@@ -14,13 +14,20 @@ export const VIEWS2 = {
   menu2: [-1, -1.2, 57.5, 0], tunnel: [0, 1.4, 80, 0], mouth: [0, .5, 66, 0], lane: [0, 0, 56, 0], laneN: [0, 1.5, 30, 0], cross: [0, 2, 12, 0], east: [0, 4, 8, -1.57], west: [0, -6, 8, 1.57], south: [0, 1, -6, 3.14], water: [0, 1.2, 4, 0, -.6],
   marrin: [1, -20, 13, 2], haddad: [1, 20, 42, -1.5], brandt: [1, 24, -12, -1], school: [1, 2, -26, 0], hall: [1, 2, -46.5, .2], inMarrin: [1, -36, 27.6, -.3], roofN: [4, 2, -76, 0], roofE: [4, 12, -86, -1.57], roofEdge: [4, 18.6, -85.5, -1.57, -.35], roofDown: [4, 18.9, -85.4, -1.3, -.75], roofW: [4, -17, -90, 1.57, -.3],
 };
+// chapter 3: --chapter 3. stage, x, z, yaw, pitch, regions that are lit
+export const VIEWS3 = {
+  landing: [0, 1.6, 111.6, 0], lineS: [0, -.6, 102, 0], train: [0, 0, 84, -.1], inTrain: [0, 3, 74, 0], lineN: [0, 0, 57, 0], room: [0, -5, 87.3, 1.5],
+  works: [1, 0, 42, 0], turbine: [1, -2.6, 30, .9], worksUp: [1, 0, 12, 3.14, .25], worksLit: [2, 0, 42, 0, 0, 'works,line'], worksLit2: [2, 13, 12, 2.6, .1, 'works,line'], lineLit: [2, -.6, 102, 0, 0, 'works,line'],
+  dark: [2, 0, -24, .1], darkHall: [2, -10, -32, .4], darkB: [2, 0, -40, 0], darkSig: [2, 1, -50, .4], darkW: [2, -21, -58, .9], darkC: [2, 19, -36, 0], darkWall: [2, -28, -40, 1.57],
+  litA: [2, -21, -34, -.1, 0, 'A'], border: [2, -9, -40, .9, 0, 'A'], borderIn: [2, -20, -50, -1.3, 0, 'A'], litAB: [2, 0, -36, .4, .05, 'A,B'], litAll: [3, 0, -30, 0, .08], litC: [3, 19, -34, 0], hall: [3, 0, -31, 3.14, .05], hallW: [3, 8, -29, 1.2], clinic: [3, -24, -26, 0 + 3.14], vault: [3, -9, -38, .3, .7], bore: [3, 6.5, -62, 0], stairs: [3, 18, -48.5, -1.57],
+};
 export default async ({ ev, shot }) => {
-  const two = await ev(() => __G.chapter === 2), VW = two ? VIEWS2 : VIEWS, only = process.env.ONLY?.split(',') || Object.keys(VW), pre = process.env.PRE || 'render_', all = [];
+  const ch = await ev(() => __G.chapter), VW = [VIEWS, VIEWS2, VIEWS3][ch - 1], only = process.env.ONLY?.split(',') || Object.keys(VW), pre = process.env.PRE || 'render_', all = [];
   for (const k of only) {
-    const [st, x, z, y, pitch = 0] = VW[k];
-    await ev(([st, x, z, y, pitch, ng, extra]) => {
+    const [st, x, z, y, pitch = 0, lit] = VW[k];
+    await ev(([st, x, z, y, pitch, ng, extra, lit]) => {
       const T = __G.test, G = __G; if (st < 0) { document.body.classList.remove('playing'); G.viewScene.visible = false; G.camera.position.set(x, 2.2, z); G.camera.rotation.set(.04, y, 0, 'YXZ'); G.camera.updateMatrixWorld(); T.render(extra > 0 ? Math.round(extra * 60) : 3); return; }
-      T.start(st); G.player.god = true; T.pose(x, 0, z, y, pitch); T.step(.5 + extra); T.pose(x, 0, z, y, pitch); G.viewScene.visible = !ng; document.body.classList.add('playing'); for (const e of document.body.children) if (e.id !== 'view' && ng) e.style.visibility = 'hidden'; T.render(2); }, [st, x, z, y, pitch, !!process.env.NOGUN, +(process.env.T || 0)]);
+      T.start(st); G.player.god = true; if (lit) for (const r of lit.split(',')) G.power.set(r, true, true); if (st === 2 && !lit) for (const r of ['A', 'B', 'C']) G.power.set(r, false, true); if (G.layout.regions) { G.enemies.clear(); G.mission.queue && (G.mission.queue.length = 0); } T.pose(x, 0, z, y, pitch); T.step(.5 + extra); T.pose(x, 0, z, y, pitch); G.viewScene.visible = !ng; document.body.classList.add('playing'); for (const e of document.body.children) if (e.id !== 'view' && ng) e.style.visibility = 'hidden'; T.render(2); }, [st, x, z, y, pitch, !!process.env.NOGUN, +(process.env.T || 0), lit]);
     await shot(pre + k);
     const r = await ev(() => { __G.test.render(1); const c = document.createElement('canvas'); c.width = 320; c.height = 180; const g = c.getContext('2d'); g.drawImage(document.querySelector('#view'), 0, 0, 320, 180); const d = g.getImageData(0, 0, 320, 180).data, L = [], f = v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; let s = 0, l = 0; for (let i = 0; i < d.length; i += 4) { const a = d[i] / 255, b = d[i + 1] / 255, e = d[i + 2] / 255, y = .2126 * a + .7152 * b + .0722 * e; L.push(y); s += y; l += .2126 * f(a) + .7152 * f(b) + .0722 * f(e); } L.sort((a, b) => a - b); const n = L.length; return [s / n, l / n, L[n * .05 | 0], L[n >> 1], L[n * .95 | 0]].map(v => +v.toFixed(3)); });
     all.push(r); console.log(k.padEnd(10), 'mean', r[0], 'lin', r[1], ' 5/50/95 %', r[2], r[3], r[4], await ev(() => __G.lighting.stats()));
