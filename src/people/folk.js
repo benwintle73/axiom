@@ -14,7 +14,7 @@ const WAY = {
 };
 // held: where the hips are in front of the eyes, and how the body lies there. hands: [x, y, z, pitch, yaw, roll] of Kade's hands
 export const HOLD = {
-  teo: { p: [.09, -.55, -.66], up: [-1, .24, -.04], front: [.20, .92, .38], pose: 'lift', lookY: -.95, lookP: -.22, calm: 1, L: [-.20, -.27, -.76, 50, 180, 0], R: [.05, -.29, -.56, 0, 70, -20] },
+  teo: { p: [.11, -.55, -.66], up: [-1, .24, -.04], front: [.20, .92, .38], pose: 'lift', lookY: -.62, lookP: .1, calm: 1, L: [-.20, -.27, -.76, 50, 180, 0], R: [.05, -.29, -.56, 0, 70, -20] },
   pip: { p: [-.43, -.69, -.52], up: [-.20, 1, -.04], front: [.75, .05, .62], pose: 'hipride', lookY: 1.1, lookP: .1, L: [-.20, -.36, -.48, 0, -40, 60], R: [-.12, -.22, -.50, 0, 70, -40] },
 };
 export async function createFolk(G) {
