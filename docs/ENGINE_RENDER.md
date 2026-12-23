@@ -37,7 +37,7 @@ Everything here is switched on by `dawnOf(layout)` in `lightdefs.js`, which is n
 - High mirrors the real scene in the water (planar mirror, cut at 40 m). Low has no mirror: it reads the sky, the sun and up to six glows from formulas.
 - Depth: water is drawn at renderOrder -5 and writes depth. Anything transparent that lies under water needs renderOrder -10 or lower. `userData.noMirror` keeps an object out of the mirror.
 - Fog per place is `fog` in `looks.js`; `zones.js` lets it breathe slowly. The camera and the mirror stop where the fog is closed.
-- `lamp:out {id}` with `marrin`, `haddad` or `brandt` puts out that home: its lamps, window, glow in the fog and half of its bounced light. `lamp:on {id}` or stage 0 brings it back. Nothing recompiles.
+- `lamp:out {id}` with `marrin`, `haddad` or `brandt` puts out that home: its lamps, window, glow in the fog and half of its bounced light. `lamp:on {id}` or the start of stage 0 or 1 brings it back. Nothing recompiles.
 - Daylight in rooms: lights named `dy*` stand just inside the glass, and the bake takes the windows from `WINDOWS` in `src/level/suburb/inside/shell.js`. Brightness is `day` per room in `bake_gi.mjs`.
 
 After changing boxes, lights, windows or doors of chapter 2 run `node tools/dev/render/bake_gi.mjs 2` (about two minutes). `look.mjs` and `budget.mjs` know both chapters (`--chapter 2`).
