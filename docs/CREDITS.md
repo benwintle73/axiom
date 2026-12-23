@@ -16,3 +16,5 @@ Signs, posters and labels in the lobby, arcade, metro and platform are drawn by 
 
 ## Chapter 2
 The suburb's exterior, interiors, roof and boats (`sb_*`, `si_*`): original models and textures made for this game. Printed lettering: Inter (SIL OFL 1.1), only the rendered pictures are shipped.
+
+Voices of chapter 2: synthetic, Piper libritts-high as above, speakers 132, 23, 101, 12, 27, 93, 163, 121, 22, 131 and 60; radio 73. Sounds and music of chapter 2 are computed from scratch by the scripts in `tools/audio`.
