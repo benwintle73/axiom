@@ -6,7 +6,7 @@ export class Porters {
   clear() { this.list.length = 0; }
   add(o) { const p = { id: this.list.length, path: o.path, i: 1, pos: new this.G.THREE.Vector3(o.path[0][0], 0, o.path[0][1]), vel: new this.G.THREE.Vector3(), yaw: 0, state: 'round', t: 0, look: 0, rush: !!o.rush }; const n = o.path[1 % o.path.length]; p.yaw = Math.atan2(-(n[0] - p.pos.x), -(n[1] - p.pos.z)); this.list.push(p); return p; }
   // your light can be seen from 15 m with a clear line; in a lit room you are seen anyway
-  sees(p) { const G = this.G, P = G.player; if (P.frozen || !P.alive) return false; const d = hyp(P.pos.x - p.pos.x, P.pos.z - p.pos.z); if (!(G.torch?.on > .3) || d > 15) return false; if (d > 4.5 && p.state !== 'come' && (-Math.sin(p.yaw) * (P.pos.x - p.pos.x) - Math.cos(p.yaw) * (P.pos.z - p.pos.z)) / d < .1) return false; // it looks ahead return G.physics.clear(this.a.set(p.pos.x, 1.2, p.pos.z), P.eyePos); }
+  sees(p) { const G = this.G, P = G.player; if (P.frozen || !P.alive) return false; const d = hyp(P.pos.x - p.pos.x, P.pos.z - p.pos.z); if (!(G.torch?.on > .3) || d > 15) return false; if (d > 4.5 && p.state !== 'come' && (-Math.sin(p.yaw) * (P.pos.x - p.pos.x) - Math.cos(p.yaw) * (P.pos.z - p.pos.z)) / d < .1) return false; /* it looks ahead */ return G.physics.clear(this.a.set(p.pos.x, 1.2, p.pos.z), P.eyePos); }
   update(dt) {
     const G = this.G, P = G.player;
     for (const p of this.list) {
