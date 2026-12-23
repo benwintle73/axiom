@@ -9,7 +9,7 @@ export class Assist {
   pad(dt, busy) { // controller, once a frame before update()
     const G = this.G, P = G.player, H = G.settings.help ?? 1, e = this.see; let want = 1;
     const ads = P.alive && G.input.has('Mouse2'); if (ads && !this.wasAds) this.snap = .2; this.wasAds = ads; this.snap = Math.max(0, this.snap - dt);
-    if (e && e.alive && !e.turned && P.alive && H > 0) {
+    if (e && e.alive && !e.turned && !(e.cloak > .6) && P.alive && H > 0) {
       const dx = e.pos.x - P.eyePos.x, dz = e.pos.z - P.eyePos.z, d = Math.hypot(dx, dz), ty = Math.atan2(-dx, -dz), w = v => Math.atan2(Math.sin(v), Math.cos(v)), a = w(ty - P.yaw - P.recoil.y), b = Math.atan2(e.pos.y + mid(e) - P.eyePos.y, d) - P.pitch - P.recoil.x, off = Math.hypot(a, b), size = .035 + .45 / Math.max(d, 2);
       const near = Math.min(1, Math.max(0, 1.6 - off / size)); want = 1 - .5 * near * H;
       if (this.was?.e === e && busy) P.yaw += Math.max(-.02, Math.min(.02, w(ty - this.was.ty))) * .45 * near * H; // follow
@@ -21,10 +21,10 @@ export class Assist {
     const G = this.G, P = G.player; if (!P.alive) { this.see = null; return; }
     if (this.n++ % 6 === 0) {
       let best = null, ba = .1;
-      for (const e of G.enemies.list) { if (!e.alive || e.turned) continue; const v = this.v.set(e.pos.x, e.pos.y + mid(e), e.pos.z).sub(P.eyePos), d = v.length(); if (d > 38) continue; const a = P.forward.angleTo(v); if (a < ba + .25 / d && G.physics.clear(P.eyePos, this.f.set(e.pos.x, e.pos.y + (e.aimY ?? 1.45), e.pos.z))) { best = e; ba = a; } }
+      for (const e of G.enemies.list) { if (!e.alive || e.turned || e.cloak > .6) continue; const v = this.v.set(e.pos.x, e.pos.y + mid(e), e.pos.z).sub(P.eyePos), d = v.length(); if (d > 38) continue; const a = P.forward.angleTo(v); if (a < ba + .25 / d && G.physics.clear(P.eyePos, this.f.set(e.pos.x, e.pos.y + (e.aimY ?? 1.45), e.pos.z))) { best = e; ba = a; } }
       this.see = best;
     }
-    const e = this.see; if (!e || !e.alive || e.turned || !(P.ads > .4 || G.input.has('Mouse0'))) return;
+    const e = this.see; if (!e || !e.alive || e.turned || e.cloak > .6 || !(P.ads > .4 || G.input.has('Mouse0'))) return;
     const dx = e.pos.x - P.eyePos.x, dz = e.pos.z - P.eyePos.z, d = Math.hypot(dx, dz), ty = Math.atan2(-dx, -dz), tp = Math.atan2(e.pos.y + mid(e) - P.eyePos.y, d);
     let a = ty - (P.yaw + P.recoil.y); a = Math.atan2(Math.sin(a), Math.cos(a)); const b = tp - (P.pitch + P.recoil.x), k = Math.min(1, dt * pull);
     if (Math.abs(a) < .14) P.yaw += a * k; if (Math.abs(b) < .12) P.pitch += b * k * .8;

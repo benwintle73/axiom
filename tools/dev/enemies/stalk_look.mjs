@@ -1,0 +1,8 @@
+// dust and ghost, close: node tools/shot.mjs tools/dev/enemies/stalk_look.mjs --chapter 3 --q high --w 960 --h 540   -> shots/enemies3_look_*.png
+export default async ({ ev, shot }) => {
+  await ev(() => { const G = __G; G.test.start(1); G.player.god = true; G.mission.update = () => { }; G.test.step(.5); G.enemies.clear(); G.test.pose(0, 0, 36, 0, .35); const e = window.__e = G.enemies.spawn({ kind: 'stalker', pos: [2, 0, 26], yaw: Math.PI / 2, squad: 'x', mode: 'alert' }); e.nerve = 99; window.walk = (s) => { for (let i = 0; i < s * 60; i++) { e.liveT = .3; e.nerve = 99; G.test.step(1 / 60); } }; e.steer = (x, z) => { e.want.set(-1, 0, 0); return 3; }; walk(1.2); G.test.render(2); }); await shot('enemies3_look_0steps');
+  await ev(() => { __e.pos.x = 2.4; __e.vel.set(0, 0, 0); __e.steer = () => { __e.want.set(0, 0, 0); return 0; }; __G.test.step(1.5); const G = __G, d = __e.pos.clone().sub(G.player.pos); G.test.pose(0, 0, 32, Math.atan2(-d.x, -d.z) + .24, .85); G.test.step(.2); G.test.render(2); }); await shot('enemies3_look_1edge');
+  await ev(() => { __e.reveal = () => .46; __e.pos.x = 0; __G.test.pose(0, 0, 32, 0, .75); __G.test.step(.8); __G.test.render(2); }); await shot('enemies3_look_2lit');
+  await ev(() => { const G = __G; __e.reveal = () => 1; __G.test.step(.8); __e.damage(20, { part: 'torso', dir: new G.THREE.Vector3(0, 0, -1), source: 'player' }); G.test.step(.55); G.test.pose(0, 0, 32, 0, .5); G.test.render(2); }); await shot('enemies3_look_3fall');
+  await ev(() => { const G = __G; G.test.step(1); const d = __e.pos.clone().sub(G.player.pos); G.test.pose(0, 0, __e.pos.z + 3, Math.atan2(-d.x, -3), -.2); G.test.render(2); }); await shot('enemies3_look_4stun');
+};

@@ -27,7 +27,7 @@ export class Gear {
   warmDone() { this.clear(); }
   clear() { for (const c of this.cols) { c.live = false; c.e = null; } for (const l of this.lines) l.live = false; for (const o of [...this.mesh, this.rope, this.halo, this.load, this.lamp]) o.visible = false; }
   drop(e) { for (const c of this.cols) if (c.e === e) { c.e = null; if (!c.broke) c.live = false; } for (const l of this.lines) if (l.e === e) this.slack(l); }
-  fit(e) { let c = this.cols.find(c => !c.live) || this.cols.find(c => c.broke); if (!c) return null; Object.assign(c, { live: true, e, broke: false, t: 0, lit: 1 }); return c; }
+  fit(e) { if (!SEAT[e.pool]) return null; let c = this.cols.find(c => !c.live) || this.cols.find(c => c.broke); if (!c) return null; Object.assign(c, { live: true, e, broke: false, t: 0, lit: 1 }); return c; }
   seat(e, o, q) { const S = SEAT[e.pool], I = e.body.rig.idx, A = e.body.P[I[S.a]]; if (!S.b) { o.copy(A); q.copy(e.body.Q[I[S.a]]); return S.r; } const Z = e.body.P[I[S.b]]; o.lerpVectors(A, Z, S.k); t3.subVectors(Z, A).normalize(); q.copy(e.body.Q[I[S.a]]); t2.copy(UP).applyQuaternion(q); q.premultiply(q2.setFromUnitVectors(t2, t3)); return S.r; }
   // it springs open: two halves, one each way
   snap(e) {

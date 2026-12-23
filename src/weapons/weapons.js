@@ -3,7 +3,7 @@ import { DEFS, KIT, PUMP, SHELLS } from './defs.js'; import { loadAssets } from 
 // Weapon logic: input -> fire / reload / switch / aim. Timing runs on accumulators so rates hold at any frame rate. Looks live in view.js, effects in fx.js.
 const HOLSTER = .20, DRAW = .34;
 export async function createWeapons(G) {
-  const two = G.chapter === 2 ? Object.assign({}, ...await Promise.all([import('./clicker.js'), import('./flood.js'), import('./mist.js')])) : null; // the clicker, the flood and the fog
+  const two = G.chapter === 2 ? Object.assign({}, ...await Promise.all([import('./clicker.js'), import('./flood.js'), import('./mist.js')])) : G.chapter === 3 ? Object.assign({}, ...await Promise.all([import('./clicker.js'), import('./metrofx.js')])) : null; // the clicker, the flood and the fog; under the city the clicker and the dust
   const defs = DEFS, assets = await loadAssets(G), view = new View(G, assets, defs); if (two) two.clicker = view.clicker = two.createClicker(G, view); const fx = createFx(G, view, assets, two), { player: P, input: I, events: E, combat: C } = G;
   const slots = defs.map((d, i) => ({ def: d, own: i < 1, mag: d.magSize, reserve: d.reserveMax, open: false, needPump: false }));
   const st = { slot: 0, cd: 0, bloom: 0, shotN: 0, sinceShot: 9, adsT: 0, ads: false, reload: null, pumpT: -1, swap: null, equipT: DRAW, buffer: 0, dry: 0, autoR: 0, shiftWas: false, sprintOut: 0, climb: 0 };

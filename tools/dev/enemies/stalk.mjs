@@ -1,0 +1,10 @@
+// The Stalker in every pose, one sheet:  node tools/shot.mjs tools/dev/enemies/stalk.mjs --chapter 3 --q high   -> shots/enemies3_poses.png
+import fs from 'fs';
+export default async ({ page, ev }) => {
+  await page.addScriptTag({ path: new URL('./studio.js', import.meta.url).pathname });
+  const u = await ev(() => { const G = __G, T = G.THREE; studio({}); const e = G.enemies.pool.find(q => q.pool === 'stalker'); e.free = false; for (const L of e.body.lods) for (const m of L) __S.add(m); __S.add(e.body.ghost); for (const m of G.enemies.pool[0].body.lods.flat()) m.visible = false; e.init({ pos: [0, 0, 40], yaw: 0, mode: 'guard' });
+    const A = e.anim, I = e.inp, look = new T.Vector3(.8, 1.5, 36); const go = (o, n = 70, v = 0) => { e.cloak = o.cloak ?? 0; Object.assign(I, { top: false, air: false, stand: 0, wind: 0, slam: 0, limp: 0, low: 0, still: false, last: false, lean: 0, tilt: 0 }, o); e.yaw = 0; e.cy = 3.2; e.by = o.by ?? 2; e.ceil = I.ceil = () => 3.2; e.pos.set(0, 0, 40); e.vel.set(0, 0, 0); if (o.top !== e.wasTop) { A.reset(e.pos, 0); e.wasTop = o.top; } I.look = look; for (let i = 0; i < n; i++) { e.vel.set(0, 0, -v); e.pos.z -= v / 60; e.frame(1 / 60, 1); e.place(); look.set(.8, 1.5, e.pos.z - 4); A.update(I, 1 / 60); } e.age = 2; e.veil(1); e.body.commit(e.pos); e.body.show(0); e.body.glow(o.glow ?? 5); e.body.boost(1); return e.pos; };
+    const C = [[{ top: true }, 90, 3, .7], [{ top: true, low: 1 }, 60, 0, 2.2], [{ air: true, by: 1.6 }, 30, 0, .6], [{ low: 1 }, 40, 0, .7], [{ stand: 1 }, 80, 0, .6], [{ stand: 1, wind: 1 }, 70, 0, 1.2], [{ stand: 1, wind: 1 }, 70, 0, .25], [{ stand: 1, slam: 1 }, 14, 0, 1.3], [{ limp: 1 }, 60, 0, .9], [{}, 60, 5, 2], [{ top: true, cloak: 1 }, 60, 0, .7], [{ stand: 1, cloak: .45 }, 60, 0, .6]];
+    return sheet(4, 3, 440, 400, i => { const [o, n, v, a] = C[i], p = go(o, n, v), y = o.top ? 2.6 : 1.15; return { cam: [p.x + Math.sin(a + Math.PI) * 5.2, o.top ? 1.6 : 1.5, p.z + Math.cos(a + Math.PI) * 5.2], at: [p.x, y, p.z], fov: 32 }; }); });
+  fs.writeFileSync('shots/enemies3_poses.png', Buffer.from(u.split(',')[1], 'base64'));
+};

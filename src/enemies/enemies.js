@@ -12,16 +12,17 @@ import { QuadAnim, QuadWreck, QUAD_POINTS } from './quad.js';
 import { Reaper, CAPS as RCAPS } from './reaper.js';
 import { Charges } from './charges.js';
 const LOD_NEAR = 13, MAX_WRECKS = 8, hash = n => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
-const KINDS = { sentinel: [12, Enemy, Animator, Ragdoll, PARTICLES], scout: [5, Scout, ScoutBody, ScoutWreck, 1], hunter: [7, Hunter, QuadAnim, QuadWreck, QUAD_POINTS], reaper: [1, Reaper, Animator, Ragdoll, PARTICLES] };
+const BASE = { sentinel: [12, Enemy, Animator, Ragdoll, PARTICLES], scout: [5, Scout, ScoutBody, ScoutWreck, 1], hunter: [7, Hunter, QuadAnim, QuadWreck, QUAD_POINTS], reaper: [1, Reaper, Animator, Ragdoll, PARTICLES] };
 // [from bone, to bone, radius from, radius to, part]. Model space
 const CAPS = [[B.head, B.head, .125, .125, 'head'], [B.hips, B.chest, .165, .185, 'torso'], [B.chest, B.neck, .195, .13, 'torso'], [B.uarmL, B.uarmR, .10, .10, 'torso'], [B.uarmL, B.farmL, .085, .065, 'limb'], [B.farmL, B.handL, .062, .055, 'limb'], [B.uarmR, B.farmR, .085, .065, 'limb'], [B.farmR, B.handR, .062, .055, 'limb'], [B.thighL, B.shinL, .105, .080, 'limb'], [B.shinL, B.footL, .078, .065, 'limb'], [B.thighR, B.shinR, .105, .080, 'limb'], [B.shinR, B.footR, .078, .065, 'limb']];
 
 export async function createEnemies(G) {
+  const S3 = G.chapter === 3 ? await import('./stalker.js') : null, KINDS = S3 ? { ...BASE, stalker: [4, S3.Stalker, S3.StalkAnim, S3.StalkWreck, S3.POINTS] } : BASE; // what only chapter 3 has is loaded only there
   const kinds = Object.keys(KINDS), rigs = Object.fromEntries((await Promise.all(kinds.map(k => loadRig(G, k)))).map((r, i) => [kinds[i], r])), nav = new Nav(G), dir = new Director(G, nav), pool = [], list = [], V = () => new THREE.Vector3(), hc = V(), os = V(), a = V(), b = V(), hp = V(), hw = V(), hn = V(), cam = V(), tv = V(), tq = new THREE.Quaternion(), HEAD = new THREE.Vector3(0, .105, -.012), frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(V(), 1.3);
   const HI = rigs.hunter.idx, HCAPS = [[HI.head, HI.head, .10, .10, 'head', [0, 0, -.10]], [HI.body, HI.rump, .155, .135, 'torso'], [HI.body, HI.head, .13, .09, 'torso'], ...['FL', 'FR', 'BL', 'BR'].flatMap(k => [[HI['a' + k], HI['b' + k], .07, .055, 'limb'], [HI['b' + k], HI['c' + k], .05, .04, 'limb']])], SI = rigs.scout.idx, SCAPS = [[SI.body, SI.body, .245, .245, 'torso'], [SI.eye, SI.eye, .10, .10, 'head']];
-  const SHAPE = { sentinel: CAPS, broken: CAPS, hunter: HCAPS, scout: SCAPS, reaper: RCAPS };
+  const SHAPE = { sentinel: CAPS, broken: CAPS, hunter: HCAPS, scout: SCAPS, reaper: RCAPS }; if (S3) SHAPE.stalker = S3.caps(rigs.stalker.idx);
   let id = 0; for (const k of kinds) { const [n, C, A, W, pts] = KINDS[k], count = G.mobile ? Math.ceil(n * .8) : n; for (let i = 0; i < count; i++) {
-    const rig = rigs[k], body = new Body(rig, G.scene), anim = new A(rig, body); anim.plates = new Plates(rig, body, G.physics); const doll = new W(rig, anim), e = new C(dir, body, anim, doll); e.pool = k; e.prev = Array.from({ length: pts }, V); e.id = id++; pool.push(e);
+    const rig = rigs[k], body = new (k === 'stalker' ? S3.StalkBody : Body)(rig, G.scene), anim = new A(rig, body); anim.plates = new Plates(rig, body, G.physics); const doll = new W(rig, anim), e = new C(dir, body, anim, doll); e.pool = k; e.prev = Array.from({ length: pts }, V); e.id = id++; pool.push(e);
     e.kitUp({ kit: { shield: 1, plate: 1, thrower: 1 } }); e.pos.set(-6 + (e.id % 9) * 1.4, 0, 30 - (e.id / 9 | 0) * 1.6); anim.reset(e.pos, 0); anim.update(e.inp, 1 / 60); body.commit(e.pos); body.show(i & 1); // parked in front of the start camera so that warm-up compiles every shader; hidden again on the first update
   } }
   const charges = new Charges(G); let warm = true, calm = 0, seq = 0; for (const o of charges.mesh) o.visible = true; for (const e of pool) { if (e.beam) e.beam.cone.visible = e.beam.pool.visible = true; if (e.line) { e.line.o.visible = true; } }
@@ -32,16 +33,16 @@ export async function createEnemies(G) {
   const boostOf = e => 1 + 4.5 * Math.min(1, Math.max(0, (cam.distanceTo(e.pos) - 9) / 20));
   // which of a squad carry what. Even spread, not dice: two in a row never both hide behind a screen at level 1
   const carry = m => { const n = ++seq, u = (n * .618034) % 1, w = (n * .754878 + .31) % 1, shield = u < KIT.shield.share[m.shield || 0]; return { shield, plate: w < KIT.plate.share[m.plate || 0], thrower: !shield && (n * .569840 + .1) % 1 < KIT.flush.share[m.flush || 0] * 1.3 }; };
-  const extra = new Set(), X = G.chapter > 1 ? (await import('./fallen.js')).createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) : null; dir.x = X;
+  const extra = new Set(), X = G.chapter > 1 ? (await import('./fallen.js')).createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) : null; dir.x = X; const X3 = S3 ? (await import('./resistance.js')).createResistance(G, { dir, nav, pool, list, rm, X }) : null;
   const api = {
     list, dir, nav, rigs, rig: rigs.sentinel, pool, charges, perf: { ai: 0, anim: 0, doll: 0 },
     spawn(o) {
       warmDone(); const kind = o.kind || 'sentinel', which = kind === 'broken' ? 'sentinel' : KINDS[kind] ? kind : 'sentinel', own = pool.filter(q => q.pool === which); let e = own.find(q => q.free && !q.req.live) || own.find(q => q.free); if (!e) { e = list.filter(q => !q.alive && q.pool === which).sort((x, y) => y.bodyT - x.bodyT)[0] || list.find(q => q.pool === which); rm(e); }
-      const p = G.player.pos, mods = o.mods || {}; dir.player.x = p.x; dir.player.z = p.z; if (mods.spread !== undefined) dir.spreadL = mods.spread; e.init({ ...o, kind, kit: which === 'sentinel' && kind !== 'broken' ? o.kit || carry(mods) : {} }); e.calm = 0; e.wreckPos = null; X?.init(e, o); list.push(e); e.anim.update(e.inp, 1 / 60); e.doll.anchors(e.prev); e.body.commit(e.pos); e.body.show(1); this.sweep(o, mods); return e;
+      const p = G.player.pos, mods = o.mods || {}; dir.player.x = p.x; dir.player.z = p.z; if (mods.spread !== undefined) dir.spreadL = mods.spread; e.init({ ...o, kind, kit: which === 'sentinel' && kind !== 'broken' ? o.kit || carry(mods) : {} }); e.calm = 0; e.wreckPos = null; X?.init(e, o); X3?.init(e, o); list.push(e); e.anim.update(e.inp, 1 / 60); e.doll.anchors(e.prev); e.body.commit(e.pos); e.body.show(1); this.sweep(o, mods); return e;
     },
     // AXIOM noticed that you hide indoors: a squad inside brings a lamp to look for you
     sweep(o, mods) { const z = o.pos.z ?? o.pos[2], x = o.pos.x ?? o.pos[0]; if (!mods.sweep || o.kind === 'scout' || o.kind === 'reaper' || extra.has(o.squad)) return; const Z = G.layout.zones.find(q => x >= q.x0 && x <= q.x1 && z >= q.z0 && z < q.z1); if (!Z?.indoor || Z.id === 'metro' || Z.id === 'platform' || Z.id === 'lobby') return; extra.add(o.squad); if (list.filter(e => e.alive).length < 7) this.spawn({ ...o, kind: 'scout', path: null, pos: [x, 0, z] }); },
-    clear() { warmDone(); for (let i = list.length - 1; i >= 0; i--) rm(list[i]); extra.clear(); charges.clear(); X?.clear(); dir.reset(); if (dir.pack) { dir.pack.leaper = dir.pack.bait = null; dir.pack.t = 1.5; } },
+    clear() { warmDone(); for (let i = list.length - 1; i >= 0; i--) rm(list[i]); extra.clear(); charges.clear(); X?.clear(); X3?.clear(); dir.reset(); if (dir.pack) { dir.pack.leaper = dir.pack.bait = null; dir.pack.t = 1.5; } },
     // nearest living machine (or live charge) along a ray (d normalised)
     raycast(o, d, max = 200) {
       let best = max, hit = null, part = null;
@@ -60,17 +61,17 @@ export async function createEnemies(G) {
     },
     update(dt) {
       warmDone(); if (!(dt > 0)) return; const T = performance.now(), p = G.player; dir.update(dt); if (dir.pack && !dir.pack.leaper) dir.pack.t -= dt; if (dir.known || list.length) nav.see(p.pos.x, dir.player.eye, p.pos.z, 700); nav.update(420); let bodies = 0; calm = Math.max(0, calm - dt / .4);
-      for (let i = 0; i < list.length; i++) { const e = list[i]; if (e.alive) e.tick(dt); else bodies++; } X?.update(dt); charges.update(dt); const T1 = performance.now();
+      for (let i = 0; i < list.length; i++) { const e = list[i]; if (e.alive) e.tick(dt); else bodies++; } X?.update(dt); X3?.update(dt); charges.update(dt); const T1 = performance.now();
       G.camera.getWorldPosition(cam); frustum.setFromProjectionMatrix(pm.multiplyMatrices(G.camera.projectionMatrix, G.camera.matrixWorldInverse)); const zoom = G.camera.fov / 78, F = G.weapons?.fx;
       for (let i = list.length - 1; i >= 0; i--) {
         const e = list[i], d = cam.distanceTo(e.pos) * zoom, kh = e.kind === 'reaper' ? 2 : 1; if (e.off) { if (X.falling(e, dt)) rm(e); continue; }
         if (e.alive) { e.doll.anchors(e.prev); e.pdt = dt; e.anim.update(e.inp, dt); e.body.commit(e.pos); }
         else { // power down: the lights stutter out, sparks run over it, it falls, it sleeps; it sinks when there are too many or it is old and unseen
-          e.bodyT += dt; const t = e.bodyT, g = t < .9 ? (Math.random() < .5 ? 6 * (1 - t) : .3) : t < 2.6 ? 1.1 * (1 - (t - .9) / 1.7) * (.7 + .3 * Math.sin(t * 40)) : 0; e.body.glow(g); e.body.heat = g * (kh > 1 ? 1.6 : .5); if (t < 1.6 * kh && F?.spark) e.shock(dt); const moving = !e.doll.asleep; if (moving) e.doll.step(dt, G.physics); else if (e.anim.plates.list.some(q => q.loose && q.rest < .5) && t < 9) { e.anim.plates.update(dt); e.body.commit(e.pos, e.sink); } const h = e.body.P[0], S = e.body.s; e.pos.set(h.x * S, 0, h.z * S); const w = e.body.P[e.pool === 'hunter' || e.pool === 'scout' ? 0 : B.chest]; (e.wreckPos ||= V()).set(w.x * S, Math.max(0, w.y * S - .35 * kh), w.z * S); // smoke follows the fall
+          e.bodyT += dt; const t = e.bodyT, g = t < .9 ? (Math.random() < .5 ? 6 * (1 - t) : .3) : t < 2.6 ? 1.1 * (1 - (t - .9) / 1.7) * (.7 + .3 * Math.sin(t * 40)) : 0; e.body.glow(g); e.body.heat = g * (kh > 1 ? 1.6 : .5); if (t < 1.6 * kh && F?.spark) e.shock(dt); const moving = !e.doll.asleep; if (moving) e.doll.step(dt, G.physics); else if (e.anim.plates.list.some(q => q.loose && q.rest < .5) && t < 9) { e.anim.plates.update(dt); e.body.commit(e.pos, e.sink); } const h = e.body.P[0], S = e.body.s; e.pos.set(h.x * S, 0, h.z * S); const w = e.body.P[e.pool === 'hunter' || e.pool === 'scout' || e.pool === 'stalker' ? 0 : B.chest]; (e.wreckPos ||= V()).set(w.x * S, Math.max(0, w.y * S - .35 * kh), w.z * S); // smoke follows the fall
           sph.center.set(e.pos.x, .4, e.pos.z); if (!e.sink && e.doll.asleep && t > 4 && (bodies > MAX_WRECKS || t > 75) && (bodies > MAX_WRECKS || !frustum.intersectsSphere(sph))) { e.sink = .001; bodies--; } if (e.sink) { e.sink += dt * .22 * kh; if (e.sink > .5 * kh * kh) { rm(e); continue; } }
           if (moving || e.sink) e.body.commit(e.pos, e.sink);
         }
-        e.body.boost(boostOf(e), Math.max(e.alive ? calm : 0, e.kind === 'broken' && e.alive ? e.calm || 0 : 0)); // far away a light is thinner than a pixel: keep it readable
+        e.body.boost(boostOf(e), Math.max(e.alive ? Math.max(calm, e.white || 0) : 0, e.kind === 'broken' && e.alive ? e.calm || 0 : 0)); // far away a light is thinner than a pixel: keep it readable
         const near = (G.mobile ? 6 : LOD_NEAR) * (kh > 1 ? 1.6 : e.pool === 'scout' ? .8 : 1) + (e.body.lod === 0 ? 1.5 : 0); e.body.show(d < near ? 0 : 1);
       }
       X?.draw(dt, zoom); api.perf.ai += (T1 - T - api.perf.ai) * .05; api.perf.anim += (performance.now() - T1 - api.perf.anim) * .05;
@@ -81,5 +82,5 @@ export async function createEnemies(G) {
     a.subVectors(Z, A); const L2 = a.lengthSq(), wx = o.x - A.x, wy = o.y - A.y, wz = o.z - A.z, de = d.x * a.x + d.y * a.y + d.z * a.z, dw = d.x * wx + d.y * wy + d.z * wz, ew = a.x * wx + a.y * wy + a.z * wz; let s = 0; if (L2 > 1e-8) { const den = L2 - de * de; s = den > 1e-8 ? (ew - dw * de) / den : 0; s = Math.min(1, Math.max(0, s)); }
     let t = s * de - dw; if (t < 0) return -1; if (L2 > 1e-8) { s = Math.min(1, Math.max(0, (ew + t * de) / L2)); t = s * de - dw; } b.copy(A).addScaledVector(a, s); const r = r0 + (r1 - r0) * s, x = o.x + d.x * t - b.x, y = o.y + d.y * t - b.y, z = o.z + d.z * t - b.z, q = x * x + y * y + z * z; if (q > r * r) return -1; t -= Math.sqrt(r * r - q); if (t < 0) return -1; hp.copy(o).addScaledVector(d, t); return t;
   }
-  return api;
+  if (X3) Object.assign(api, X3.api); return api;
 }
