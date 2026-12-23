@@ -1,10 +1,10 @@
 // Quality tiers and the frame-time governor.
-// lights: per-pixel cap | sh: shadow taps | dyn: dynamic shadow lights | rs: reflection scale (0 = analytic streaks) | maxPx: pixel budget before scaling
+// lights: per-pixel cap | sh: shadow taps | dyn: dynamic shadow lights | refl: scale of the floor mirror indoors (0 = analytic streaks) | heat: shimmer over fires | maxPx: pixel budget before scaling
 export const TIERS = {
-  low:    { samples: 0, lights: 3, sh: 1, dyn: 1, wet: 0, refl: 0,   ao: 0, vol: 7,  volRes: .2,  rain: 1600, splash: 220,  lens: 0,  scale: .8, maxPx: 1280 * 720 },
-  medium: { samples: 2, lights: 4, sh: 3, dyn: 1, wet: 1, refl: .35, ao: 0, vol: 10, volRes: .25, rain: 3200, splash: 550,  lens: .5, scale: 1,  maxPx: 1920 * 1080 },
-  high:   { samples: 4, lights: 6, sh: 4, dyn: 2, wet: 1, refl: .5,  ao: 8, vol: 13, volRes: .25, rain: 5200, splash: 900,  lens: .5, scale: 1,  maxPx: 1920 * 1080 },
-  ultra:  { samples: 4, lights: 8, sh: 7, dyn: 3, wet: 1, refl: .6,  ao: 13, vol: 20, volRes: .33, rain: 7000, splash: 1100, lens: .5, scale: 1, maxPx: 3840 * 2160 },
+  low:    { samples: 0, lights: 3, sh: 1, dyn: 1, refl: 0,   ao: 0, vol: 7,  volRes: .2,  heat: 0, scale: .8, maxPx: 1280 * 720 },
+  medium: { samples: 2, lights: 4, sh: 3, dyn: 1, refl: .35, ao: 0, vol: 10, volRes: .25, heat: 1, scale: 1,  maxPx: 1920 * 1080 },
+  high:   { samples: 4, lights: 6, sh: 4, dyn: 2, refl: .5,  ao: 8, vol: 13, volRes: .25, heat: 1, scale: 1,  maxPx: 1920 * 1080 },
+  ultra:  { samples: 4, lights: 8, sh: 7, dyn: 3, refl: .6,  ao: 13, vol: 20, volRes: .33, heat: 1, scale: 1, maxPx: 3840 * 2160 },
 };
 const ORDER = ['low', 'medium', 'high', 'ultra'], SCALES = [1, .9, .8, .7, .6];
 // Measures GPU time with timer queries when the driver exposes them, otherwise the presented frame interval.

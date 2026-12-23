@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 // Prefiltered surroundings for reflections on metal and paint. Each place is captured once at load, stored at unit brightness, and the ones that matter now are blended
-// into a single texture that every material uses, so changing place or time of day fades and never recompiles.
-export function createEnvironments(G, U, { hide, zones, set, refresh, full }) {
-  const R = G.renderer, { scene, viewScene, layout } = G, N = 256, st = set.st;
+// into a single texture that every material uses, so changing place fades and never recompiles.
+export function createEnvironments(G, U, { hide, zones, set, refresh }) {
+  const R = G.renderer, { scene, viewScene } = G, N = 256;
   // never on a round number: a vertex exactly beside the camera has w = 0, and some rasterizers turn that into NaN
   const SPOTS = { lobby: [.13, 1.91, 34.47], avenue: [-4.23, 2.61, 7.33], arcade: [.13, 2.31, -76.57], plaza: [-4.23, 2.61, -110.47], metro: [.13, 2.11, -167.43], platform: [-5.13, 1.91, -209.47] };
   const pm = new THREE.PMREMGenerator(R), cubeRT = new THREE.WebGLCubeRenderTarget(N, { type: THREE.HalfFloatType, generateMipmaps: false }), cube = new THREE.CubeCamera(.1, 300, cubeRT), caps = {}, w = {};
@@ -16,13 +16,12 @@ export function createEnvironments(G, U, { hide, zones, set, refresh, full }) {
   // the two that weigh most, into every mip
   function blend() { const o = Object.keys(caps).sort((a, b) => w[b] - w[a]), a = o[0], b = o[1] && w[o[1]] > .004 ? o[1] : a, wb = b === a ? 0 : w[b] / (w[a] + w[b]), u = mat.uniforms; u.tA.value = caps[a].tex.texture; u.tB.value = caps[b].tex.texture; u.uA.value.copy(caps[a].g).multiplyScalar(1 - wb); u.uB.value.copy(caps[b].g).multiplyScalar(wb); const rt = R.getRenderTarget();
     for (let l = 0; l < mips; l++) { u.uL.value = l; cc.activeMipmapLevel = l; out.viewport.set(0, 0, out.width >> l, out.width >> l); cc.update(R, boxM); } out.viewport.set(0, 0, out.width, out.width); R.setRenderTarget(rt); }
-  function want(id) { return { [id]: 1 }; }
   let last = '', skip = 0;
   return {
     async capture(tick = async () => {}) {
-      const save = { ...st }, pos = G.camera.position.clone(); full();
+      const pos = G.camera.position.clone();
       for (const k in SPOTS) {
-        G.camera.position.fromArray(SPOTS[k]); G.camera.updateMatrixWorld(); refresh(); zones.update(0, true); refresh(); full(); const undo = zones.showGroup(set.group);
+        G.camera.position.fromArray(SPOTS[k]); G.camera.updateMatrixWorld(); refresh(); zones.update(0, true); refresh(); const undo = zones.showGroup(set.group);
         const was = hide.map(m => m.visible), rw = U.uTier.value.w; hide.forEach(m => { m.visible = false; }); U.uCheap.value = 1; U.uTier.value.w = 0; U.uVM.value = 0; cube.position.fromArray(SPOTS[k]);
         // CubeCamera renders six times with different cameras; keep view->world in sync through a hook on each face camera
         scene.add(cube); cube.updateMatrixWorld(true); const old = scene.onBeforeRender; scene.onBeforeRender = (r, s, c) => { U.uToWorld.value.copy(c.matrixWorld); }; cube.update(R, scene); scene.onBeforeRender = old; scene.remove(cube);
@@ -30,7 +29,7 @@ export function createEnvironments(G, U, { hide, zones, set, refresh, full }) {
       }
       G.camera.position.copy(pos); G.camera.updateMatrixWorld(); refresh(); zones.update(0, true); refresh(); last = ''; this.update(0, true);
     },
-    update(dt, now) { const o = want(zones.zone.id), k = now ? 1 : 1 - Math.exp(-3 * dt); let key = ''; for (const c in caps) { w[c] = (w[c] || 0) + ((o[c] || 0) - (w[c] || 0)) * k; key += Math.round(w[c] * 60) + ','; } if (key !== last && Object.keys(caps).length && (now || ++skip % 2 === 0)) { last = key; blend(); } },
+    update(dt, now) { const id = zones.zone.id, k = now ? 1 : 1 - Math.exp(-3 * dt); let key = ''; for (const c in caps) { w[c] = (w[c] || 0) + ((c === id ? 1 : 0) - (w[c] || 0)) * k; key += Math.round(w[c] * 60) + ','; } if (key !== last && Object.keys(caps).length && (now || ++skip % 2 === 0)) { last = key; blend(); } },
     caps, w,
   };
 }

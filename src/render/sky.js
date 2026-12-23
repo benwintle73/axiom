@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { HAZE } from './shader.js';
+import { MOON } from './lightdefs.js';
 // Tileable noise: R low fbm, G mid fbm, B ridged, A white
 export function makeNoise(size = 256) {
   let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; const lat = n => Float32Array.from({ length: n * n }, rnd), L = {};
@@ -9,34 +10,47 @@ export function makeNoise(size = 256) {
   for (const [c, a] of o.entries()) { let lo = 9, hi = -9; for (const v of a) { lo = Math.min(lo, v); hi = Math.max(hi, v); } for (let i = 0; i < a.length; i++) d[i * 4 + c] = (a[i] - lo) / (hi - lo) * 255; } for (let i = 0; i < size * size; i++) d[i * 4 + 3] = rnd() * 255;
   const t = new THREE.DataTexture(d, size, size); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
-// Breaking storm drawn on the far plane after all opaque geometry: torn clouds lit from below by the bright side of the sky, a hazy skyline (city 1),
-// the sun coming up (sun > 0), lightning inside the deck. Colours come from SKIES in looks.js.
+// The night over the burning city, drawn on the far plane after all opaque geometry: deep blue, a torn smoke deck lit amber from below and cold by the moon,
+// columns of smoke rising from fires, a far skyline with its own fires, searchlights sweeping, and now and then an explosion beyond the horizon. Colours come from SKIES in looks.js.
+// Smoke columns: azimuth from north (east positive), half width at the foot, lean per unit of height, height, brightness of the fire at the foot
+const COLUMNS = [[-.115, .020, .10, 1.15, 1.0], [.085, .013, .16, .75, .8], [.27, .030, .13, 1.3, 1.1], [-.36, .034, .12, 1.4, .9], [.62, .024, .20, .9, .8], [-.80, .040, .10, 1.2, .7], [2.6, .030, .14, 1.0, .5], [-2.5, .036, .12, 1.1, .5]];
+const BEAMS = [[-.24, .9, .22], [.16, .7, .17], [.48, 1.1, .26]]; // foot azimuth, swing, speed
 export function createSky(G, U) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-  const own = { uDark: { value: new THREE.Vector3() }, uLit: { value: new THREE.Vector3() }, uSky: { value: new THREE.Vector4() }, uSunD: { value: new THREE.Vector3(0, 0, -1) } }; // uSky: city, sun
-  const m = new THREE.ShaderMaterial({ depthWrite: false, uniforms: { uNoise: U.uNoise, uTime: U.uTime, uBolt: U.uBolt, uHz: U.uHz, uHzK: U.uHzK, uRoll: U.uRoll, ...own }, vertexShader: `varying vec3 vD; void main(){ vec3 v = vec3((position.x + projectionMatrix[2][0]) / projectionMatrix[0][0], (position.y + projectionMatrix[2][1]) / projectionMatrix[1][1], -1.); vD = transpose(mat3(viewMatrix)) * v; gl_Position = vec4(position.xy, 1., 1.); }`,
-    fragmentShader: /* glsl */`uniform sampler2D uNoise; uniform float uTime, uRoll; uniform vec3 uDark, uLit, uSunD; uniform vec4 uSky; varying vec3 vD; ${HAZE}
+  const own = { uDark: { value: new THREE.Vector3() }, uLit: { value: new THREE.Vector3() }, uMoon: { value: new THREE.Vector3(...MOON).normalize() } }, f = (v, n = 4) => v.toFixed(n);
+  const m = new THREE.ShaderMaterial({ depthWrite: false, uniforms: { uNoise: U.uNoise, uTime: U.uTime, uBlast: U.uBlast, uHz: U.uHz, uHzK: U.uHzK, uRoll: U.uRoll, ...own }, vertexShader: `varying vec3 vD; void main(){ vec3 v = vec3((position.x + projectionMatrix[2][0]) / projectionMatrix[0][0], (position.y + projectionMatrix[2][1]) / projectionMatrix[1][1], -1.); vD = transpose(mat3(viewMatrix)) * v; gl_Position = vec4(position.xy, 1., 1.); }`,
+    fragmentShader: /* glsl */`uniform sampler2D uNoise; uniform float uTime, uRoll; uniform vec3 uDark, uLit, uMoon; varying vec3 vD; ${HAZE}
     float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
-    // skyline layer: returns coverage, writes lit windows
-    float city(float az, float el, float n, float top, float seed, inout vec3 lit, vec3 warm){
-      float x = az * n, c = floor(x), f = x - c, r = h1(c + seed); float grp = texture2D(uNoise, vec2(az * .23 + seed * .37, .31)).r; float hh = top * (.15 + 1.25 * r * r) * smoothstep(.25, .75, grp) + top * .12; float wd = .30 + .2 * h1(c * 3.1 + seed); float in_ = step(abs(f - .5), wd);
-      if (r > .86) { hh += top * .5 * step(abs(f - .5), .03); } float cov = in_ * step(el, hh);
-      vec2 w = vec2(f * 9., el * 900. / (1. + n * .01)); float on = step(.90, h1(dot(floor(w), vec2(1., 57.)) + c * 13.)) * step(.3, fract(w.x)) * step(.35, fract(w.y)); lit += cov * on * warm; return cov; }
-    void main(){ vec3 d = normalize(vD); float cr = cos(uRoll), sr = sin(uRoll); d.xy = mat2(cr, sr, -sr, cr) * d.xy; vec3 c = swHaze(d); float up = max(d.y, 0.); float toG = .5 + .5 * dot(normalize(d.xz + 1e-4), uHzK.xy);
-      if (uSky.y > 0.) { float sd = max(dot(d, uSunD), 0.); c += uHz[2] * uSky.y * (.35 * pow(sd, 24.) + 1.6 * pow(sd, 220.)) + uSky.y * vec3(34., 21., 8.) * smoothstep(.99972, .99985, sd); }
+    // skyline layer: returns coverage, writes lit windows and burning crowns
+    float city(float az, float el, float n, float top, float seed, inout vec3 lit){
+      float x = az * n, c = floor(x), f = x - c, r = h1(c + seed), grp = texture2D(uNoise, vec2(az * .23 + seed * .37, .31)).r, hh = top * (.15 + 1.25 * r * r) * smoothstep(.25, .75, grp) + top * .12, wd = .30 + .2 * h1(c * 3.1 + seed); hh += (texture2D(uNoise, vec2(az * 9., seed)).g - .5) * top * .22 * step(.55, h1(c * 5.3 + seed)); // some crowns are broken
+      float cov = step(abs(f - .5), wd) * step(el, hh); vec2 w = vec2(f * 9., el * 900. / (1. + n * .01));
+      float on = step(.93, h1(dot(floor(w), vec2(1., 57.)) + c * 13.)) * step(.3, fract(w.x)) * step(.35, fract(w.y)), fire = step(.72, h1(c * 7.7 + seed)) * smoothstep(.45, .8, texture2D(uNoise, vec2(az * 3., el * 9. - uTime * .02)).r) * (.6 + .4 * texture2D(uNoise, vec2(c * .31, uTime * .21)).r);
+      lit += cov * (on * vec3(.75, .5, .28) + fire * vec3(3.4, .95, .14)); return cov; }
+    // one column of smoke: turns and climbs, lit amber from below, cold on the moon's side
+    void column(inout vec3 c, float az, float el, vec3 d, float a0, float w0, float lean, float top, float fire){
+      float x = mod(az - a0 + 3.14159, 6.28318) - 3.14159 - lean * el * el; float w = w0 * (1. + el * 3.4); if (abs(x) > w * 1.9 || el > top) return;
+      float u = x / w; vec2 q = vec2(u * .15 + a0 * 3.1, .044 / w0 * log(1. + el * 3.4) - uTime * .012); float n = texture2D(uNoise, q).r, b = texture2D(uNoise, q * 2.3 + vec2(.3, -uTime * .006)).b, e = texture2D(uNoise, q * 5.1 + .4).g, s = n * .5 + b * .3 + e * .2;
+      float dens = smoothstep(1.15, .35, abs(u) + (s - .5) * -1.7) * smoothstep(top, top * .35, el); if (dens < .004) return;
+      float under = exp(-el * 9.) * fire * (.8 + .35 * texture2D(uNoise, vec2(a0, uTime * .13)).r), relief = clamp(.5 + (s - .5) * 2.4 + u * .28, 0., 1.);
+      vec3 k = uDark * .7 + uLit * relief * relief * .55 + vec3(2.6, .74, .11) * under * (.25 + 1.1 * relief * relief); c = mix(c, k, dens * .95); }
+    void main(){ vec3 d = normalize(vD); float cr = cos(uRoll), sr = sin(uRoll); d.xy = mat2(cr, sr, -sr, cr) * d.xy; vec3 c = swHaze(d); float up = max(d.y, 0.), hl = length(d.xz) + 1e-4, toG = .5 + .5 * dot(d.xz / hl, uHzK.xy), az = atan(d.x, -d.z), el = d.y / hl, md = max(dot(d, uMoon), 0.);
+      vec3 halo = vec3(.42, .60, .86) * (.10 * pow(md, 5.) + .5 * pow(md, 60.));
       if (d.y > -.02) {
-        vec2 p = d.xz / (up + .13); vec2 w = vec2(uTime * .006, uTime * .0025); float a = texture2D(uNoise, p * .045 + w).r, b = texture2D(uNoise, p * .13 + w * 2.1 + a * .14).b, e = texture2D(uNoise, p * .40 + w * 3.).g, a2 = texture2D(uNoise, p * .045 + w + uHzK.xy * .045).r;
-        float dens = smoothstep(.30, .62, a * .58 + b * .26 + e * .18), relief = clamp(.46 + (a - a2) * 4.2 + (e - .5) * .6 + (b - .5) * .35, 0., 1.); // relief: side of the cloud that faces the light
-        float g = pow(toG, uHzK.z * .8), low = exp(-up * 3.6); vec3 under = uHz[2] * g * low * .75 + uHz[3] * g * exp(-up * 1.6);
-        vec3 cl = mix(uDark, uLit, relief * (.55 + .45 * (1. - dens))) + under * relief * (.35 + .65 * (1. - dens * .5)); float bl = pow(max(dot(d, normalize(uBolt.xyz)), 0.), 5.); cl += uBolt.w * (vec3(.5,.62,.85) * (.16 + 2.6 * bl) * (.25 + dens * relief * 1.6));
-        float cover = dens * smoothstep(.015, .26, up) * (1. - .55 * g * low); c = mix(c, cl, cover * .92); }
-      if (uSky.x > 0. && abs(d.y) < .16) { float az = atan(d.x, -d.z); vec3 lit = vec3(0.), hz = swHaze(d);
-        float c2 = city(az, d.y, 58., .072, 3., lit, vec3(.30,.34,.30)); c = mix(c, hz * .74, c2 * .62); c += lit * .5; lit = vec3(0.);
-        float c1 = city(az, d.y, 27., .050, 9., lit, vec3(1.0,.62,.28)); c = mix(c, hz * .46, c1 * .78); c += lit * .7; }
+        vec2 w = vec2(uTime * .004, uTime * .0018), p = d.xz / (up + .16); float a = texture2D(uNoise, p * .040 + w).r, b = texture2D(uNoise, p * .11 + w * 2.1 + a * .14).b, e = texture2D(uNoise, p * .36 + w * 3.).g, a2 = texture2D(uNoise, p * .040 + w + uMoon.xz * .04).r;
+        float dens = smoothstep(.34, .64, a * .58 + b * .26 + e * .18), relief = clamp(.46 + (a - a2) * 4.2 + (e - .5) * .6 + (b - .5) * .35, 0., 1.), g = pow(toG, uHzK.z * .7), low = exp(-up * 3.8);
+        c += halo * (1. - dens * .8) + vec3(5., 5.6, 6.2) * smoothstep(.99955, .9997, md) * (1. - dens * .9);
+        vec3 under = (uHz[2] * low * .55 + uHz[3] * exp(-up * 1.5)) * g; vec3 cl = mix(uDark, uLit, relief * (.55 + .45 * (1. - dens))) + under * (.10 + 1.25 * relief * relief) + halo * relief * .5;
+        cl += uBlast.w * vec3(1.6, .62, .18) * pow(max(dot(d, normalize(uBlast.xyz)), 0.), 7.) * (.3 + relief) * low;
+        float cover = dens * smoothstep(.0, .17, up) * (1. - .3 * g * low); c = mix(c, cl, cover * .94);
+        if (el < 1.45) { ${COLUMNS.map(q => `column(c, az, el, d, ${q.map(v => f(v)).join(', ')});`).join(' ')} }
+        // searchlights: thin wedges of lit smoke that sweep and cross
+        vec3 L = vec3(0.); ${BEAMS.map(([a, s, v], i) => `{ float t = sin(uTime * ${f(v)} + ${f(i * 2.1)}), lean = t * ${f(s)}; float y = max(el, 0.), x = mod(az - ${f(a)} + 3.14159, 6.28318) - 3.14159 - lean * y, w = .007 + y * .030; L += exp(-x * x / (w * w)) * exp(-y * 1.7) * smoothstep(0., .02, y) * (.5 + dens * .9); }`).join(' ')} c += L * vec3(.40, .60, .72) * .26; }
+      if (abs(el) < .17) { vec3 lit = vec3(0.), hz = swHaze(normalize(vec3(d.x, .02, d.z))); float c2 = city(az, el, 58., .085, 3., lit); c = mix(c, hz * .62, c2 * .7); c += lit * .5; lit = vec3(0.); float c1 = city(az, el, 27., .070, 9., lit); c = mix(c, hz * .34, c1 * .85); c += lit * .7; }
       gl_FragColor = vec4(c, 1.); }` });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 1000; o.name = 'sky'; G.scene.add(o);
-  // lightning: a double flash every 14-34 s, thunder arrives with the distance
-  let next = 16, t = 9, k = 0, seed = 1; const B = U.uBolt.value, rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const strike = (i = .5 + rnd() * .5) => { const a = rnd() * 6.283; B.x = Math.sin(a) * .8; B.y = .42 + rnd() * .3; B.z = Math.cos(a) * .8; k = i; t = 0; G.events.emit('thunder', { delay: .6 + (1 - i) * 5 + rnd(), intensity: i }); };
-  return { mesh: o, own, strike, update(dt) { if ((next -= dt) < 0) { next = 14 + rnd() * 20; strike(); } t += dt; B.w = t < .75 ? k * (Math.exp(-t * 22) + (t > .11 ? .8 * Math.exp(-(t - .11) * 9) : 0) + (t > .32 ? .35 * Math.exp(-(t - .32) * 12) : 0)) : 0; } };
+  // explosions beyond the horizon, every 12-30 s. Event `sky:blast {delay, intensity}`: the sound arrives with the distance
+  let next = 9, t = 9, k = 0, seed = 1; const B = U.uBlast.value, rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const blast = (i = .5 + rnd() * .5) => { const a = (rnd() - .5) * 1.7; B.x = Math.sin(a); B.y = .12; B.z = -Math.cos(a); k = i; t = 0; G.events.emit('sky:blast', { delay: 1.2 + (1 - i) * 5 + rnd(), intensity: i }); };
+  return { mesh: o, own, blast, update(dt) { if ((next -= dt) < 0) { next = 12 + rnd() * 18; blast(); } t += dt; B.w = t < 2.5 ? k * (Math.min(1, t * 14) * Math.exp(-t * 2.4) + (t > .35 ? .6 * Math.exp(-(t - .35) * 4) : 0)) : 0; } };
 }
