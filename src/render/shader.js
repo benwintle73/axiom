@@ -15,7 +15,7 @@ export function createUniforms() {
     uKeyD: { value: new THREE.Vector3(0, 1, 0) }, uKeyC: { value: new THREE.Vector4() }, // soft light from the bright side of the sky; w = darkening of far bodies
     uHz: { value: f(12) }, uHzK: { value: v(0, -1, 3, 8) }, uRoll: { value: 0 },
     uTier: { value: v(8, 4, 1, 1) }, // max lights per pixel, shadow taps, -, floor mirror on
-    uRefl: { value: null }, uReflB: { value: null }, uReflM: { value: new THREE.Matrix4() }, uPool: { value: v(0, 0, 1, 0) }, uEnvK: { value: 1 },
+    uRefl: { value: null }, uReflB: { value: null }, uReflM: { value: new THREE.Matrix4() }, uPool: { value: v(0, 0, 1, 0) }, uWetK: { value: 0 }, uEnvK: { value: 1 },
   };
 }
 // haze colour by direction; the sky, the fog and the fallback reflection all use this, so silhouettes dissolve into the same light
@@ -43,7 +43,7 @@ ${TAB}
 uniform mat4 uToWorld; uniform float uVM, uTime, uCheap, uEnvK; uniform float uSplit; uniform vec4 uSkyC[2], uAmbC[2], uMixC[2], uRoomC[2], uFogC[2], uKeyC; uniform vec3 uDynW, uKeyD;
 uniform highp sampler2DShadow uShadow; uniform highp sampler3D uGI; uniform sampler2D uGrid, uNoise; uniform vec4 uFP[NF], uFC[NF], uVD[3], uVC[4], uTier;
 #ifdef SW_GROUND
-uniform sampler2D uRefl, uReflB; uniform mat4 uReflM; uniform vec4 uPool;
+uniform sampler2D uRefl, uReflB; uniform mat4 uReflM; uniform vec4 uPool; uniform float uWetK;
 #endif
 ${HAZE}
 float swIGN(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056,.00583715)))); }
@@ -88,6 +88,15 @@ const SURF = /* glsl */`
 vec3 swP = (uToWorld * vec4(-vViewPosition, 1.)).xyz; mat3 swR = mat3(uToWorld); vec3 swGN = normalize(swR * nonPerturbedNormal), swWN = swR * normal; vec3 swEye = uToWorld[3].xyz; float swDist = length(vViewPosition); float swPud = 0.; swSide(swP);
 #ifdef SW_GROUND
 roughnessFactor *= 1. - .55 * swMix.y; // polished
+float swDamp = 0.;
+if (uWetK > 0. && swMix.x > .01 && swGN.y > .8) { // streets after burst mains and hoses: damp nearly everywhere, water standing in the low places
+  float a = texture(uNoise, swP.xz * .031 + .37).r, b = texture(uNoise, swP.xz * .17).g, w = a * .82 + b * .18, k = uWetK * swMix.x;
+#ifdef SW_RELIEF
+  w += (.55 - texture(roughnessMap, vRoughnessMapUv).b) * .10; // joints and cracks fill first, stones stand clear
+#endif
+  swDamp = smoothstep(.26, .44, w) * k; float pud = smoothstep(.485, .535, w) * k; swPud = max(swPud, pud);
+  diffuseColor.rgb *= mix(1., .72, swDamp); roughnessFactor = mix(mix(roughnessFactor, roughnessFactor * .26 + .05, swDamp), .035, pud);
+  vec2 q = (texture(uNoise, swP.xz * .29 + uTime * .008).rg - .5) * .014; swWN = normalize(mix(swWN, vec3(q.x, 1., q.y), pud * .96)); normal = normalize(swWN * swR); }
 if (uVM < .5 && uPool.w > 0.) { float d = length(swP.xz - uPool.xy) / uPool.z; if (d < 1.6) { d += (texture(uNoise, swP.xz * .11).r - .5) * .9; float damp = smoothstep(1.25, .8, d) * uPool.w; swPud = smoothstep(.86, .76, d) * uPool.w;
   diffuseColor.rgb *= mix(1., .42, damp); roughnessFactor = mix(mix(roughnessFactor, roughnessFactor * .5 + .08, damp), .04, swPud); vec2 q = swP.xz - uPool.xy; float r = length(q) + 1e-3, w = sin(r * 34. - uTime * 9.) * exp(-r * 2.6) * (.6 + .4 * sin(uTime * 2.3)); vec2 rp = q / r * w * .05 + (texture(uNoise, swP.xz * .5 + uTime * .02).rg - .5) * .012; swWN = normalize(mix(swWN, vec3(rp.x, 1., rp.y), swPud)); normal = normalize(swWN * swR); } }
 #endif
@@ -130,11 +139,11 @@ const INDIRECT = ({ GRID }) => /* glsl */`
   #endif
   #endif
   #ifdef SW_GROUND
-  float gl = max(swMix.y, swPud); // polished stone indoors, and the pool
+  float gl = max(max(swMix.y, swPud), swDamp * .85); // polished stone indoors, and the pool
   if (gl > .02 && uTier.w > .5 && uCheap < .5) { // sharp mirror in water, softened by how rough and how far the floor is
     vec4 c = uReflM * vec4(swP, 1.); vec2 uv = c.xy / c.w, dv = swWN.xz, side = normalize(vec2(-swV.z, swV.x) + 1e-5), fw = vec2(side.y, -side.x), sv = vec2(dot(dv, side), dot(dv, fw));
     vec3 soft = textureLod(uReflB, uv + sv * vec2(.10,.30), material.roughness * 2.2).rgb, sharp = min(textureLod(uRefl, uv + sv * vec2(.25,.6), material.roughness * 5.).rgb, vec3(12.)), pr = mix(sharp, soft, smoothstep(.06, .5, material.roughness) * .85);
-    vec2 eg = smoothstep(vec2(0.), vec2(.03), uv) * smoothstep(vec2(0.), vec2(.03), 1. - uv); radiance = mix(radiance, pr, eg.x * eg.y * gl);
+    vec2 eg = smoothstep(vec2(0.), vec2(.03), uv) * smoothstep(vec2(0.), vec2(.03), 1. - uv); pr *= 1. + 1.6 * max(swPud, swDamp) * uWetK * swMix.x; /* a camera exposed for a dark street shows wet ground brighter than the sum says */ radiance = mix(radiance, pr, eg.x * eg.y * gl);
   } else if (gl > .02) { // no mirror on this tier: lamps still leave streaks on the polished floor
     ivec2 cell = swCell(swP); float a = max(material.roughness * .7, .12); a *= a;
     for (int k = 0; k < 6; k++) { int i = int(texelFetch(uGrid, ivec2(cell.x * ${GRID.k} + (k >> 2), cell.y), 0)[k & 3] * 255. + .5); if (i >= NL) break; vec4 lc = LC(i); if (lc.x + lc.y + lc.z < .01) continue; vec3 tl = LP(i).xyz - swP; float d2 = dot(tl, tl), d = sqrt(d2); tl /= d; vec3 h = normalize(tl + swV); float nh = max(dot(swWN, h), 0.), q2 = nh * nh * (a * a - 1.) + 1.; radiance += lc.rgb / (d2 + 20.) * min(a * a / (q2 * q2 * 3.14), 60.) * .02 * gl * smoothstep(-.3, .5, -dot(tl, LD(i).xyz)); } }

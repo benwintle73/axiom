@@ -34,7 +34,7 @@ export function createZones(G, U, { set, sky }) {
       if (!api.lock) {
         let other = !!B; if (g.door) { const D = g.door, d = D.id && layout.doors[D.id]; if (Math.abs(p.z - g.split) > 1.2) { fr.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const hx = D.hx || D.x, cx = D.hx ? D.x : 0; box.min.set(cx - hx - .1, -.1, g.split - .4); box.max.set(cx + hx + .1, D.h + .1, g.split + .4); other = (!d || (d.open ?? 0) > 0) && fr.intersectsBox(box); } }
         for (const id in objs) show(id, id === z.id || (other && g.zones.includes(id)));
-        sky.mesh.visible = !z.indoor || (other && g.zones.some(outdoor)); api.mirror = dawn ? true : eye.gloss > .02 && !!z.indoor;
+        sky.mesh.visible = !z.indoor || (other && g.zones.some(outdoor)); api.mirror = dawn ? true : (eye.gloss > .02 && !!z.indoor) || (U.uWetK.value > 0 && !z.indoor);
       }
       if (dawn) { // height of the water and of the fog here, is the camera under cover, are there puddles on the ground
         const S = U.uSea.value, roof = z.id === 'roof', ins = !z.indoor && inside(p) ? 1 : 0; S.x = roof ? -99 : layout.water; S.y = first ? ins : S.y + (ins - S.y) * (1 - Math.exp(-4 * dt)); S.z = z.id === 'suburb' ? 0 : 1; U.uFogY.value = roof ? LOWFOG : 0;

@@ -16,6 +16,7 @@ def one(name):
     if q % 4 == 1: nor = np.stack([-nor[..., 1], nor[..., 0], nor[..., 2]], -1)  # the bumps turn with the picture
     old = lin(np.asarray(Image.open(f'{ROOT}/textures/{name}_a.webp').convert('RGB').resize((256, 256)), np.float32) / 255).mean((0, 1)); l = a @ np.float32([.2126, .7152, .0722]); m = l.mean()
     hue = a / np.maximum(l, 1e-4)[..., None]; hue = 1 + (hue / hue.mean((0, 1)) - 1) * keep; v = np.clip(l / m, .02, 6) ** con; v /= v.mean(); v *= .72 + .28 * arm[..., 0]
+    if name == 'city_paving': j = np.clip((np.percentile(h, 6) - h) / .04 + .3, 0, 1); v *= 1 - .65 * j  # dirt in the joints
     out = hue * v[..., None]; out *= old / out.mean((0, 1))
     lo = np.asarray(Image.fromarray(np.uint8(np.clip(v / v.max() * 255, 0, 255))).filter(ImageFilter.GaussianBlur(6)), np.float32); lo /= lo.mean(); bare = np.clip((.8 - lo) * 1.6, 0, .8)
     lo_h, hi_h = np.percentile(h, 1), np.percentile(h, 99.5); h = np.clip((h - lo_h) / max(hi_h - lo_h, 1e-3), 0, 1)

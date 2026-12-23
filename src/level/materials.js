@@ -29,7 +29,8 @@ const AO = /* glsl */`#include <aomap_fragment>
 #endif`;
 // RELIEF, desktop only: the photo-scanned sets carry height in the blue of the ORM map. The view ray is walked down into it, so joints, cracks and stones have real depth. `deep` is in texture units.
 const relief = (sh, deep) => { if (!deep) return; let f = sh.fragmentShader;
-  f = swap(f, '#include <map_fragment>', /* glsl */`vec2 cyUp = vMapUv; { float cyD = length( vViewPosition ), cyK = ${deep.toFixed(5)} * smoothstep( 16., 7., cyD ); if ( cyK > 1e-5 ) {
+  f = swap(f, '#include <map_fragment>', /* glsl */`#define SW_RELIEF
+vec2 cyUp = vMapUv; { float cyD = length( vViewPosition ), cyK = ${deep.toFixed(5)} * smoothstep( 16., 7., cyD ); if ( cyK > 1e-5 ) {
     vec2 gx = dFdx( vMapUv ), gy = dFdy( vMapUv ); mat3 tb = getTangentFrame( - vViewPosition, normalize( vNormal ) * ( gl_FrontFacing ? 1. : - 1. ), vMapUv ); vec3 v = vViewPosition / cyD, q = vec3( dot( tb[0], v ), dot( tb[1], v ), max( dot( tb[2], v ), .22 ) );
     float n = mix( 22., 9., q.z ), h = 0., h0 = 0., t = 0., t0 = 0.; vec2 w = - q.xy / q.z * cyK; for ( float i = 0.; i <= n; i ++ ) { t = i / n; h = 1. - textureGrad( roughnessMap, vMapUv + w * t, gx, gy ).b; if ( h <= t ) break; t0 = t; h0 = h; }
     float a = h0 - t0, b = t - h; cyUp += w * mix( t0, t, a / max( a + b, 1e-4 ) ); } }
