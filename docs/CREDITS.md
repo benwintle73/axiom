@@ -13,3 +13,6 @@ Everything else that can be heard is computed from scratch by the scripts in `to
 
 ## Lettering inside the buildings
 Signs, posters and labels in the lobby, arcade, metro and platform are drawn by `tools/blender/in_tex.py` with Inter (https://rsms.me/inter/) and JetBrains Mono (https://www.jetbrains.com/lp/mono/), both under the SIL Open Font License 1.1. Only the rendered pictures are shipped. All shop names, posters and models are original.
+
+## Chapter 2
+The suburb's exterior, interiors, roof and boats (`sb_*`, `si_*`): original models and textures made for this game. Printed lettering: Inter (SIL OFL 1.1), only the rendered pictures are shipped.

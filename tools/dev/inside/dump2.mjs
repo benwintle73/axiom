@@ -1,0 +1,2 @@
+// node tools/dev/inside/dump2.mjs out.json : chapter 2 layout and the window list, for tools/blender/si_*.py
+import fs from 'fs'; import { layout } from '../../../src/level/suburb/layout.js'; import { WINDOWS } from '../../../src/level/suburb/inside/shell.js'; fs.writeFileSync(process.argv[2], JSON.stringify({ boxes: layout.boxes, homes: layout.homes, doors: layout.doors, lights: layout.lights, windows: WINDOWS }));
