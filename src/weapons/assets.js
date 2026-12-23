@@ -26,12 +26,25 @@ function unpack(b) {
 const maps = (G, n) => Promise.all([tex(G, `weapons_${n}_col.webp`, true), tex(G, `weapons_${n}_orm.webp`), tex(G, `weapons_${n}_nrm.webp`)]);
 // look per atlas: tint, normal strength, and a thin glaze over the white ceramic
 const LOOK = { vk: { k: .60, n: 1, coat: .55 }, bk: { k: 1.25, n: 1 }, pg: { k: .95, n: 1 }, hand: { k: .95, n: 1.1 } };
+// Desktop: fine grain laid over the atlases, so what is held a hand's breadth from the eye reads as leather, canvas, skin and handled metal.
+// The hand atlas says what is what by its colour: skin is warm and light, the glove warm and dark, the sleeve green, the tape grey.
+const HAND = /* glsl */`{ float q = diffuseColor.r / max( diffuseColor.g, .002 ), sk = smoothstep( 1.25, 1.5, q ) * smoothstep( .14, .24, diffuseColor.r ), gl = smoothstep( 1.25, 1.5, q ) * ( 1. - smoothstep( .14, .24, diffuseColor.r ) ), cl = 1. - sk - gl;
+  vec3 a = texture2D( gLeather, vMapUv * 3.1 ).rgb - .5, b = texture2D( gCloth, vMapUv * 2.2 ).rgb - .5, c = texture2D( gLeather, vMapUv.yx * 9. ).rgb - .5; gN = a.xy * gl * 1.5 + b.xy * cl * 1.3 + c.xy * sk * .55; float h = a.b * gl * 1.1 + b.b * cl * 1.2 + c.b * sk * .35;
+  diffuseColor.rgb *= 1. + h * .75; gR = - h * .22 * gl + h * .1 * cl - .10 * sk; float bl = texture2D( gLeather, vMapUv * .9 ).b - .5; diffuseColor.rgb *= mix( vec3( 1. ), vec3( 1. + bl * .25, 1. - bl * .22, 1. - bl * .25 ), sk ); diffuseColor.rgb *= mix( vec3( 1. ), vec3( .80, .72, .68 ), sk ); }`; // working hands: darker, blotched
+const GUN = /* glsl */`{ vec3 a = texture2D( gMetal, vMapUv * 3.3 ).rgb - .5, b = texture2D( gMetal, vMapUv.yx * 9.7 + .3 ).rgb - .5; gN = a.xy * .22 + b.xy * .16; float h = a.b * .6 + b.b * .4; gR = h * .30; diffuseColor.rgb *= 1. + h * .16 - .10 * smoothstep( .10, .34, a.b ); }`;
+async function grain(G, mats) {
+  const T = await Promise.all(['leather', 'cloth', 'metal'].map(async n => { const t = await new THREE.TextureLoader().loadAsync(`${G.assetBase}hd/textures/grain_${n}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; })), at = (f, a, b) => { if (!f.includes(a)) console.warn('weapon grain: missing', a); return f.replace(a, () => b); };
+  for (const n in mats) { if (!mats[n].isMeshStandardMaterial) continue; const code = n === 'hand' ? HAND : GUN, m = mats[n]; m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { gLeather: { value: T[0] }, gCloth: { value: T[1] }, gMetal: { value: T[2] } }); let f = sh.fragmentShader;
+    f = at(f, '#include <common>', '#include <common>\nuniform sampler2D gLeather, gCloth, gMetal; vec2 gN; float gR;'); f = at(f, '#include <map_fragment>', '#include <map_fragment>\n' + code); f = at(f, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp( roughnessFactor + gR, .06, 1. );');
+    f = at(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize( normal + tbn[0] * gN.x - tbn[1] * gN.y );'); sh.fragmentShader = f; }; m.customProgramCacheKey = () => 'grain' + (n === 'hand'); if (m.isMeshPhysicalMaterial) { m.clearcoat *= .6; m.clearcoatRoughness = .28; } }
+}
 export async function loadAssets(G) {
   const names = Object.keys(LOOK), [glb, info, ...T] = await Promise.all([model(G), fetch(G.assetBase + 'models/weapons.json').then(r => r.json()), ...names.map(n => maps(G, n))]), mats = {}, world = {};
   names.forEach((n, i) => {
     const [map, orm, normalMap] = T[i], L = LOOK[n], o = { map, aoMap: orm, roughnessMap: orm, metalnessMap: orm, normalMap, roughness: 1, metalness: 1 }, make = (C, name, x) => { const m = new C({ name, ...o, ...x }); m.color.setScalar(L.k); m.normalScale.set(L.n, -L.n); m.userData.noWet = true; return m; }; // glTF uv: v runs down
     mats[n] = L.coat ? make(THREE.MeshPhysicalMaterial, 'weapon_' + n, { clearcoat: L.coat, clearcoatRoughness: .16 }) : make(THREE.MeshStandardMaterial, 'weapon_' + n); if (n !== 'hand') world[n] = make(THREE.MeshStandardMaterial, 'weapon_world_' + n);
   });
+  if (!G.mobile && G.settings.quality !== 'low') await grain(G, mats);
   const nodes = {}; glb.scene.traverse(o => { if (o.name) nodes[o.name] = o; });
   mats.pulse = new THREE.MeshBasicMaterial({ name: 'pulse_light', color: new THREE.Color(.5, 2.4, 4.2), fog: false }); mats.pulse.userData.noWet = true;
   return { nodes, info, mats, world };
