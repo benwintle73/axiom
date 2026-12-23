@@ -6,7 +6,7 @@ import { Button } from './button.js';
 import { Hand } from '../weapons/hand.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { clamp } = THREE.MathUtils, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), D = Math.PI / 180, FOG = 46;
 const t = V(), u = V(), m4 = new THREE.Matrix4(), q1 = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ'), zz = V(), ONE = V(1, 1, 1);
-const NAMES = { PIP: 'pip', LENA: 'lena', TEO: 'teo', RANA: 'rana', IDRIS: 'idris', ILSE: 'ilse', 'MR. OYELARAN': 'oyelaran', OKORO: 'okoro' };
+const NAMES = { PIP: 'pip', LENA: 'lena', TEO: 'teo', RANA: 'rana', IDRIS: 'idris', ILSE: 'ilse', 'MR. OYELARAN': 'oyelaran', OKORO: 'okoro', REYES: 'reyes' };
 // how each of them stands when nothing is asked of them: at home, on the way, in the school
 const WAY = {
   pip: { idle: 'hip', safe: 'hip', follow: 'stand' }, teo: { wait: 'sitLow', idle: 'sitLow', safe: 'sitLow', follow: 'sitLow' }, lena: { wait: 'kneel', idle: 'worry', safe: 'hip', follow: 'stand' }, rana: { wait: 'hug', idle: 'hug', safe: 'hug', follow: 'hug' },
@@ -18,17 +18,17 @@ export const HOLD = {
   pip: { p: [-.43, -.69, -.52], up: [-.20, 1, -.04], front: [.75, .05, .62], pose: 'hipride', lookY: 1.1, lookP: .1, L: [-.20, -.36, -.48, 0, -40, 60], R: [-.12, -.22, -.50, 0, 70, -40] },
 };
 export async function createFolk(G) {
-  const data = await loadFolk(G), all = {}, light = G.mobile || G.settings.quality === 'low', ev = G.events, dry = G.layout.dry || [], water = G.layout.water || 0;
-  for (const id in data.people) { const b = new FolkBody(data.people[id], data.mat, G.scene, HOLD[id] ? G.viewScene : null), m = new Motion(b, id); all[id] = { id, b, m, on: false, n: 0, wet: 0, wetT: 0, glT: Math.random() * 3, gy: 0, gp: 0, jolt: 0, look: V(), inp: { vf: 0, vr: 0, speed: 0, wet: 0, lookY: 0, lookP: 0, fear: 0, talk: 0, quick: 6, aimP: 0, hands: 1, tilt: 0, free: false, kick: 0, down: null }, down: V(0, -1, 0) }; }
+  const [data, metro] = await Promise.all([loadFolk(G), G.chapter === 3 ? import('./metro.js').then(m => m.createMetro(G)) : null]), all = {}, light = G.mobile || G.settings.quality === 'low', ev = G.events, dry = G.layout.dry || [], water = G.layout.water || 0;
+  for (const id in { ...data.people, ...metro?.people }) { const own = metro?.people[id], b = new FolkBody(own || data.people[id], own ? metro.mat : data.mat, G.scene, HOLD[id] && !metro ? G.viewScene : null), m = new Motion(b, id); all[id] = { id, b, m, on: false, n: 0, wet: 0, wetT: 0, glT: Math.random() * 3, gy: 0, gp: 0, jolt: 0, look: V(), inp: { vf: 0, vr: 0, speed: 0, wet: 0, lookY: 0, lookP: 0, fear: 0, talk: 0, quick: 6, aimP: 0, hands: 1, tilt: 0, free: false, kick: 0, down: null }, down: V(0, -1, 0) }; }
   const button = G.enemies?.rigs?.scout ? new Button(G) : null, talk = { id: null, t: 0, line: '' }; let ending = 0, boat = null, held = null, holdT = 0, taken = null;
   // Kade's arms, for carrying
   const arms = new THREE.Group(); arms.name = 'folk_arms'; G.viewScene.add(arms); const gv = G.weapons?.view, hands = gv ? ['L', 'R'].map(s => { const H = gv[s], src = H.mirror.children[0]; let mat; src.traverse(o => { if (o.isMesh) mat = o.material; }); const h = new Hand(src, mat, gv.info.hand, s === 'R'); arms.add(h.root); h.root.rotation.order = 'YXZ'; return h; }) : [];
   // for the warm-up everybody stands in a row before the camera; the first update puts them away
   Object.values(all).forEach((f, i) => { f.b.place((i - 4.5) * .7, 0, G.camera.position.z - 4, Math.PI); });
-  const off = f => { if (f.on !== null) { f.b.show(-1); f.on = null; } };
+  const off = f => { if (f.on !== null) { f.b.show(-1); f.on = null; metro?.off(f); } };
   const say = o => { const id = NAMES[o.who]; talk.id = id || (o.who === 'KADE' ? 'kade' : null); talk.t = o.dur || 3; talk.line = o.line || ''; if (button && /Button/.test(o.text || '') && id === 'pip') button.glad(); if (/^o_/.test(talk.line)) ending = Math.max(ending, +talk.line[2] || 1); };
   ev.on('mission:radio', say); ev.on('story:line', say); ev.on('roof:okoro', () => { ending = .5; });
-  ev.on('weapon:fire', () => { const P = G.player.pos; for (const p of G.people.list) { const d = Math.hypot(p.pos.x - P.x, p.pos.z - P.z); if (d > 16) continue; if (p.kind === 'scout') button?.bang(1 - d / 22); else if (p.id !== 'okoro' && !p.id.startsWith('crew')) all[p.id]?.m.jolt((1 - d / 20) * (p.id === 'idris' ? .7 : 1)); } });
+  ev.on('weapon:fire', () => { const P = G.player.pos; for (const p of G.people.list) { const d = Math.hypot(p.pos.x - P.x, p.pos.z - P.z); if (d > 16) continue; if (p.kind === 'scout') button?.bang(1 - d / 22); else if (p.id !== 'okoro' && !p.id.startsWith('crew') && !metro?.calm(p)) all[p.id]?.m.jolt((1 - d / 20) * (p.id === 'idris' ? .7 : 1)); } });
   ev.on('person:board', ({ p }) => { boat = { id: p.id, t: 0, x: p.pos.x, z: p.pos.z, yaw: p.yaw }; }); ev.on('mission:stage', () => { ending = 0; boat = null; talk.id = null; });
   const isWet = (x, z) => water && z < 60 && z > -65 && !dry.some(d => x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1);
   // where a head turns
@@ -39,9 +39,10 @@ export async function createFolk(G) {
     else if (p.look) { tx = p.look.x; tz = p.look.z; } else if (talk.t > 0 && talk.id === me || d < 6 && p.state !== 'follow') { tx = C.x; ty = C.y; tz = C.z; }
     f.glT -= dt; if (f.glT < 0) { const walk = p.state === 'follow' || p.state === 'walk'; f.glT = walk ? .5 + Math.random() * 1.6 : 2 + Math.random() * 4; const r = Math.random(); f.gy = r < .35 ? 0 : (Math.random() - .5) * (walk ? 2.6 : 1.7); f.gp = walk ? (Math.random() - .3) * .5 : (Math.random() - .6) * .4; f.hold = Math.random() < .3 && !walk; }
     if (tx !== null) { const ex = tx - p.pos.x, ez = tz - p.pos.z; I.lookY = clamp(wrap(Math.atan2(-ex, -ez) - p.yaw), -1.45, 1.45); I.lookP = clamp(Math.atan2(ty - (f.m.P[B.head].y + .1), Math.max(.6, Math.hypot(ex, ez))), -.8, .7); if (!fear && f.hold && talk.id !== me) { I.lookY += f.gy * .3; I.lookP -= .12; } } else { I.lookY = f.gy; I.lookP = f.gp; }
-    I.quick = p.state === 'follow' ? Math.max(quick, 8) : quick; I.fear = damp(I.fear, Math.max(fear, p.state === 'cower' ? .8 : p.state === 'follow' ? .3 : 0), 4, dt); I.talk = damp(I.talk, talk.t > .25 && talk.id === me ? 1 : 0, 6, dt); I.hands = p.state === 'cower' || p.state === 'pinned' ? 0 : me === 'idris' || me === 'oyelaran' ? .45 : 1; return d;
+    if (metro) quick = metro.gaze(f, p, d, talk) || quick; I.quick = p.state === 'follow' ? Math.max(quick, 8) : quick; I.fear = damp(I.fear, Math.max(fear, p.state === 'cower' ? .8 : p.state === 'follow' ? .3 : 0), 4, dt); I.talk = damp(I.talk, talk.t > .25 && talk.id === me ? 1 : 0, 6, dt); I.hands = p.state === 'cower' || p.state === 'pinned' ? 0 : me === 'idris' || me === 'oyelaran' ? .45 : 1; return d;
   }
   function choose(f, p) {
+    if (metro?.choose(f, p, talk)) return;
     const w = WAY[p.id], m = f.m, moving = p.speed > .35, armed = !w || !w.idle && !w.safe; if (armed) { const up = p.id === 'okoro' ? ending < 4 : ending < 6; return m.pose(ending ? up ? 'aim' : 'ready' : 'ready', 3); }
     if (p.state === 'pinned') return m.pose('pinned', 9); if (p.id === 'teo' && p.state !== 'walk' && p.state !== 'carried') return m.pose(p.fear || p.low > .84 ? 'sitHide' : 'sitLow', 6); if (p.low > .4) return m.pose('cower', 8);
     if (moving) return m.pose(p.id === 'idris' || p.id === 'oyelaran' ? w.follow : p.state === 'follow' && p.speed > 2.2 ? 'hurry' : p.id === 'rana' ? 'hug' : 'walk', 6);
@@ -49,11 +50,12 @@ export async function createFolk(G) {
   }
   function person(f, p, dt) {
     const I = f.inp, C = G.camera.position, dc = Math.hypot(p.pos.x - C.x, p.pos.z - C.z), fresh = f.on === null || !f.on; if (dc > FOG) return off(f); const l = dc < (light ? 4.5 : 6) ? 0 : light ? 1 : dc < 15 ? 1 : 2; f.b.show(Math.min(l, f.b.lod.length - 1)); f.on = true;
-    f.n++; f.acc = (f.acc || 0) + dt; if (!fresh && dc > 18 && f.n % 2) return f.b.place(p.pos.x, 0, p.pos.z, p.yaw); const h = Math.min(f.acc, .1); f.acc = 0;
+    f.n++; f.acc = (f.acc || 0) + dt; if (!fresh && dc > 18 && f.n % 2) return metro ? 0 : f.b.place(p.pos.x, 0, p.pos.z, p.yaw); const h = Math.min(f.acc, .1); f.acc = 0;
     if ((f.wetT -= h) <= 0) { f.wetT = .2; f.wet = isWet(p.pos.x, p.pos.z) ? 1 : 0; } gaze(f, p, h); choose(f, p); const s = Math.sin(p.yaw), c = Math.cos(p.yaw); I.vf = -(p.vel.x * s + p.vel.z * c); I.vr = p.vel.x * c - p.vel.z * s; I.speed = p.low > .5 ? 0 : p.speed; I.wet = f.wet; I.free = false; I.down = null; I.kick = 0; I.tilt = 0; I.aimP = p.id === 'okoro' || p.id.startsWith('crew') ? clamp(I.lookP, -.3, .3) : 0;
     // under a Hunter: on their back with their feet towards it, and as far away as the ground allows
     let x = p.pos.x, z = p.pos.z, yaw = p.yaw; const pin = p.state === 'pinned' && p.pin; f.pk = damp(f.pk || 0, pin ? 1 : 0, 8, h); if (pin) f.py2 = Math.atan2(-(pin.pos.x - x), -(pin.pos.z - z)); if (f.pk > .01) { yaw += wrap(f.py2 - yaw) * f.pk; x += Math.sin(f.py2) * .26 * f.pk; z += Math.cos(f.py2) * .26 * f.pk; if (pin) { I.lookY = clamp(wrap(f.py2 - yaw), -1, 1); } }
-    f.x = x; f.z = z; f.yaw = yaw; if (fresh) f.m.snap(); f.m.update(I, h); f.b.commit(); f.b.place(x, 0, z, yaw);
+    let y = 0; const lay = metro?.set(f, p, I, h, dc); if (lay) { x = lay.x; y = lay.y; z = lay.z; yaw = lay.yaw; }
+    f.x = x; f.z = z; f.yaw = yaw; if (fresh) f.m.snap(); f.m.update(I, h); f.b.commit(); f.b.place(x, y, z, yaw); metro?.after(f, p, h, dc, fresh);
   }
   const xf = (up, front, pos) => { const y = t.set(...up).normalize().clone(), z = u.set(...front).negate(); z.addScaledVector(y, -z.dot(y)).normalize(); const x = V().crossVectors(y, z); return new THREE.Matrix4().makeBasis(x, y, z).setPosition(...pos); }, holdM = Object.fromEntries(Object.entries(HOLD).map(([k, h]) => [k, xf(h.up, h.front, [0, 0, 0])]));
   const lie = (f, M) => { q1.setFromRotationMatrix(M).invert(); f.inp.down = f.down.set(0, -1, 0).applyQuaternion(q1); };
@@ -71,10 +73,11 @@ export async function createFolk(G) {
   function climb(dt) { // over the edge and down the ladder: their hands are the last thing you see
     if (!boat) return; const f = all[boat.id], b = boat; b.t += dt; if (b.t > 3.2 || !f) { if (f) off(f); boat = null; return; } const k = b.t, y = k < .5 ? 0 : -(k - .5) * .72 - Math.max(0, Math.sin(k * 6)) * .05, fw = Math.min(1, k * 1.8) * .7; f.b.show(Math.min(1, f.b.lod.length - 1)); f.on = true; f.m.pose('ladder', 7); Object.assign(f.inp, { vf: 0, vr: 0, speed: 0, wet: 0, free: false, lookY: 0, lookP: k > 1.2 ? .4 : -.4, fear: .4, talk: 0, kick: k > .5 ? 1.4 : 0, down: null, hands: 0 }); f.m.update(f.inp, dt); f.b.commit(); const yaw = Math.PI / 2; b.yaw += wrap(yaw - b.yaw) * (1 - Math.exp(-7 * dt)); f.b.place(b.x + fw, y, b.z, b.yaw);
   }
+  metro?.init({ all, talk, off });
   const api = {
-    all, button, HOLD, get talking() { return talk.t > 0 ? talk.id : null; },
+    all, button, muzzle: (id, o) => metro?.muzzle(id, o) || null, act: (id, name, gun) => metro?.act(id, name, gun), HOLD, get talking() { return talk.t > 0 ? talk.id : null; },
     update(dt) {
-      if (!dt) return; talk.t -= dt; const P = G.people; for (const id in all) { const f = all[id], p = P.by[id]; if (p && p.held && f.b.view) { held = f; carried(f, p, dt); } else { if (f.last === 'held') { f.last = null; f.on = null; f.armsFor = null; f.b.show(-1); holdT = 0; } if (!p || p.state === 'gone') { if (f !== taken && boat?.id !== id) off(f); } else person(f, p, dt); } }
+      if (!dt) return; talk.t -= dt; metro?.update(dt); const P = G.people; for (const id in all) { const f = all[id], p = P.by[id]; if (p && p.held && f.b.view) { held = f; carried(f, p, dt); } else { if (f.last === 'held') { f.last = null; f.on = null; f.armsFor = null; f.b.show(-1); holdT = 0; } if (!p || p.state === 'gone') { if (f !== taken && boat?.id !== id) off(f); } else person(f, p, dt); } }
       if (held && !P.carried) { held = null; } if (!P.carried) arms.visible = false; away(dt); climb(dt);
       if (button) { const b = P.by.button; if (!b || b.state === 'gone') button.show(false); else { const w = talk.t > .3 && talk.id ? talk.id === 'kade' ? G.player : P.by[talk.id] : null; button.update(b, dt, w && w.pos && w !== b && Math.hypot(w.pos.x - b.pos.x, w.pos.z - b.pos.z) < 12 && Math.sin(talk.t * 1.1) > -.2 ? w.pos : null); } }
     },

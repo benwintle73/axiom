@@ -47,11 +47,11 @@ const FLASH_FRAG = `
     return e * mix(vec3(1., .30, .06), vec3(1., .80, .48), clamp(e * .75, 0., 1.)) * 11.;
   }`;
 
-export function createFx(G, view, assets, two = null) { // two: what only chapter 2 has ({ createFlood, createMist, createClickerFx, clicker }), loaded there and nowhere else
+export function createFx(G, view, assets, two = null) { // two: what only chapter 2 has ({ createFlood, createMist, createClickerFx, clicker }), loaded there and nowhere else. Chapter 3: { createMetroFx, createClickerFx, clicker }
   const { events: E, scene, viewScene, camera, physics } = G, nz = noiseTex(), U = { uT: { value: 0 }, uN: { value: nz } }, now = () => U.uT.value, T1 = V(), T2 = V(), N = V(), Ref = V(), col = new THREE.Color(), out = {};
   // chapter 2: thick fog swallows effects like everything else. Every shader gets a last line that fades it with depth (clear: this one carries, like the clicker's line)
   const FV = 'varying float vFg; uniform vec4 uFogC[2]; void main(){ main0(); float d = max(gl_Position.w - .6, 0.), t = d * (uFogC[1].x + uFogC[1].y * .32); vFg = exp(-t * sqrt(t) * .9); }', fogged = (o, v, f) => [v.replace('void main()', 'void main0()') + FV, 'varying float vFg;' + f.replace('void main()', 'void main0()') + `void main(){ main0(); gl_FragColor${o.blending === THREE.NormalBlending ? '.a' : ''} *= vFg; }`];
-  const mat = (o, v, f, clear) => { let u = { ...U, ...(o.uniforms || {}) }; if (two && !clear) { [v, f] = fogged(o, v, f); u.uFogC = G.lighting.U.uFogC; } return new THREE.ShaderMaterial({ ...o, uniforms: u, vertexShader: 'uniform float uT;' + v, fragmentShader: 'uniform sampler2D uN; uniform float uT;' + f }); };
+  const mat = (o, v, f, clear) => { let u = { ...U, ...(o.uniforms || {}) }; if (two?.createFlood && !clear) { [v, f] = fogged(o, v, f); u.uFogC = G.lighting.U.uFogC; } return new THREE.ShaderMaterial({ ...o, uniforms: u, vertexShader: 'uniform float uT;' + v, fragmentShader: 'uniform sampler2D uN; uniform float uT;' + f }); };
   const amb = p => clamp((G.lighting.ambientAt?.(p) ?? .5) * 1.1 + .10, .08, 1);
 
   // ---- streaks: sparks with drag, gravity and one floor bounce, stretched along their velocity
@@ -190,8 +190,8 @@ export function createFx(G, view, assets, two = null) { // two: what only chapte
 
   const pools = [sparks, puffs, tracers, flashes, discs, glows, vp, arcs];
   let flood = null, clicker = null; const ground = (x, z, y, r) => { const g = physics.groundHeight(x, z, y, r); return flood && g < flood.W && flood.wet(x, z) ? flood.W : g; }; // where a spark or a chip comes to rest: the road, or the water over it
-  U.uT.value = 1; const kit = { U, few, Pool, pools, ground, scene, camera, spark, puff, arc, disc, glow, amb, mat, addv, HDR, OUTF, basis, cone, hole, flare: (p, size, life = .06, spikes = 6) => { const i = flashes.next(); flashes.set('aP', i, p.x, p.y, p.z, size); flashes.set('aT', i, now(), life, Math.random(), spikes); }, light: (p, color, intensity, dur) => G.lighting.flash?.({ pos: p, color, intensity, dur }) };
-  if (two) { flood = kit.flood = two.createFlood(G, kit); clicker = two.createClickerFx(G, kit, view, two.clicker); }
-  const machine = createMachineFx(G, kit), pulse = createPulseFx(G, kit, view, assets), air = two ? two.createMist(G, kit) : createAir(G, kit); let hs = 1;
-  return { machine, pulse, air, flood, clicker, arc, spark, puff, disc, glow, muzzle, shell, impact, tracer, get flow() { return hs; }, update(dt) { const hold = G.hesT > 0; hs += ((hold ? .015 : 1) - hs) * (1 - Math.exp(-(hold ? 45 : 11) * dt)); const w = dt * hs; U.uT.value += w; stepShells(w); stepView(dt); machine.update(w); pulse.update(dt, w); air.update(dt); if (two) { flood.update(w); clicker.update(dt); } for (const p of pools) p.flush(); } };
+  U.uT.value = 1; const kit = { U, few, Pool, pools, ground, scene, camera, spark, puff, arc, disc, glow, amb, mat, addv, HDR, OUTF, basis, cone, hole, flare: (p, size, life = .06, spikes = 6) => { const i = flashes.next(); flashes.set('aP', i, p.x, p.y, p.z, size); flashes.set('aT', i, now(), life, Math.random(), spikes); }, light: (p, color, intensity, dur) => G.lighting.flash?.({ pos: p, color, intensity, dur }), tracer };
+  if (two) { if (two.createFlood) flood = kit.flood = two.createFlood(G, kit); clicker = two.createClickerFx(G, kit, view, two.clicker); }
+  const machine = createMachineFx(G, kit), pulse = createPulseFx(G, kit, view, assets), air = two ? (two.createMist || two.createMetroFx)(G, kit) : createAir(G, kit); let hs = 1;
+  return { machine, pulse, air, flood, clicker, arc, spark, puff, disc, glow, muzzle, shell, impact, tracer, get flow() { return hs; }, update(dt) { const hold = G.hesT > 0; hs += ((hold ? .015 : 1) - hs) * (1 - Math.exp(-(hold ? 45 : 11) * dt)); const w = dt * hs; U.uT.value += w; stepShells(w); stepView(dt); machine.update(w); pulse.update(dt, w); air.update(dt); if (two) { flood?.update(w); clicker.update(dt); } for (const p of pools) p.flush(); } };
 }

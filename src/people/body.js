@@ -6,8 +6,8 @@ export const B = Object.fromEntries(HUM.map((n, i) => [n, i])), N = HUM.length;
 const gunzip = async b => { const h = new Uint8Array(b, 0, 2); return h[0] === 0x1f && h[1] === 0x8b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; };
 // streams are stored as the difference from the vertex before, low bytes first and then high bytes, which gzip likes (tools/blender/folk_pack.mjs)
 function undelta(u8, o, n, k) { const r = new Int16Array(n * k), L = n * k; for (let c = 0; c < k; c++) { let v = 0; for (let i = 0; i < n; i++) { const q = c * n + i, z = u8[o + q] | u8[o + L + q] << 8; v = (v + ((z >>> 1) ^ -(z & 1))) << 16 >> 16; r[i * k + c] = v; } } return r; }
-export async function loadFolk(G) {
-  const light = G.mobile || G.settings.quality === 'low', [raw, ...tx] = await Promise.all([fetch(`${G.assetBase}models/folk${light ? '_lo' : ''}.bin`).then(r => { if (!r.ok) throw new Error('folk.bin ' + r.status); return r.arrayBuffer(); }).then(gunzip), ...['col', 'orm', 'nrm'].map(async k => { const t = await new THREE.TextureLoader().loadAsync(`${G.assetBase}textures/folk_${k}.webp`); t.flipY = false; t.colorSpace = k === 'col' ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = Math.min(8, G.renderer.capabilities.getMaxAnisotropy()); return t; })]);
+export async function loadFolk(G, name = 'folk') { // name: chapter 3 brings a second file with people of its own
+  const light = G.mobile || G.settings.quality === 'low', [raw, ...tx] = await Promise.all([fetch(`${G.assetBase}models/${name}${light ? '_lo' : ''}.bin`).then(r => { if (!r.ok) throw new Error(name + '.bin ' + r.status); return r.arrayBuffer(); }).then(gunzip), ...['col', 'orm', 'nrm'].map(async k => { const t = await new THREE.TextureLoader().loadAsync(`${G.assetBase}textures/${name}_${k}.webp`); t.flipY = false; t.colorSpace = k === 'col' ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = Math.min(8, G.renderer.capabilities.getMaxAnisotropy()); return t; })]);
   const u8 = new Uint8Array(raw), hl = new DataView(raw).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(u8.subarray(4, 4 + hl))), base = 4 + hl, people = {};
   for (const [id, m] of Object.entries(head.people)) {
     const n = m.nv, at = k => base + m.at[k], p = undelta(u8, at('p'), n, 3), nn = undelta(u8, at('n'), n, 2), uv = undelta(u8, at('uv'), n, 2), w = undelta(u8, at('w'), n, 4), jo = undelta(u8, at('j'), n, 4), N3 = new Int8Array(n * 4), W = new Uint8Array(n * 4), J = new Uint8Array(n * 4), PF = new Float32Array(n * 3), UV = new Uint16Array(n * 2);
@@ -41,6 +41,6 @@ export class FolkBody {
     const a = this.skel.boneMatrices, bind = this.bind; for (let i = 0; i < N; i++) {
       const o = i * 16, q = this.Q[i], p = this.P[i], b = bind[i], x = q.x, y = q.y, z = q.z, w = q.w, x2 = x + x, y2 = y + y, z2 = z + z, xx = x * x2, xy = x * y2, xz = x * z2, yy = y * y2, yz = y * z2, zz = z * z2, wx = w * x2, wy = w * y2, wz = w * z2, a0 = 1 - yy - zz, a1 = xy + wz, a2 = xz - wy, a4 = xy - wz, a5 = 1 - xx - zz, a6 = yz + wx, a8 = xz + wy, a9 = yz - wx, a10 = 1 - xx - yy;
       a[o] = a0; a[o + 1] = a1; a[o + 2] = a2; a[o + 3] = 0; a[o + 4] = a4; a[o + 5] = a5; a[o + 6] = a6; a[o + 7] = 0; a[o + 8] = a8; a[o + 9] = a9; a[o + 10] = a10; a[o + 11] = 0; a[o + 12] = p.x - (a0 * b.x + a4 * b.y + a8 * b.z); a[o + 13] = p.y - (a1 * b.x + a5 * b.y + a9 * b.z); a[o + 14] = p.z - (a2 * b.x + a6 * b.y + a10 * b.z); a[o + 15] = 1;
-    } this.skel.dirty = true; this.sphere.center.copy(this.P[0]); this.sphere.center.y += .1;
+    } if (this.bare) a.fill(0, B.prop * 16, B.prop * 16 + 16); /* what they usually hold is put away */ this.skel.dirty = true; this.sphere.center.copy(this.P[0]); this.sphere.center.y += .1;
   }
 }

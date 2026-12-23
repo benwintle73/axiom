@@ -13,7 +13,7 @@ function make(o, from = BASE) {
   const q = { ...from, ...o }, r = new Float64Array(K.len), arm = (i, s) => { const c = { ...A0, ...(from[s] || {}), ...(o[s] || {}) }; if (c.d) { const k = cross(c.d, c.p); c.f = [-k[0], -k[1], -k[2]]; } /* d: where a thing held in the fist points */[...c.a, ...c.e, ...c.f, ...c.p].forEach((v, k) => { r[i + k] = v; }); }, leg = (i, s) => { const c = { ...G0, ...(from[s] || {}), ...(o[s] || {}) }; [...c.f, ...c.k, c.b, c.y].forEach((v, k) => { r[i + k] = v; }); };
   for (const k in K) if (typeof q[k] === 'number') r[K[k]] = q[k]; arm(K.L, 'L'); arm(K.R, 'R'); leg(K.l, 'l'); leg(K.r, 'r'); r.src = q; return r;
 }
-const P = {}, def = (n, o, from) => { P[n] = make(o, from ? P[from].src : BASE); };
+const P = {}; export const def = (n, o, from) => { P[n] = make(o, from ? P[from].src : BASE); };
 def('stand', { l: { f: [.02, 0, .02] }, r: { f: [.06, 0, .07], y: 14 } });
 def('worry', { sp: 6, cp: 8, np: 8, sh: .3, L: { a: [-.25, -.50, .44], e: [.9, -.55, -.2], f: [-.75, .25, .35], p: [.3, .2, .9] }, R: { a: [-.25, -.53, .47], e: [.9, -.55, -.2], f: [-.75, .15, .3], p: [.3, .1, .9] } }, 'stand'); // hands held together in front
 def('hug', { sp: 5, cp: 8, np: 6, sh: .5, L: { a: [-.44, -.30, .34], e: [.75, -.8, .15], f: [-1, .25, -.1], p: [-.1, .1, 1] }, R: { a: [-.36, -.36, .40], e: [.75, -.8, .15], f: [-1, .3, -.1], p: [-.1, .1, 1] } }, 'stand'); // arms wrapped round themselves
@@ -41,7 +41,7 @@ const t = V(), u = V(), w = V(), h = V(), c = V(), n1 = V(), q1 = new THREE.Quat
 const frame = (q, d, p) => { by.copy(d).normalize(); bz.copy(p).addScaledVector(by, -p.dot(by)); if (bz.lengthSq() < 1e-6) bz.set(.01, 1, .02).addScaledVector(by, -by.y); bz.normalize(); bx.crossVectors(by, bz); return q.setFromRotationMatrix(m4.makeBasis(bx, by, bz)); };
 export class Motion {
   constructor(body, id) {
-    const b = this.b = body.bind, k = body.src.k; this.body = body; this.id = id; this.P = body.P; this.Q = body.Q; this.cur = P.stand.slice(); this.to = P.stand; this.rate = 5; this.t = Math.random() * 20; this.ph = Math.random(); this.g = 0; this.run = 0; this.lookY = this.lookP = 0; this.talk = 0; this.scare = 0; this.wet = 0; this.jit = 0;
+    const b = this.b = body.bind, k = body.src.k; this.body = body; this.id = id; this.P = body.P; this.Q = body.Q; this.cur = P.stand.slice(); this.to = P.stand; this.rate = 5; this.t = Math.random() * 20; this.ph = Math.random(); this.g = 0; this.run = 0; this.lookY = this.lookP = 0; this.talk = 0; this.scare = 0; this.wet = 0; this.jit = 0; this.rk = 0;
     this.LL = b[B.thighL].y; this.leg = []; this.arm = [];
     for (const s of [-1, 1]) {
       const S = s < 0 ? 'L' : 'R', T = B['thigh' + S], H = B['shin' + S], F = B['foot' + S], q = (a, d, p) => frame(new THREE.Quaternion(), V().subVectors(b[d], b[a]), p).invert(), fw = V(0, 0, -1);
@@ -55,6 +55,7 @@ export class Motion {
   pose(name, rate = 5) { this.to = P[name] || P.stand; this.name = name; this.rate = rate; }
   snap() { this.cur.set(this.to); this.g = 0; for (const p of this.pan) p.a = p.v = p.s = p.sv = 0; }
   jolt(k) { const r = this.cur; r[K.sh] += .9 * k; r[K.sp] += 13 * k; r[K.np] += 12 * k; r[K.dp] += 7 * k; if (r[K.hy] > .7) r[K.hy] -= .055 * k; } // a shot close by: down into the collar
+  fire(k = 1) { this.rk = Math.min(1.3, this.rk * .5 + k); } // the rifle kicks
   // i: { vf, vr: speed forward and to the right, speed, low 0..1, wet 0..1, lookY, lookP (from straight ahead), fear 0..1, talk 0..1, water, aimP }
   update(i, dt) {
     const { P: X, Q, b, cur: r, LL } = this, T = this.t += dt, k = 1 - Math.exp(-this.rate * dt); for (let j = 0; j < K.len; j++) r[j] += (this.to[j] - r[j]) * k; const id = this.id, small = LL < .75 ? 1 : 0, up = i.free ? 0 : 1;
@@ -77,12 +78,13 @@ export class Motion {
     }
     // arms: where the hand goes, then which way it faces, then the elbow
     const qc = Q[B.chest], gun = r[K.gun], lift = r[K.sh] * .022 + br * .0016, gq = this.gq ||= new THREE.Quaternion(), gp = this.gp ||= V();
-    if (gun > .01) { const L = this.arm[1].len; eul(gq, -(r[K.ga] + (i.aimP || 0) / D * ss(r[K.ga], -30, 0)), r[K.gb], 0); const flat = q1.copy(qc); eu.setFromQuaternion(flat, 'YXZ'); flat.setFromEuler(eu.set(0, eu.y, 0, 'YXZ')); gq.premultiply(flat); gp.set(r[K.gx] * L, r[K.gy] * L + b[B.uarmR].y - b[B.chest].y + br * .003, -r[K.gz] * L).applyQuaternion(flat).add(X[B.chest]); }
+    if (gun > .01) { const L = this.arm[1].len; eul(gq, -(r[K.ga] + this.rk * 2.2 + (i.aimP || 0) / D * ss(r[K.ga], -30, 0)), r[K.gb], 0); const flat = q1.copy(qc); eu.setFromQuaternion(flat, 'YXZ'); flat.setFromEuler(eu.set(0, eu.y, 0, 'YXZ')); gq.premultiply(flat); gp.set(r[K.gx] * L, r[K.gy] * L + b[B.uarmR].y - b[B.chest].y + br * .003, -r[K.gz] * L).applyQuaternion(flat).add(X[B.chest]); if (this.rk > .001) { gp.addScaledVector(n1.set(0, .12, 1).applyQuaternion(gq), this.rk * .042); this.rk *= Math.exp(-13 * dt); } }
     for (const A of this.arm) {
       const o = A.off, s = A.s, L = A.len, sw = Math.sin(ph + (s < 0 ? 0 : Math.PI)) * g * df, tl = TK * (s > 0 ? 1 : .55) * (1 - r[A.on]) * (1 - gun) * (i.hands ?? 1), on = r[A.on]; X[A.C].subVectors(b[A.C], b[B.chest]).applyQuaternion(qc).add(X[B.chest]); const rise = clamp(r[o + 1] + .5, 0, 1) * 14 + r[K.sh] * 9 + br * .6; Q[A.C].copy(qc).multiply(q1.setFromEuler(eu.set(0, 0, s * rise * D))); X[A.U].subVectors(b[A.U], b[A.C]).applyQuaternion(Q[A.C]).add(X[A.C]);
       t.set(s * (r[o] + tl * .05), r[o + 1] + Math.abs(sw) * .05 * (1 + run) + tl * (.16 + .09 * Math.sin(T * 5.3 + s)), -(r[o + 2] - sw * lerp(.24, .34, run) + tl * (.14 + .06 * Math.sin(T * 3.7)))).multiplyScalar(L).applyQuaternion(qc).add(X[A.U]); u.set(s * r[o + 6], r[o + 7] + tl * .5, -(r[o + 8] + tl * .4)).applyQuaternion(qc); w.set(s * (r[o + 9]), r[o + 10] - tl * .5, -r[o + 11]).applyQuaternion(qc);
       if (on > .01) { c.set(s * r[o], r[o + 1], -r[o + 2]).applyQuaternion(Q[B.head]).add(X[B.head]).addScaledVector(n1.set(0, this.headC.y * .4, 0).applyQuaternion(Q[B.head]), 1); t.lerp(c, on); u.lerp(n1.set(s * r[o + 6], r[o + 7], -r[o + 8]).applyQuaternion(Q[B.head]), on); w.lerp(n1.set(s * r[o + 9], r[o + 10], -r[o + 11]).applyQuaternion(Q[B.head]), on); }
       if (gun > .01) { c.set(s > 0 ? 0 : -.004, s > 0 ? -.035 : .030, s > 0 ? .012 : -.30).applyQuaternion(gq).add(gp); t.lerp(c, gun); u.lerp(n1.set(s > 0 ? -.10 : .55, s > 0 ? -.20 : .55, s > 0 ? -1 : -.75).applyQuaternion(gq), gun); w.lerp(n1.set(s > 0 ? .95 : -.55, s > 0 ? .1 : -.8, s > 0 ? .15 : .05).applyQuaternion(gq), gun); }
+      if (i.hand) { const H = i.hand[s > 0 ? 1 : 0]; if (H) t.add(n1.set(s * H[0], H[1], -H[2]).multiplyScalar(L).applyQuaternion(qc)); } // small work: stirring, writing, reaching
       frame(Q[A.W], u, w).multiply(A.i3); A.tgt.copy(t); t.addScaledVector(n1.copy(A.f0).applyQuaternion(Q[A.W]), -A.l3); t.addScaledVector(n1.copy(A.p0).applyQuaternion(Q[A.W]), gun * .02 + .01);
       h.set(s * r[o + 3], r[o + 4], -r[o + 5]).applyQuaternion(qc); if (gun > .01) h.lerp(n1.set(s * .55, -1, .1).applyQuaternion(gq), gun); this.ik(X[A.U], t, h, A.l1, A.l2, X[A.E], X[A.W]); frame(Q[A.U], u.subVectors(X[A.E], X[A.U]), h).multiply(A.i1); frame(Q[A.E], u.subVectors(X[A.W], X[A.E]), h).multiply(A.i2);
       // half of the wrist's turn belongs to the forearm

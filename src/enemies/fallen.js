@@ -24,7 +24,7 @@ export function createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) {
   const splash = (x, y, z, k, n = 5) => { const f = F(); if (!f?.puff || (x - cam.x) ** 2 + (z - cam.z) ** 2 > 900) return; t1.set(x, y, z); for (let i = 0; i < n; i++) { const a = R() * 6.28, s = rr(.4, 1.5) * k; f.puff(t1, t2.set(Math.cos(a) * s, rr(1, 2.6) * k, Math.sin(a) * s), rr(.3, .6), .03 * k, rr(.14, .3) * k, .62, .68, .70, .34, 0, 7, 1.2, 1, y - .02); } };
   const sparks = (p, k, n) => { const f = F(); if (f?.spark) for (let i = 0; i < n; i++) f.spark(p, t2.set(rr(-2.4, 2.4) * k, rr(.2, 3) * k, rr(-2.4, 2.4) * k), rr(.2, .55), .005, .025, 13, 6, 1.6); };
   const free = e => { dir.release(e, .6); e.leaveCover(); e.role = e.kind === 'sentinel' ? null : e.kind; e.goal = null; e.cancelPath(); e.charge = e.burst = 0; const K = dir.pack; if (K) { if (K.leaper === e) { K.leaper = null; K.t = Math.max(K.t, .8); } if (K.bait === e) K.bait = null; } if (e.kind === 'hunter') { e.act = 'roam'; e.actT = 0; e.inp.jump = false; e.inp.shiver = 0; } };
-  const foeOf = e => e.alive && !e.turned && !e.lured && !e.off && e.kind !== 'reaper';
+  const foeOf = e => e.alive && !e.turned && !e.lured && !e.off && e.kind !== 'reaper' && !(e.cloak > .6);
 
   // ------------------------------------------------ the pooled machines learn new words
   for (const e of pool) {
@@ -234,7 +234,7 @@ export function createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) {
   const eye = V(); function halo(e) {
     const d = cam.distanceTo(e.pos); if (d > 60) return; eye.copy(e.anim.eye); const k = ss(d, 6, 20), g = Math.min(1.6, .25 + e.body.ember * .16), f = Math.sin(e.yaw) * (e.pos.x - cam.x) + Math.cos(e.yaw) * (e.pos.z - cam.z) > 0 ? 1 : .35; if (e.body.ember < .5 || e.enter?.edge && e.enter.t < .7) return; // from behind there is less of it
     if (e.turned) { if (e.pool === 'sentinel') eye.copy(e.body.P[B.neck]).multiplyScalar(e.body.s); gear.light(eye, .6, 1.3 * g, .44 * g, .02 * g, cam, G.camera.quaternion, .32); gear.light(eye, .16, 2.2 * g, .8 * g, .05 * g, cam, G.camera.quaternion, .32); }
-    else if (k > .01) gear.light(eye, .42, 1.9 * k * g * f, .10 * k * g * f, .04 * k * g * f, cam, G.camera.quaternion);
+    else if (k > .01) { const w = e.white || 0; gear.light(eye, .42, lerp(1.9, 1.1, w) * k * g * f, lerp(.10, 1.3, w) * k * g * f, lerp(.04, 1.5, w) * k * g * f, cam, G.camera.quaternion); }
     if (e.hard > 0 && k > .01) { gear.seat(e, eye, tq); eye.multiplyScalar(e.body.s); gear.light(eye, .5, .9 * k, .95 * k, 1.05 * k, cam, G.camera.quaternion); }
   }
   const tq = new THREE.Quaternion(); function halos() { gear.begin(); for (const e of list) if (e.alive && e.pool !== 'reaper') halo(e); if (S.on) for (const e of [S.a, S.b]) if (e) halo(e); }
@@ -242,7 +242,7 @@ export function createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) {
   // ------------------------------------------------
   function reset(e) { Object.assign(e, { turned: 0, turnT: 0, hard: 0, hold: null, take: null, takeT: 0, shyT: 0, lured: null, forgot: false, quit: false, enter: null, out: null, duel: null, duelCd: 0, off: 0, ghost: false, by: null, grab: null, foe: null, foeT: 0, ears: 0, leadT: 0, wait: e.wait, stopT: undefined, restT: 0, dirK: 1, smell: 0, wet: false, wetT: 0, enterK: null, pingT: -9 }); e.body.hue = null; Object.assign(e.inp, { wade: 0, rear: 0, gripW: 0 }); }
   return {
-    gear, edgeAt, wetAt, warmDone() { gear.warmDone(); }, gone(e) { gear.drop(e); e.body.hue = null; e.duel = null; if (e.turned) e.turned = 0; }, clear() { stopCarry(); gear.clear(); takeCd = FALLEN.take.first; for (const e of pool) if (e.ghost !== undefined) reset(e); },
+    kit: { engage, hound, steer, calm, legs, bound, W, free, sparks }, gear, edgeAt, wetAt, warmDone() { gear.warmDone(); }, gone(e) { gear.drop(e); e.body.hue = null; e.duel = null; if (e.turned) e.turned = 0; }, clear() { stopCarry(); gear.clear(); takeCd = FALLEN.take.first; for (const e of pool) if (e.ghost !== undefined) reset(e); },
     init(e, o) {
       reset(e); if (e.pool === 'reaper') return; const m = o.mods || {}; if (m.keep > 1) e.mods = { ...m, keep: 1 }; // nobody can keep further off than they can see
       if (m.harden && o.squad !== 'first' && (++seq * .618034) % 1 < FALLEN.share[Math.min(3, m.harden)] && gear.fit(e)) e.hard = m.harden; if (o.how) arrive(e, o.how);

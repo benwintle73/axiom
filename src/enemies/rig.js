@@ -15,6 +15,7 @@ export const SPECS = {
   },
   scout: { s: 1.35, r: .5, far: .006, plates: { shade: ['body', [0, 1, 0], .03], legs: ['body', [0, -1, 0], .1] } },
   hunter: { s: 1.16, r: 1.1, far: .005, plates: { scapL: ['body', [-1, .2, 0], .03], scapR: ['body', [1, .2, 0], .03], back: ['rump', [0, 1, 0], .04] } },
+  stalker: { s: 1, r: 1.55, far: .004, plates: { back: ['body', [0, 1, 0], .04], hip: ['rump', [0, 1, 0], .04] } }, // chapter 3 only
   reaper: {
     s: 2.12, r: 1.35, wide: 1.5, blade: 0, muzzle: [0, 0, -.5], far: .004,
     plates: { irisL: ['chest', [0, 0, -1], .02], irisR: ['chest', [0, 0, -1], .02], padL: ['clavL', [-1, 0, 0], .07], padR: ['clavR', [1, 0, 0], .07], cuisL: ['thighL', [0, 0, -1], .06], cuisR: ['thighR', [0, 0, -1], .06], greaveL: ['shinL', [0, 0, -1], .06], greaveR: ['shinR', [0, 0, -1], .06] },

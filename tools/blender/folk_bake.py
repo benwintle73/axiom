@@ -4,7 +4,7 @@ import bpy, os, sys, json, math, time
 import numpy as np
 from PIL import Image
 from folk_cloth import ALL, NB, log
-D = bpy.data; WORK = os.environ.get('FOLK_WORK', '/tmp/folk_work'); OUT = sys.argv[1]; IDS = sys.argv[2:]; FAST = bool(os.environ.get('FAST')); S = int(os.environ.get('SIZE', 1024 if FAST else 2048)); os.makedirs(OUT, exist_ok=True); GAIN = dict(pip=1.12, teo=1.12, crew1=.78, crew2=.78)
+D = bpy.data; WORK = os.environ.get('FOLK_WORK', '/tmp/folk_work'); OUT = sys.argv[1]; IDS = sys.argv[2:]; FAST = bool(os.environ.get('FAST')); S = int(os.environ.get('SIZE', 1024 if FAST else 2048)); os.makedirs(OUT, exist_ok=True); NAME = os.environ.get('FOLK_NAME', 'folk'); GAIN = dict(pip=1.12, teo=1.12, **(dict(crew1=.78, crew2=.78) if NAME == 'folk' else dict(noor=1.05, rifle=.95)))
 def only(o): o = o if isinstance(o, list) else [o]; [q.select_set(False) for q in bpy.context.selected_objects]; [q.select_set(True) for q in o]; bpy.context.view_layer.objects.active = o[0]
 ROUGH = dict(coat=.34, rubber=.42, wool=.92, knit=.95, cloth=.86, canvas=.80, denim=.86, tweed=.93, fleece=.93, plaid=.93, print=.84, paper=.85, leather=.52, skin=.50, hand=.55, hair=.62, eye=.10, glass=.07, metal=.34, plastic=.45, wood=.55, reflect=.38)
 def paint(name, mat):
@@ -66,6 +66,7 @@ def paint(name, mat):
             bz = M('SUBTRACT', z, M('MULTIPLY', M('SUBTRACT', M('ABSOLUTE', x), e[0]), .10)); br = M('SQRT', M('ADD', M('POWER', M('DIVIDE', M('SUBTRACT', M('ABSOLUTE', x), e[0] + .002), .0215), 2.), M('POWER', M('DIVIDE', M('SUBTRACT', bz, e[2] + .0215), .0056), 2.))); s_ = mix(M('MULTIPLY', M('MULTIPLY', step(br, 1.15, .55), step(noise(420, 2, (1, 1, .35)), .30, .55)), M('GREATER_THAN', y, e[1] - .05)), s_, tuple(X['brow']))
             if X.get('stubble'): s_ = mix(M('MULTIPLY', M('MULTIPLY', step(ell((0, mo[1] - .03, mo[2] - .035), (.075, .11, .062)), 1.1, .8), step(noise(900, 1), .45, .6)), .5 * X['stubble']), s_, (.55, .53, .50))
             if X.get('hair'): s_ = mix(M('MULTIPLY', step(ell((0, J['head'][1] - .03, e[2] + .085), (.095, .125, .075)), 1.05, .97), .9), s_, tuple(v * .7 for v in X['hair']))
+            if X.get('freckle'): s_ = mix(M('MULTIPLY', M('MULTIPLY', step(ell((0, mo[1] + .02, e[2] - .022), (.062, .10, .036)), 1.15, .5), step(noise(330, 1, o=9), .57, .66)), .55 * X['freckle']), s_, tuple(v * q for v, q in zip(sc, (.62, .44, .34))))
             o_ = X['old']; s_ = mix(M('MULTIPLY', crease, .30 + .35 * o_), s_, tuple(v * q for v, q in zip(sc, (.45, .33, .30)))); s_ = mix(M('MULTIPLY', step(noise(75, 2, o=4), .64, .70), .4 * o_), s_, tuple(v * .6 for v in sc)); wr = noise(95, 4, (.5, .5, 2.6)); h = M('ADD', M('MULTIPLY', fine, .5), M('MULTIPLY', wr, 1.6 * o_)); c = s_; ro = M('ADD', .50, M('MULTIPLY', M('SUBTRACT', mid, .5), .2))
         else:
             d = 9.
@@ -76,8 +77,8 @@ def paint(name, mat):
             else: c = mix(M('MULTIPLY', crease, .5), c, tuple(v * .4 for v in col)); c = mix(M('MULTIPLY', fold, .25), c, tuple(min(1, v * 1.5 + .02) for v in col))
     # six months of weather: wet to the knee, a tide line of silt, dark where nothing dries
     if kind not in ('skin', 'eye', 'glass', 'wood') and 'prop' not in name: wl = M('ADD', z, M('MULTIPLY', M('SUBTRACT', noise(14, 4), .5), .16)); wet = step(wl, .37, .27); c = mix(M('MULTIPLY', M('MULTIPLY', step(M('ABSOLUTE', M('SUBTRACT', wl, .35)), .06, .0), step(fine, .4, .6)), .45), c, (.17, .15, .115)); c = mul(c, M('SUBTRACT', 1., M('MULTIPLY', wet, .40 if kind not in ('rubber', 'coat') else .15))); ro = M('SUBTRACT', ro, M('MULTIPLY', wet, .28 if ROUGH[kind] > .5 else .08))
-    c = mul(c, M('ADD', .52, M('MULTIPLY', ao, .48))) if kind not in ('eye', 'glass') else mul(c, M('ADD', .30, M('MULTIPLY', ao, .70)))
-    orm = N('CombineColor'); L.new(M('ADD', M('MULTIPLY', ao, .92), .08), orm.inputs[0]); put(orm.inputs[1], ro if not hasattr(ro, 'links') else M('MAXIMUM', M('MINIMUM', ro, 1.), .05)); put(orm.inputs[2], me); out = N('OutputMaterial'); E = {}
+    c = mul(c, M('ADD', .52, M('MULTIPLY', ao, .48))) if kind not in ('eye', 'glass') else mul(c, M('ADD', .30, M('MULTIPLY', ao, .70)) if NAME == 'folk' or kind == 'glass' else M('ADD', .74, M('MULTIPLY', ao, .30)))
+    orm = N('CombineColor'); L.new(M('ADD', M('MULTIPLY', ao, .92), .08) if NAME == 'folk' or kind not in ('eye', 'skin') else M('ADD', M('MULTIPLY', ao, .50), .50), orm.inputs[0]); put(orm.inputs[1], ro if not hasattr(ro, 'links') else M('MAXIMUM', M('MINIMUM', ro, 1.), .05)); put(orm.inputs[2], me); out = N('OutputMaterial'); E = {}
     for k, q in (('col', c), ('orm', orm.outputs[0])): e = N('Emission'); put(e.inputs[0], q); E[k] = e.outputs[0]
     b = N('Bump'); b.inputs['Strength'].default_value = .55; b.inputs['Distance'].default_value = .0016; put(b.inputs['Height'], h); df = N('BsdfDiffuse'); L.new(b.outputs[0], df.inputs['Normal']); E['nrm'] = df.outputs[0]; return dict(m=m, T=T, out=out.inputs[0], **E)
 def lows():
@@ -104,11 +105,15 @@ def arrays(n, J):
         t = np.empty(len(me.loop_triangles) * 3, np.int32); me.loop_triangles.foreach_get('loops', t); V.append(co[vi]); N_.append(nr.reshape(-1, 3)); U.append(uv.reshape(-1, 2)); W.append(w[vi]); F.append(t.reshape(-1, 3) + k0); k0 += nl
     V, N_, U, W, F = map(np.concatenate, (V, N_, U, W, F)); y = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1); V, N_ = y(V), y(N_); key = np.round(np.concatenate([V * 5000, N_ * 60, U * 8192], 1)).astype(np.int64); _, ix, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); F = inv.ravel()[F]; V, N_, U, W = V[ix], N_[ix], U[ix], W[ix]; o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); w /= np.maximum(w.sum(1, keepdims=True), 1e-6)
     np.concatenate([V, N_, np.stack([U[:, 0], 1 - U[:, 1]], 1), w, o], 1).astype(np.float32).tofile(f'{OUT}/{n}.v'); F.astype(np.uint32).tofile(f'{OUT}/{n}.f'); jj = {k: [round(a, 5) for a in ([v[0], v[2], -v[1]] if len(v) == 3 else v)] for k, v in J['j'].items()}; log(n, len(V), 'verts', len(F), 'tris'); return dict(j=jj, nv=len(V), nf=len(F))
+def mend(im, d):  # the light map has half the texels of the colour map, so a sliver of face can pick up its neighbour's shade: where the colour says skin, hold light and roughness to what skin can have
+    a = np.asarray(im).astype(np.float32); c = np.asarray(Image.open(f'{d}/{NAME}_col.png').convert('RGB').resize(im.size, Image.LANCZOS)).astype(np.float32) + 1; r, g, b = c[..., 0], c[..., 1], c[..., 2]
+    s = (r / g > 1.18) & (r / g < 1.62) & (r / b > 1.28) & (r / b < 2.3) & (r > 50); s |= np.roll(s, 1, 0) | np.roll(s, -1, 0) | np.roll(s, 1, 1) | np.roll(s, -1, 1)
+    a[..., 0] = np.where(s, np.maximum(a[..., 0], 190), np.maximum(a[..., 0], 70)); a[..., 1] = np.where(s, np.clip(a[..., 1], 105, 175), a[..., 1]); a[..., 2] = np.where(s, 0, a[..., 2]); return Image.fromarray(a.astype(np.uint8))
 def ship(d):  # webp for the game, half size for phones
     R = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets')); n = 0
     for k, q in (('col', 70), ('nrm', 50), ('orm', 60)):
-        im = Image.open(f'{d}/folk_{k}.png').convert('RGB'); im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS) if k == 'orm' else im  # light and roughness are soft: half size
-        for sub, z in (('', 1), ('mobile/', 2)): o = f'{R}/{sub}textures/folk_{k}.webp'; os.makedirs(os.path.dirname(o), exist_ok=True); (im if z == 1 else im.resize((im.width // 2, im.height // 2), Image.LANCZOS)).save(o, quality=q, method=6); print(o, os.path.getsize(o) // 1024, 'KB')
+        im = Image.open(f'{d}/{NAME}_{k}.png').convert('RGB'); im = mend(im, d) if k == 'orm' and NAME != 'folk' else im; im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS) if k == 'orm' and NAME == 'folk' else im  # light and roughness are soft: half size (the later sets are baked that way)
+        for sub, z in (('', 1), ('mobile/', 2)): o = f'{R}/{sub}textures/{NAME}_{k}.webp'; os.makedirs(os.path.dirname(o), exist_ok=True); (im if z == 1 else im.resize((im.width // 2, im.height // 2), Image.LANCZOS)).save(o, quality=q, method=6); print(o, os.path.getsize(o) // 1024, 'KB')
 if __name__ == '__main__' and sys.argv[1] == 'ship': ship(sys.argv[2])
 elif __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; P = lows(); unwrap([p for J in P.values() for p in J['parts']]); META = dict(bones=ALL, people={n: arrays(n, J) for n, J in P.items()}); json.dump(META, open(f'{OUT}/folk.json', 'w'))
@@ -133,4 +138,4 @@ elif __name__ == '__main__':
             for p, s in zip(J['parts'], sh):
                 s['T'].links.new(s[ps], s['out']); p['hi'].hide_render = p['lo'].hide_render = False; only([p['lo'], p['hi']]); bpy.context.view_layer.objects.active = p['lo']; tight = len(p['hi'].data.polygons) < 700; b.cage_extrusion = .004 if tight else .012; bpy.ops.object.bake(type='NORMAL' if ps == 'nrm' else 'EMIT', use_clear=False, margin=4); p['hi'].hide_render = p['lo'].hide_render = True
         [D.objects.remove(o) for o in H]; log(n, 'baked')
-        for ps, im in IM.items(): s = im.size[0]; px = np.empty(s * s * 4, np.float32); im.pixels.foreach_get(px); a = (np.clip(px.reshape(s, s, 4)[::-1, :, :3], 0, 1) * 255 + .5).astype(np.uint8); Image.fromarray(a).save(f'{OUT}/folk_{ps}.png')
+        for ps, im in IM.items(): s = im.size[0]; px = np.empty(s * s * 4, np.float32); im.pixels.foreach_get(px); a = (np.clip(px.reshape(s, s, 4)[::-1, :, :3], 0, 1) * 255 + .5).astype(np.uint8); Image.fromarray(a).save(f'{OUT}/{NAME}_{ps}.png')
