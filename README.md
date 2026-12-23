@@ -4,7 +4,7 @@
 
 A sci-fi first-person shooter that runs in a web browser, on a computer, phone or iPad, with touch, mouse and keyboard, or a PlayStation or Xbox controller. Earth, 2089: the machines were built to protect us and have decided the world is better without us. You are Kade Mercer, who helped build them.
 
-It is being made one chapter at a time. **Chapter 1: Blackout** is playable: the night the lights went out, from a ruined lobby to the last radio in the metro. AXIOM studies how you fight and sends machines built to beat it.
+It is being made one chapter at a time. **Chapter 1: Blackout** is playable: the night the lights went out, from a ruined lobby to the last radio in the metro. **Chapter 2: The Fallen**: six months later, a flooded suburb in the fog, and the first people you have seen alive. AXIOM studies how you fight and sends machines built to beat it.
 
 ## Play
 
