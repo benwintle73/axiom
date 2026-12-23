@@ -6,8 +6,8 @@ from mathutils import Vector, Matrix, Euler
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-OUT = os.path.join(ROOT, 'assets', 'models')
-TMP = os.environ.get('WTMP', '/tmp/saltwire_weapons'); os.makedirs(TMP, exist_ok=True)
+OUT = os.environ.get('WOUT') or os.path.join(ROOT, 'assets', 'models')   # WOUT: write to a side folder first
+TMP = os.environ.get('WTMP', '/tmp/axiom_weapons'); os.makedirs(TMP, exist_ok=True)
 S = 0.001
 parts = {}   # moving-part name -> [objects]
 
@@ -135,10 +135,40 @@ def rail(y0, y1, z, mat='gunmetal', part='body', w=10.5, pitch=10.0):  # accesso
         loft('tooth', [sec(y - h, pts), sec(y + h, pts)], mat, .45, 1, part)
 
 
-# --- engraving (red) / paint marks (green): drawn in gun millimetres, projected during the bake -----------
+def both(f):  # build a side detail on -x and mirror it
+    r = f(); mirror_x(r) if not isinstance(r, list) else [mirror_x(o) for o in r]; return r
+
+
+def ringprism_z(name, outer, inner, z0, z1, mat, bev=1, seg=2, part='body'):
+    f = lambda z, P: [(x, y, z) for x, y in P]; return loft(name, [f(z0, outer), f(z1, outer), f(z1, inner), f(z0, inner)], mat, bev, seg, part, closed=True)
+
+
+# --- soft shapes ------------------------------------------------------------
+def sup(w, z0, z1, e=3.2, n=32, cx=0):  # superellipse section: e 2 = ellipse, 4+ = soft box
+    q = lambda c: math.copysign(abs(c) ** (2 / e), c); return [(cx + w * q(math.cos(2 * math.pi * (k + .5) / n)), (z0 + z1) / 2 + (z1 - z0) / 2 * q(math.sin(2 * math.pi * (k + .5) / n))) for k in range(n)]
+
+
+def skin(name, keys, mat, bev=1.2, step=9, n=32, part='body', seg=2, y0=None, y1=None):  # one flowing shell through keyed sections (y, half width, z low, z high, softness)
+    from scipy.interpolate import PchipInterpolator as PI
+    k = np.array(keys, float); f = PI(k[:, 0], k[:, 1:]); a, b = k[0, 0] if y0 is None else y0, k[-1, 0] if y1 is None else y1; ys = np.linspace(a, b, max(2, int((b - a) / step) + 1)); return loft(name, [sec(y, sup(*f(y), n)) for y in ys], mat, bev, seg, part, ang=34)
+
+
+def pill(y0, y1, z, h): return [(y0 + h / 2 + h / 2 * math.cos(a), z + h / 2 * math.sin(a)) for a in np.linspace(math.pi / 2, math.pi * 1.5, 7)] + [(y1 - h / 2 + h / 2 * math.cos(a), z + h / 2 * math.sin(a)) for a in np.linspace(-math.pi / 2, math.pi / 2, 7)]
+def vpill(y, z, w, h, sl=0): return [(y + a - z + sl * (b - y), b - y + z) for b, a in pill(y - h / 2, y + h / 2, z, w)][::-1]   # upright capsule, leaning by sl
+
+
+def curve(pts, n=6):  # closed smooth outline through control points (Catmull-Rom)
+    P = np.array(pts, float); N_ = len(P); out = []
+    for i in range(N_):
+        a, b, c, d = P[i - 1], P[i], P[(i + 1) % N_], P[(i + 2) % N_]
+        for t in np.arange(n) / n: out.append(tuple(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)))
+    return out
+
+
+# --- engraving (red) / dark or pale print (green) / safety yellow (blue): drawn in gun millimetres, projected during the bake -----------
 class Sheet:
     PX = 6
-    ENG, PNT = (255, 0, 0), (0, 255, 0)
+    ENG, PNT, YEL = (255, 0, 0), (0, 255, 0), (0, 0, 255)
     def __init__(s, u0, u1, v0, v1, flip=False): s.b = (u0, u1, v0, v1); s.flip = flip; s.im = Image.new('RGB', (int((u1 - u0) * s.PX), int((v1 - v0) * s.PX))); s.d = ImageDraw.Draw(s.im)
     def p(s, u, v): return ((u - s.b[0]) * s.PX, (s.b[3] - v) * s.PX)
     # u is the left end of the text as laid out on the sheet; left-side sheets are seen with +y to the left, so they flip
@@ -155,22 +185,24 @@ class Sheet:
 
 # --- bake materials: base / wear colour (linear), roughness, metalness, wear amount, bump kind --------------
 MATS = {
-    'polymer':  dict(base=(.034, .036, .039), wear=(.105, .108, .112), rough=.56, metal=0, wmetal=0, amt=.75, bump='grain'),
-    'polymer2': dict(base=(.060, .064, .068), wear=(.15, .155, .16), rough=.5, metal=0, wmetal=0, amt=.75, bump='grain'),
-    'stipple':  dict(base=(.030, .031, .033), wear=(.08, .08, .085), rough=.7, metal=0, wmetal=0, amt=.5, bump='stipple'),
-    'rubber':   dict(base=(.022, .022, .024), wear=(.05, .05, .05), rough=.78, metal=0, wmetal=0, amt=.4, bump='grain'),
-    'gunmetal': dict(base=(.155, .158, .165), wear=(.56, .54, .51), rough=.40, metal=1, wmetal=1, amt=1.15, bump='pit'),
-    'dark':     dict(base=(.085, .088, .095), wear=(.50, .48, .46), rough=.36, metal=1, wmetal=1, amt=1.1, bump='pit'),
-    'steel':    dict(base=(.42, .41, .40), wear=(.66, .64, .61), rough=.30, metal=1, wmetal=1, amt=.8, bump='brush'),
-    'bronze':   dict(base=(.44, .235, .105), wear=(.80, .50, .27), rough=.34, metal=1, wmetal=1, amt=1.0, bump='brush'),
+    'ceramic':  dict(base=(.60, .605, .60), wear=(.085, .085, .09), rough=.27, metal=0, wmetal=0, amt=.62, bump='chip', ink=(.035, .045, .06), burn=1.),   # police white: a glazed shell over dark composite
+    'ceramic2': dict(base=(.27, .285, .30), wear=(.07, .07, .075), rough=.34, metal=0, wmetal=0, amt=.62, bump='chip', burn=1.),
+    'polymer':  dict(base=(.030, .032, .036), wear=(.095, .10, .105), rough=.54, metal=0, wmetal=0, amt=.75, bump='grain'),
+    'polymer2': dict(base=(.055, .059, .065), wear=(.14, .145, .15), rough=.48, metal=0, wmetal=0, amt=.75, bump='grain'),
+    'stipple':  dict(base=(.028, .029, .032), wear=(.075, .075, .08), rough=.7, metal=0, wmetal=0, amt=.5, bump='stipple'),
+    'rubber':   dict(base=(.020, .020, .022), wear=(.05, .05, .05), rough=.78, metal=0, wmetal=0, amt=.4, bump='grain'),
+    'gunmetal': dict(base=(.120, .125, .135), wear=(.50, .49, .47), rough=.38, metal=1, wmetal=1, amt=1.0, bump='pit'),
+    'dark':     dict(base=(.060, .063, .070), wear=(.44, .43, .42), rough=.36, metal=1, wmetal=1, amt=1.0, bump='pit'),
+    'steel':    dict(base=(.42, .42, .42), wear=(.66, .65, .63), rough=.30, metal=1, wmetal=1, amt=.8, bump='brush'),
+    'copper':   dict(base=(.55, .25, .12), wear=(.80, .48, .28), rough=.32, metal=1, wmetal=1, amt=.8, bump='brush'),
     'brass':    dict(base=(.62, .42, .16), wear=(.8, .62, .32), rough=.26, metal=1, wmetal=1, amt=.5, bump='brush'),
-    'paint':    dict(base=(.42, .145, .018), wear=(.30, .29, .28), rough=.46, metal=0, wmetal=1, amt=1.5, bump='pit'),
-    'enamel':   dict(base=(.150, .185, .190), wear=(.52, .50, .47), rough=.42, metal=0, wmetal=1, amt=1.2, bump='pit'),   # sea-grey deck paint over steel
+    'slab':     dict(base=(.050, .054, .060), wear=(.40, .39, .38), rough=.50, metal=0, wmetal=1, amt=1.25, bump='pit', burn=.6),   # breaching tool: thick powder coat over steel
+    'paint':    dict(base=(.62, .33, .012), wear=(.22, .215, .21), rough=.46, metal=0, wmetal=1, amt=1.45, bump='pit', ink=(.012, .012, .013)),   # safety yellow
     'bore':     dict(base=(.012, .013, .015), wear=(.03, .03, .03), rough=.62, metal=0, wmetal=0, amt=.1, bump='grain', plain=True),   # inside of tubes: takes no markings
-    'glass':    dict(base=(.010, .022, .040), wear=(.02, .04, .06), rough=.16, metal=1, wmetal=1, amt=.1, bump='grain'),
-    'hull':     dict(base=(.018, .105, .12), wear=(.05, .2, .22), rough=.42, metal=0, wmetal=0, amt=.5, bump='grain'),
+    'hull':     dict(base=(.30, .035, .022), wear=(.45, .12, .09), rough=.42, metal=0, wmetal=0, amt=.5, bump='grain'),
     'black':    dict(base=(.012, .012, .013), wear=(.03, .03, .03), rough=.5, metal=0, wmetal=0, amt=.2, bump='grain'),
 }
+BURNS = []   # [(x, y, z, radius mm)]: heat and soot on the shells, set by each gun
 
 
 class N:  # tiny node-graph helper
@@ -212,22 +244,30 @@ def bake_material(name, d, sheets):
     sc = g.mul(g.ss(g.m('MAXIMUM', scr, g.sub(scr2, .02)), .70, .745), g.ss(big, .46, .62)); w = g.mx(w, g.mul(sc, .55 * min(1, A)))
     if d['bump'] == 'pit': w = g.mx(w, g.mul(g.ss(g.plus(g.mul(mid, .7), g.mul(big, .5)), .74, .80), .35 * A))
     grime = g.mul(g.sub(1., g.ss(tight, .35, .95)), g.ss(big, .3, .6), True)
-    sep = g.add('ShaderNodeSeparateXYZ', {0: mm}); ns = g.add('ShaderNodeSeparateXYZ', {0: geo.outputs['Normal']}); engr = paint = 0.
+    sep = g.add('ShaderNodeSeparateXYZ', {0: mm}); ns = g.add('ShaderNodeSeparateXYZ', {0: geo.outputs['Normal']}); engr = paint = yel = 0.
     for side, (img, b) in ({} if d.get('plain') else sheets).items():
         u, v = (sep.outputs[1], sep.outputs[2]) if side != 'T' else (sep.outputs[0], sep.outputs[1])
         uv = g.add('ShaderNodeCombineXYZ', {0: g.m('DIVIDE', g.sub(u, float(b[0])), float(b[1] - b[0])), 1: g.m('DIVIDE', g.sub(v, float(b[2])), float(b[3] - b[2]))}).outputs[0]
         t = g.add('ShaderNodeTexImage', {0: uv}, extension='CLIP'); t.image = bpy.data.images.load(img, check_existing=True); t.image.colorspace_settings.name = 'Non-Color'
         c = g.add('ShaderNodeSeparateColor', {0: t.outputs[0]}); k = g.m('GREATER_THAN', {'L': g.mul(ns.outputs[0], -1.), 'R': ns.outputs[0], 'T': ns.outputs[2]}[side], .8)
-        engr = g.mx(engr, g.mul(c.outputs[0], k)); paint = g.mx(paint, g.mul(c.outputs[1], k))
+        engr = g.mx(engr, g.mul(c.outputs[0], k)); paint = g.mx(paint, g.mul(c.outputs[1], k)); yel = g.mx(yel, g.mul(c.outputs[2], k))
     paint = g.mul(paint, g.sub(1., g.ss(g.plus(mid, g.mul(w, .8)), .56, .66)), True)
-    col = g.scale(g.mix(w, d['base'], d['wear']), g.plus(.72, g.mul(big, .56)))
-    col = g.mix(g.mul(grime, .75), col, (.05, .038, .028) if d['metal'] else (.020, .017, .013)); col = g.mix(g.mul(paint, .9), col, (.52, .53, .50)); col = g.mix(g.mul(engr, .7), col, (.018, .017, .016))
+    yel = g.mul(yel, g.sub(1., g.ss(g.plus(mid, g.mul(w, .8)), .56, .66)), True); burn = 0.
+    if d.get('burn'):  # soot that licks along the shell, thickest near the heat, eaten away by noise
+        lick = g.noise(P, 60., 5., .6, (1, .28, 1))
+        for x, y, z, rad in BURNS:
+            q = g.add('ShaderNodeVectorMath', {0: mm, 1: (x, y, z)}, operation='DISTANCE').outputs[1]; burn = g.mx(burn, g.ss(g.plus(g.sub(1., g.m('DIVIDE', q, float(rad))), g.mul(g.sub(lick, .5), 1.3)), .05, .85))
+        burn = g.mul(burn, .88 * d['burn'], True)
+    col = g.scale(g.mix(w, d['base'], d['wear']), g.plus(*((.86, g.mul(big, .28)) if d['bump'] == 'chip' else (.72, g.mul(big, .56)))))
+    if d['bump'] == 'chip': col = g.mix(g.mul(g.ss(g.noise(P, 90., 5., .65, (1, .35, 1)), .50, .72), .34), col, (.23, .21, .185))   # hand grime and dust film
+    col = g.mix(g.mul(grime, .75), col, (.05, .038, .028) if d['metal'] else (.020, .017, .013)); col = g.mix(g.mul(paint, .9), col, d.get('ink', (.52, .53, .50))); col = g.mix(g.mul(yel, .94), col, (.66, .35, .012)); col = g.mix(burn, col, (.016, .014, .013)); col = g.mix(g.mul(engr, .7), col, (.018, .017, .016))
     r = g.plus(g.plus(d['rough'], g.mul(g.sub(big, .5), .34)), g.mul(g.sub(mid, .5), .30)); r = g.fmix(g.mul(w, .75), r, .27 if d['wmetal'] else .42)
-    r = g.fmix(paint, g.plus(r, g.mul(grime, .28)), .55); r = g.mx(g.fmix(engr, r, .75), .16)
-    me = g.mul(g.fmix(w, float(d['metal']), float(d['wmetal'])), g.sub(1., g.mul(g.mx(grime, g.mx(paint, engr)), .8)), True)
+    r = g.fmix(paint, g.plus(r, g.mul(grime, .28)), .55); r = g.fmix(burn, r, .74); r = g.mx(g.fmix(engr, r, .75), .16)
+    me = g.mul(g.fmix(w, float(d['metal']), float(d['wmetal'])), g.sub(1., g.mul(g.mx(grime, g.mx(burn, g.mx(yel, g.mx(paint, engr)))), .8)), True)
     h = g.mul(engr, -.45)  # millimetres
     if d['bump'] == 'grain': h = g.plus(h, g.mul(fine, .035))
     if d['bump'] == 'pit': h = g.plus(g.plus(h, g.mul(g.ss(mid, .62, .74), -.09)), g.mul(fine, .02))
+    if d['bump'] == 'chip': h = g.plus(g.plus(h, g.mul(w, -.22)), g.mul(fine, .008))
     if d['bump'] == 'brush': h = g.plus(h, g.mul(scr, .03))
     if d['bump'] == 'stipple': vo = g.add('ShaderNodeTexVoronoi', {'Vector': mm, 'Scale': .52, 'Smoothness': .2}, feature='SMOOTH_F1'); h = g.plus(h, g.mul(g.ss(vo.outputs[0], .55, .1), .55))
     h = g.plus(h, g.mul(g.plus(sc, w), -.05)); bp = g.add('ShaderNodeBump', {'Strength': 1., 'Distance': .001, 'Height': h})

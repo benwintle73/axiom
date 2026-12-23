@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-// One gloved hand. Built left-handed; the right hand is the same rig under a mirrored node. Finger poses are flex angles (degrees)
+// One of Kade's hands: worn work glove, bare fingertips, canvas sleeve. Built left-handed; the right hand is the same rig under a mirrored node. Finger poses are flex angles (degrees)
 // relative to the modelled half-curl: [knuckle, spread, middle, tip], solved offline against the gun surfaces (tools/blender/weapons_grasp.py).
 const D = Math.PI / 180, F = ['thumb', 'index', 'middle', 'ring', 'pinky'], q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), v = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
 export const POSES = {
@@ -8,9 +8,9 @@ export const POSES = {
   relax: { thumb: [0, 0, 6, 4], index: [2, 0, 4, 2], middle: [6, 0, 6, 4], ring: [9, 0, 8, 4], pinky: [10, 0, 8, 4] },
 };
 export class Hand {
-  constructor(src, mat, led, info, right) {
+  constructor(src, mat, info, right) {
     this.right = right; this.root = new THREE.Group(); const m = this.mirror = new THREE.Group(); if (right) m.scale.x = -1; this.root.add(m); const rig = clone(src); m.add(rig); this.b = {};
-    rig.traverse(o => { if (o.isBone) this.b[o.name] = o; if (o.isMesh) { o.frustumCulled = false; o.material = o.name.includes('led') ? led : mat; } });
+    rig.traverse(o => { if (o.isBone) this.b[o.name] = o; if (o.isMesh) { o.frustumCulled = false; o.material = mat; } });
     rig.updateMatrixWorld(true); this.j = []; const wq = b => { const r = new THREE.Quaternion(); for (let o = b; o && o !== rig.parent; o = o.parent) r.premultiply(o.quaternion); return r; };
     for (const f of F) { const I = info.fingers[f], ax = new THREE.Vector3(...I.ax), ab = new THREE.Vector3(...I.ab); for (let k = 1; k < 4; k++) { const b = this.b[f + k], w = wq(b).invert(); this.j.push({ b, q0: b.quaternion.clone(), ax: ax.clone().applyQuaternion(w), ab: ab.clone().applyQuaternion(w), f, k }); } }
     const fa = this.b.forearm; this.fa = { b: fa, q0: fa.quaternion.clone(), w: wq(fa), wi: wq(fa).invert() };

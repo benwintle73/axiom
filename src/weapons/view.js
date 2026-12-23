@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Hand, POSES } from './hand.js'; import { Readout, reticleMaterial } from './assets.js'; import { PUMP, KIT, SHELLS, SHOW } from './defs.js'; import { Spring, track, smooth, clamp, lerp, damp, quatXYZ, rnd } from './util.js';
+import { Hand, POSES } from './hand.js'; import { Readout, reticleMaterial } from './assets.js'; import { PUMP, KIT, SHELLS, SHOW, THROW } from './defs.js'; import { Spring, track, smooth, clamp, lerp, damp, quatXYZ, rnd } from './util.js';
 // The first-person view model: owns gun meshes, hands and every bit of procedural motion. weapons.js decides what happens, this decides how it looks.
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
 const ELBOW_L = new THREE.Vector3(-.235, -.40, -.03), ELBOW_R = new THREE.Vector3(.30, -.46, .10), POUCH = { p: new THREE.Vector3(-.17, -.47, -.16), q: quatXYZ(Q(), -.9, .2, -.5) };
@@ -8,30 +8,32 @@ export class View {
     this.G = G; this.root = new THREE.Group(); this.root.name = 'viewmodel'; this.root.matrixAutoUpdate = true; G.viewScene.add(this.root); this.info = info; const g3 = a => new THREE.Vector3(...a);
     this.guns = defs.map(d => {
       const g = { def: d, kit: KIT[d.id], group: new THREE.Group(), part: {}, a: {} }; for (const k in info.anchors[d.key]) g.a[k] = g3(info.anchors[d.key][k]);
-      for (const n in nodes) if (n.startsWith(d.key + '_') && nodes[n].isMesh) { const m = nodes[n], p = n.slice(3); g.part[p] = m; m.material = mats[d.key]; m.frustumCulled = false; m.matrixAutoUpdate = !['body', 'screen', 'lens'].includes(p); m.updateMatrix(); g.group.add(m); }
-      g.readout = d.id === 'shotgun' ? new Readout(256, 160, d.id) : new Readout(420, d.id === 'marksman' ? 206 : 200, d.id); g.part.screen.material = g.readout.mat; g.lens = g.part.lens.material = reticleMaterial(d.id); g.part.lens.renderOrder = 5;
-      if (d.id === 'marksman') { const k = g.mask = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[33.4, 18.2], [24.6, 27], [-24.6, 27], [-33.4, 18.2], [-33.4, -18.2], [-24.6, -27], [24.6, -27], [33.4, -18.2]].map(([x, y]) => new THREE.Vector2(x / 1000, y / 1000)))), new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, fog: false })); k.material.userData.noWet = true; k.position.copy(g.a.sight).z -= .0008; k.renderOrder = -5; k.frustumCulled = false; k.visible = false; g.group.add(k); } // clears everything behind the eyepiece while aiming
+      for (const n in nodes) if (n.startsWith(d.key + '_') && nodes[n].isMesh && n !== d.key + '_world') { const m = nodes[n], p = n.slice(3); g.part[p] = m; m.material = mats[d.key]; m.frustumCulled = false; m.matrixAutoUpdate = !['body', 'screen', 'lens', 'glow'].includes(p); m.updateMatrix(); g.group.add(m); }
+      g.readout = d.id === 'shotgun' ? new Readout(256, 162, d.id) : new Readout(420, 200, d.id); if (g.part.glow) { g.glow = g.part.glow.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 2, 2.6), fog: false }); g.glow.userData.noWet = true; } g.part.screen.material = g.readout.mat; g.lens = g.part.lens.material = reticleMaterial(d.id); g.part.lens.renderOrder = 5;
       if (g.part.mag) { const m = g.drop = g.part.mag.clone(); m.visible = false; m.matrixAutoUpdate = true; G.viewScene.add(m); }
       g.muzzle = new THREE.Object3D(); g.muzzle.position.copy(g.a.muzzle); g.group.add(g.muzzle); g.eject = new THREE.Object3D(); g.eject.position.copy(g.a.eject); g.group.add(g.eject); g.group.visible = false; this.root.add(g.group); return g;
     });
     this.dropMag = this.guns[0].drop; this.dv = V(); this.dw = V();
-    this.L = new Hand(nodes.hand_rig, mats.hand, mats.led, info.hand, false); this.R = new Hand(nodes.hand_rig, mats.hand, mats.led, info.hand, true); this.root.add(this.L.root, this.R.root);
+    this.L = new Hand(nodes.hand_rig, mats.hand, info.hand, false); this.R = new Hand(nodes.hand_rig, mats.hand, info.hand, true); this.root.add(this.L.root, this.R.root);
     // grasps -> named hand anchors
-    const gr = n => { const s = info.grasps[n]; return { p: new THREE.Vector3(...s.p), q: new THREE.Quaternion(...s.q), f: s.f }; }; this.shellG = gr('dh_shell'); const pq = quatXYZ(Q(), .22, -.28, Math.PI - .15);
+    const gr = n => { const s = info.grasps[n]; return { p: new THREE.Vector3(...s.p), q: new THREE.Quaternion(...s.q), f: s.f }; }; this.shellG = gr('bk_shell'); const pq = quatXYZ(Q(), .22, -.28, Math.PI - .15);
     for (const g of this.guns) { const k = g.def.key; g.grip = gr(k + '_grip'); g.fore = gr(k + '_fore'); if (!g.kit) continue; g.magG = gr(k + '_mag'); g.rackG = gr(k + '_rack'); const p = g.kit.palm; g.palm = { p: V().set(...p), q: pq }; g.palmLow = { p: V().set(p[0] - .025, p[1] - .067, p[2] + .022), q: pq }; }
+    // the grenade as the left hand holds it
+    this.nade = new THREE.Group(); this.nade.visible = false; for (const n of ['pg_body', 'pg_light']) { const m = nodes[n].clone(); m.material = n === 'pg_body' ? mats.pg : mats.pulse; m.frustumCulled = false; this.nade.add(m); } this.root.add(this.nade); const hg = gr('pg_hold'); this.nadeF = hg.f; this.nadeQ = hg.q.clone().invert(); this.nadeP = hg.p.clone().applyQuaternion(this.nadeQ).negate(); this.throwT = 9; this.tk = new Float64Array(6); this.tp = V(); this.tq = Q();
     // springs: sway (rot xyz, pos xyz), recoil (pos, rot), impulse bumps from reload events, landing
-    this.sway = new Spring(6, 95, 13); this.rp = new Spring(3, 330, 24); this.rr = new Spring(3, 260, 20); this.bump = new Spring(6, 240, 17); this.move = new Spring(3, 80, 14); this.heave = new Spring(3, 70, 11); this.recT = 9; this.slide = 0; this.showT = 9; this.showW = 0;
+    this.sway = new Spring(6, 95, 13); this.rp = new Spring(3, 330, 24); this.rr = new Spring(3, 260, 20); this.bump = new Spring(6, 240, 17); this.move = new Spring(3, 80, 14); this.heave = new Spring(3, 70, 11); this.showT = 9; this.showW = 0;
     this.sprint = 0; this.wall = 0; this.crouch = 0; this.air = 0; this.bobA = 0; this.equip = 1; this.equipDir = 0; this.bolt = 0; this.pump = 0; this.lock = 0; this.trig = 0; this.dead = 0; this.breath = Math.random() * 9; this.idx = 0; this.adsE = 0; this.wallT = 0; this.wallD = 9; this.out = {};
     this.g = new Float64Array(6); this.m = new Float64Array(6); this.s = new Float64Array(6); this.A = [V(), V(), V(), V()]; this.B = [Q(), Q(), Q(), Q()]; this.tmpF = null; this.m4 = new THREE.Matrix4(); this.m5 = new THREE.Matrix4(); this.one = new THREE.Vector3(1, 1, 1); this.qi = Q(); this.vi = V();
     this.select(0);
   }
   get gun() { return this.guns[this.idx]; }
-  select(i) { this.idx = i; this.guns.forEach((g, k) => g.group.visible = k === i); this.dropMag.visible = false; this.dropMag = this.gun.drop || this.dropMag; this.pump = 0; this.bolt = 0; this.recT = 9; this.showT = 9; }
+  select(i) { this.idx = i; this.guns.forEach((g, k) => g.group.visible = k === i); this.dropMag.visible = false; this.dropMag = this.gun.drop || this.dropMag; this.pump = 0; this.bolt = 0; this.showT = 9; }
   fire(k, ads) { // k: kick table from defs
-    const s = lerp(1, k.ads, ads), S = Math.random() < .5 ? -1 : 1; this.rp.kick(rnd(k.pos[0]) * s, k.pos[1] * s * rnd(.8, 1.2), k.pos[2] * s * rnd(.9, 1.1)); this.rr.kick(k.rot[0] * s * rnd(.85, 1.15), rnd(k.rot[1]) * s, S * k.rot[2] * s * rnd(.5, 1)); this.trig = 1; if (k.heave) { this.heave.kick(k.heave[0] * s, k.heave[1] * s, k.heave[2] * s); this.recT = 0; }
+    const s = lerp(1, k.ads, ads), S = Math.random() < .5 ? -1 : 1; this.rp.kick(rnd(k.pos[0]) * s, k.pos[1] * s * rnd(.8, 1.2), k.pos[2] * s * rnd(.9, 1.1)); this.rr.kick(k.rot[0] * s * rnd(.85, 1.15), rnd(k.rot[1]) * s, S * k.rot[2] * s * rnd(.5, 1)); this.trig = 1; if (k.heave) { this.heave.kick(k.heave[0] * s, k.heave[1] * s, k.heave[2] * s); }
   }
   show() { this.showT = 0; this.showW = 1; }
   hit(x, y, z, rx = 0, ry = 0, rz = 0) { this.bump.kick(x, y, z, rx, ry, rz); }
+  throwing() { this.throwT = 0; this.hit(.03, -.10, .02, .5, .5, .6); }
   dropMagazine() { const m = this.dropMag, g = this.gun; g.group.updateWorldMatrix(true, false); m.position.setFromMatrixPosition(g.group.matrixWorld); m.quaternion.setFromRotationMatrix(g.group.matrixWorld); m.visible = true; this.dv.set(-.10, -.55, .06); this.dw.set(1.4, .3, -2.2); this.dropT = 0; }
   // anchor -> position/quaternion/fingers in gun space
   anchor(n, p, q) {
@@ -68,6 +70,7 @@ export class View {
       if (R.kind === 'shells') { const w = R.stop >= 0 ? 1 - smooth(R.stop / SHELLS.outro) : smooth(rt / SHELLS.intro); track(SHELLS.gun, SHELLS.intro, this.g, 6); track(SHELLS.sway, R.stop >= 0 ? .5 : R.st, this.s, 6); add(w, ...this.g); add(w, ...this.s); }
       else { track(R.def.gun, rt, this.g, 6); add(1, ...this.g); track(R.def.mag, rt, this.m, 6); hand = R.def.hand; }
     }
+    if (this.throwT < THROW.dur) { this.throwT += dt; const w = Math.sin(clamp(this.throwT / THROW.dur) * Math.PI); add(w * (1 - ads * .7), .022, -.030, .012, .05, -.10, -.09); }
     const hv = this.heave.x; oy += hv[0]; oz += hv[1]; rx += hv[2]; const sway = this.sway.x, mv = this.move.x, rp = this.rp.x, rr = this.rr.x, bu = this.bump.x;
     p.set(px + ox + bx + sway[3] + mv[0] + rp[0] + bu[0] + b2 * .0011 * bs, py + oy + by + sway[4] + mv[1] + rp[1] + bu[1] + b1 * .0021 * bs + P.land * .10 * (hipK * .8 + .2), pz + oz + sway[5] + mv[2] + rp[2] + bu[2]);
     quatXYZ(root.quaternion, rx + bp + sway[0] + rr[0] + bu[3] + b1 * .0035 * bs + P.land * -.14 * hipK, ry + br * .7 + sway[1] + rr[1] + bu[4] + b2 * .0030 * bs, rz + br + sway[2] + rr[2] + bu[5] - vx * .008 * hipK * on);
@@ -76,23 +79,29 @@ export class View {
     }
     // moving parts
     this.trig = damp(this.trig, S.trigger ? 1 : 0, 30, dt); const pt = g.part; pt.trigger.position.z = this.trig * .0035;
-    const kit = g.kit, sl = kit?.slide; if (sl) { // long recoil: barrel and bolt go back as one, the barrel runs home first, then the bolt slams shut on a fresh round
-      const u = this.recT += dt; this.slide = u < sl.back ? 1 - (1 - u / sl.back) ** 2 : u < sl.hold ? 1 : 1 - smooth((u - sl.hold) / (sl.home - sl.hold)); this.bolt = u < sl.back ? u / sl.back : u < sl.home ? 1 : clamp(1 - (u - sl.home) / (sl.shut - sl.home)); pt.barrel.position.z = this.slide * sl.len; if (this.lock) this.bolt = Math.max(this.bolt, .92);
-    } else if (this.boltT > 0) { this.boltT -= dt; const u = 1 - clamp(this.boltT / d.bolt); this.bolt = u < .38 ? u / .38 : 1 - smooth((u - .38) / .62); } else if (!this.boltHold) this.bolt = 0; if (this.lock) this.bolt = Math.max(this.bolt, .92);
+    const kit = g.kit; if (this.boltT > 0) { this.boltT -= dt; const u = 1 - clamp(this.boltT / d.bolt); this.bolt = u < .38 ? u / .38 : 1 - smooth((u - .38) / .62); } else if (!this.boltHold) this.bolt = 0; if (this.lock) this.bolt = Math.max(this.bolt, .92);
     if (R && R.kind === 'empty') { const [r0, r1, r2, r3] = kit.rack, rt = R.t; if (rt >= r1) this.lock = 0; if (rt > r0 && rt < r3) this.bolt = rt < r1 ? lerp(.92, 1, (rt - r0) / (r1 - r0)) : rt < r2 ? 1 : 1 - (rt - r2) / (r3 - r2); }
     if (kit) {
-      pt.bolt.position.z = this.bolt * kit.travel.bolt; pt.handle.position.z = (sl && !this.lock && !R ? 0 : this.bolt) * kit.travel.handle; const m = this.m; pt.mag.position.set(m[0], m[1], m[2]); quatXYZ(pt.mag.quaternion, m[3], m[4], m[5]); pt.mag.visible = !(R && R.kind === 'empty' && R.t > kit.away[0] && R.t < kit.away[1]);
+      pt.bolt.position.z = this.bolt * kit.travel.bolt; pt.handle.position.z = this.bolt * kit.travel.handle; const m = this.m; pt.mag.position.set(m[0], m[1], m[2]); quatXYZ(pt.mag.quaternion, m[3], m[4], m[5]); pt.mag.visible = !(R && R.kind === 'empty' && R.t > kit.away[0] && R.t < kit.away[1]);
       if (this.dropMag.visible) { this.dropT += dt; this.dv.y -= 7.5 * dt; const o = this.dropMag; o.position.addScaledVector(this.dv, dt); o.rotateX(this.dw.x * dt); o.rotateZ(this.dw.z * dt); if (this.dropT > .7) o.visible = false; }
     } else {
       pt.pump.position.z = this.pump * PUMP.travel; pt.bolt.position.z = clamp(this.pump * 1.05) * .070; pt.lifter.rotation.x = 0; const sh = pt.shell; sh.visible = false;
       if (R && R.kind === 'shells') this.shellHand(R, sh, dt); else if (S.pumpT > PUMP.back - .06 && S.pumpT < PUMP.back) sh.visible = false;
     }
     if (hand) this.handTrack(hand, R.t); else if (!(R && R.kind === 'shells')) { const f = this.anchor('fore', this.L.root.position, this.L.root.quaternion); this.L.fingers(f, f, 0); }
+    this.throwHand();
     // firing hand stays home; elbows hang from fixed shoulders so the forearms swing naturally as the gun moves
     const gr = g.grip; this.R.root.position.copy(gr.p); this.R.root.quaternion.copy(gr.q); this.R.fingers(gr.f, gr.f, 0); this.R.apply(this.trig); this.L.apply(); this.qi.copy(root.quaternion).invert();
     this.vi.copy(ELBOW_L); this.vi.x += ox * .4; this.vi.y += oy * .3 - e * .1; this.L.elbow(this.vi.sub(p).applyQuaternion(this.qi)); this.vi.copy(ELBOW_R); this.vi.y -= e * .1; this.R.elbow(this.vi.sub(p).applyQuaternion(this.qi));
     const vf = lerp(54, d.viewFov, ads), vc = G.viewCamera; if (Math.abs(vc.fov - vf) > .001) { vc.fov = vf; vc.updateProjectionMatrix(); }
-    root.updateMatrixWorld(true); g.lens.uniforms.uAxis.value.setFromMatrix4(this.m4.extractRotation(root.matrixWorld).transpose()); g.lens.uniforms.uGlow.value = lerp(.7, 1, ads); if (g.mask) { g.mask.visible = ads > .3; g.lens.uniforms.uAds.value = ads; g.lens.uniforms.uMag.value = S.mag; } g.readout.draw(S.mag, d.magSize, S.reserve, R ? 'reload' : '');
+    root.updateMatrixWorld(true); g.lens.uniforms.uAxis.value.setFromMatrix4(this.m4.extractRotation(root.matrixWorld).transpose()); g.lens.uniforms.uGlow.value = lerp(.7, 1, ads); g.readout.draw(S.mag, d.magSize, S.reserve, G.hesT > 0 ? 'wait' : R ? 'reload' : '');
+    if (g.glow) { const low = S.mag <= d.magSize * .25, k = G.hesT > 0 ? .35 : R ? .5 + .5 * Math.sin(t * 14) : 1; low ? g.glow.color.setRGB(3.2 * k, 1.1 * k, .12 * k) : g.glow.color.setRGB(.9 * k, 1.9 * k, 2.6 * k); }
+  }
+  throwHand() { // the left hand lets go of the gun, comes up with the grenade, and is back on the fore-end before you miss it
+    const u = this.throwT, L = this.L, root = this.root; if (u >= THROW.dur) { this.nade.visible = false; return; }
+    track(THROW.hand, u, this.tk, 6); const k = this.tk; this.qi.copy(root.quaternion).invert(); this.tp.set(k[0], k[1], k[2]).sub(root.position).applyQuaternion(this.qi); quatXYZ(this.tq, k[3], k[4], k[5]).premultiply(this.qi);
+    const back = smooth(clamp((u - .34) / (THROW.dur - .34))), w = Math.min(smooth(clamp(u / .05)), 1 - back), f = this.gun.fore.f, open = smooth(clamp((u - THROW.release + .02) / .06)) * (1 - back); L.root.position.lerp(this.tp, w); L.root.quaternion.slerp(this.tq, w); L.fingers(back > 0 ? POSES.relax : this.nadeF, f, back, open);
+    const n = this.nade; n.visible = u < THROW.release; if (n.visible) { n.quaternion.copy(L.root.quaternion).multiply(this.nadeQ); n.position.copy(this.nadeP).applyQuaternion(L.root.quaternion).add(L.root.position); }
   }
   shellHand(R, sh, dt) { // hand carries a shell from the belt, noses it into the port and thumbs it home
     const L = this.L, [p0, p1, p2] = this.A, [q0, q1, q2] = this.B, f = this.anchor('fore', p0, q0), fp = this.anchor('pouch', p1, q1), a = this.gun.a.load, sg = this.shellG, e = SHELLS.each, P = SHELLS.push;

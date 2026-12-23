@@ -30,5 +30,5 @@ if __name__ == '__main__':
     for f in sorted((D / 'models').glob('weapons_*.webp')):
         im = Image.open(f); w, h = im.size; o = M / f.name; im.resize((w // 2, h // 2), Image.LANCZOS).save(o, quality=Q[f.stem.split('_')[-1]], method=6); tot += o.stat().st_size
     print('textures', tot // 1024, 'KB')
-    for n in ('weapons', 'weapons_ls'): s = mesh(n).stat().st_size; tot += s; print(n, s // 1024, 'KB')
+    for n in ('weapons',): s = mesh(n).stat().st_size; tot += s; print(n, s // 1024, 'KB')
     print('all', tot // 1024, 'KB')

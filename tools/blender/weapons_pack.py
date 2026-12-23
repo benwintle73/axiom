@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 def pack(name='weapons'):
-    D = Path(__file__).resolve().parents[2] / 'assets/models'; b = bytearray((D / f'{name}.glb').read_bytes()); n = struct.unpack_from('<I', b, 12)[0]; J = json.loads(b[20:20 + n]); base = 20 + n + 8; step = {'POSITION': 2 ** -16, 'NORMAL': 2 ** -9, 'TEXCOORD_0': 2 ** -14, 'TEXCOORD_1': 2 ** -12, 'WEIGHTS_0': 2 ** -8}; seen = set()
+    D = Path(os.environ.get('WOUT') or Path(__file__).resolve().parents[2] / 'assets/models'); b = bytearray((D / f'{name}.glb').read_bytes()); n = struct.unpack_from('<I', b, 12)[0]; J = json.loads(b[20:20 + n]); base = 20 + n + 8; step = {'POSITION': 2 ** -16, 'NORMAL': 2 ** -9, 'TEXCOORD_0': 2 ** -14, 'TEXCOORD_1': 2 ** -12, 'WEIGHTS_0': 2 ** -8}; seen = set()
     for m in J['meshes']:
         for p in m['primitives']:
             for k, i in p['attributes'].items():

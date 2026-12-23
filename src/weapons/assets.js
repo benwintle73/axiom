@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // Loads the baked weapon atlases and builds the PBR materials. Everything goes through stock Physical materials (the lighting hook sits on them).
 const tex = async (G, f, srgb) => { const t = await new THREE.TextureLoader().loadAsync(G.assetBase + 'models/' + f); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
 
-// The GLB is stored gzipped (5.7 -> 1.7 MB); some hosts already unpack it on the way, so look at the first bytes.
+// The GLB is stored gzipped ; some hosts already unpack it on the way, so look at the first bytes.
 async function model(G, name = 'weapons') {
   const file = G.mobile ? `mobile/models/${name}_pack.bin` : `models/${name}_glb.bin`, r = await fetch(G.assetBase + file); if (!r.ok) throw new Error(file + ' ' + r.status); let b = await r.arrayBuffer(); const h = new Uint8Array(b, 0, 2);
   if (h[0] === 0x1f && h[1] === 0x8b) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
@@ -23,107 +23,64 @@ function unpack(b) {
   return out;
 }
 
-// Rain beads: a tiling film of droplets (normal + coverage), laid on as clearcoat so the metal underneath keeps its own roughness.
-function beads(size = 512) {
-  const h = new Float32Array(size * size); let s = 9; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 150; i++) {
-    const big = r() > .88, R = big ? 6 + r() * 4 : 2.6 + r() * 3.2, cx = r() * size, cy = r() * size, sx = .85 + r() * .4, sy = .85 + r() * .4, H = R * .30;
-    for (let y = -Math.ceil(R * 1.3); y <= R * 1.3; y++) for (let x = -Math.ceil(R * 1.3); x <= R * 1.3; x++) { const d = Math.hypot(x / sx, y / sy) / R; if (d < 1) { const k = (((cy + y) | 0) + size) % size * size + (((cx + x) | 0) + size) % size; h[k] = Math.max(h[k], Math.sqrt(1 - d * d) * H); } }
-  }
-  const n = new Uint8Array(size * size * 4), m = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const i = y * size + x, X = (h[y * size + (x + 1) % size] - h[y * size + (x + size - 1) % size]) * .5, Y = (h[(y + 1) % size * size + x] - h[(y + size - 1) % size * size + x]) * .5, l = 1 / Math.hypot(X, Y, 1);
-    n.set([(-X * l * .5 + .5) * 255, (-Y * l * .5 + .5) * 255, (l * .5 + .5) * 255, 255], i * 4); const c = h[i] > 0 ? 255 : 0; m.set([c, c, c, 255], i * 4);
-  }
-  return [n, m].map(d => { const t = new THREE.DataTexture(d, size, size); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(17, 17); t.channel = 1; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; });
-}
-
-// The marksman rifle is only fetched on level 2, and only once: the crate prop (pickup.js) and the view model share its textures.
 const maps = (G, n) => Promise.all([tex(G, `weapons_${n}_col.webp`, true), tex(G, `weapons_${n}_orm.webp`), tex(G, `weapons_${n}_nrm.webp`)]);
-let extra = null; export const loadMarksman = G => extra ||= Promise.all([model(G, 'weapons_ls'), maps(G, 'ls')]).then(([glb, T]) => { const nodes = {}; glb.scene.traverse(o => { if (o.name) nodes[o.name] = o; }); return { nodes, T }; });
-
-export async function loadAssets(G, third) {
-  const names = ['kv', 'dh', 'hand'], [glb, info, ls, ...T] = await Promise.all([model(G), fetch(G.assetBase + 'models/weapons.json').then(r => r.json()), third ? loadMarksman(G) : null, ...names.map(n => maps(G, n))]); if (ls) { names.push('ls'); T.push(ls.T); }
-  const [bn, bm] = beads(), mats = {};
+// look per atlas: tint, normal strength, and a thin glaze over the white ceramic
+const LOOK = { vk: { k: .60, n: 1, coat: .55 }, bk: { k: 1.25, n: 1 }, pg: { k: .95, n: 1 }, hand: { k: .95, n: 1.1 } };
+export async function loadAssets(G) {
+  const names = Object.keys(LOOK), [glb, info, ...T] = await Promise.all([model(G), fetch(G.assetBase + 'models/weapons.json').then(r => r.json()), ...names.map(n => maps(G, n))]), mats = {}, world = {};
   names.forEach((n, i) => {
-    const [col, orm, nrm] = T[i], m = mats[n] = new THREE.MeshPhysicalMaterial({ name: 'weapon_' + n, map: col, aoMap: orm, roughnessMap: orm, metalnessMap: orm, normalMap: nrm, roughness: 1, metalness: 1, color: n === 'hand' ? new THREE.Color(.62, .61, .60) : new THREE.Color(.74, .73, .72).multiplyScalar({ dh: 1.5, ls: 1.25 }[n] || 1), clearcoat: n === 'hand' ? .10 : .12, clearcoatRoughness: .52, clearcoatMap: bm, clearcoatNormalMap: bn });
-    m.normalScale.set(1, -1).multiplyScalar(n === 'hand' ? 1.1 : 1); // glTF uv: v runs down
-    m.clearcoatNormalScale.setScalar(.9); m.userData.noWet = true;
+    const [map, orm, normalMap] = T[i], L = LOOK[n], o = { map, aoMap: orm, roughnessMap: orm, metalnessMap: orm, normalMap, roughness: 1, metalness: 1 }, make = (C, name, x) => { const m = new C({ name, ...o, ...x }); m.color.setScalar(L.k); m.normalScale.set(L.n, -L.n); m.userData.noWet = true; return m; }; // glTF uv: v runs down
+    mats[n] = L.coat ? make(THREE.MeshPhysicalMaterial, 'weapon_' + n, { clearcoat: L.coat, clearcoatRoughness: .16 }) : make(THREE.MeshStandardMaterial, 'weapon_' + n); if (n !== 'hand') world[n] = make(THREE.MeshStandardMaterial, 'weapon_world_' + n);
   });
-  const nodes = {}; glb.scene.traverse(o => { if (o.name) nodes[o.name] = o; }); if (ls) for (const k in ls.nodes) if (k !== 'ls_world') nodes[k] = ls.nodes[k];
-  mats.led = new THREE.MeshBasicMaterial({ color: new THREE.Color(.25, 2.3, 2.9), toneMapped: true, fog: false }); mats.led.userData.noWet = true;
-  return { nodes, info, mats };
+  const nodes = {}; glb.scene.traverse(o => { if (o.name) nodes[o.name] = o; });
+  mats.pulse = new THREE.MeshBasicMaterial({ name: 'pulse_light', color: new THREE.Color(.5, 2.4, 4.2), fog: false }); mats.pulse.userData.noWet = true;
+  return { nodes, info, mats, world };
 }
 
-// Ammo readout: seven-segment-ish digits drawn as sheared bars, a tick per round, a hairline frame. Redrawn only when the count changes.
+// Ammo readouts, redrawn only when something changes. Carbine: a calm public-service display, white on ink, every round a dot. Shotgun: amber blocks you can read with your ears ringing.
 export class Readout {
-  constructor(w, h, mode) { // mode: carbine | shotgun | marksman
+  constructor(w, h, mode) { // mode: carbine | shotgun
     this.c = document.createElement('canvas'); this.c.width = w; this.c.height = h; this.g = this.c.getContext('2d'); this.mode = mode; const t = this.t = new THREE.CanvasTexture(this.c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 8;
-    this.mat = new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(1.9, 1.9, 1.9), fog: false }); this.mat.userData.noWet = true; this.key = '';
+    this.mat = new THREE.MeshBasicMaterial({ name: 'readout_' + mode, map: t, color: new THREE.Color(1.9, 1.9, 1.9), fog: false }); this.mat.userData.noWet = true; this.key = '';
   }
-  digit(x, y, w, h, n) {
-    const g = this.g, t = h * .15, k = t * .42, S = [0b1110111, 0b0100100, 0b1011101, 0b1101101, 0b0101110, 0b1101011, 0b1111011, 0b0100101, 0b1111111, 0b1101111][n]; // bits: 0 top 1 topL 2 topR 3 mid 4 botL 5 botR 6 bot
-    const seg = (i, a) => { g.globalAlpha = S >> i & 1 ? 1 : .07; g.beginPath(); a.forEach((p, j) => g[j ? 'lineTo' : 'moveTo'](x + p[0], y + p[1])); g.fill(); }, m = h / 2;
-    seg(0, [[k, 0], [w, 0], [w - t, t], [k + t * .6, t]]); seg(6, [[0, h], [w - k, h], [w - k - t * .6, h - t], [t, h - t]]); seg(3, [[t * .5, m], [t, m - t / 2], [w - t, m - t / 2], [w - t * .5, m], [w - t, m + t / 2], [t, m + t / 2]]);
-    seg(1, [[0, k], [t, t + k], [t, m - t * .6], [0, m - t * .2]]); seg(4, [[0, m + t * .2], [t, m + t * .6], [t, h - t - k], [0, h - k]]); seg(2, [[w, k], [w, m - t * .2], [w - t, m - t * .6], [w - t, t + k]]); seg(5, [[w, m + t * .2], [w, h - k], [w - t, h - t - k], [w - t, m + t * .6]]); g.globalAlpha = 1;
+  // numerals from round-ended strokes, so they look the same on every machine
+  digit(x, y, w, h, n, t) {
+    const g = this.g, r = w * .5, m = h * .5; g.lineWidth = t; g.lineCap = g.lineJoin = 'round'; g.beginPath(); const M = (a, b) => g.moveTo(x + a, y + b), L = (a, b) => g.lineTo(x + a, y + b), A = (cx, cy, rr, a, b, c) => g.arc(x + cx, y + cy, rr, a * Math.PI, b * Math.PI, c), q = r * .98, lo = h - q;
+    if (n === 0) { A(r, q, r, 1, 2); L(w, lo); A(r, lo, r, 0, 1); g.closePath(); } else if (n === 1) { M(w * .22, h * .17); L(w * .62, 0); L(w * .62, h); } else if (n === 2) { A(r, q, r, 1.08, 2.12); g.quadraticCurveTo(x + w * .94, y + h * .58, x, y + h); L(w, h); }
+    else if (n === 3) { M(w * .04, 0); L(w * .96, 0); L(w * .44, h * .41); A(r * .96, lo, r, 1.5, 2.86); } else if (n === 4) { M(w * .72, h); L(w * .72, 0); L(0, h * .70); L(w * 1.02, h * .70); } else if (n === 5) { M(w * .94, 0); L(w * .14, 0); L(w * .06, h * .44); A(r * .94, lo, r, 1.27, 2.84); }
+    else if (n === 6) { M(w * .80, 0); g.quadraticCurveTo(x + w * .02, y + h * .34, x, y + lo); A(r, lo, r, 1, 3); } else if (n === 7) { M(0, 0); L(w, 0); L(w * .34, h); } else if (n === 8) { const k = h * .235; A(r, k, k * .98, .5, 2.5); M(r, k * 2); A(r, h - r * .98, r, 1.5, 3.5); } else { M(w * .20, h); g.quadraticCurveTo(x + w * .98, y + h * .66, x + w, y + q); A(r, q, r, 0, 2); }
+    g.stroke();
   }
   draw(mag, size, reserve, state) {
-    const key = `${mag}|${reserve}|${state}`; if (key === this.key) return; this.key = key; const { g, c } = this, W = c.width, H = c.height, low = mag <= size * .25, col = low ? '#ff9a3c' : '#5ff2ff';
-    g.globalAlpha = 1; const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#02161b'); bg.addColorStop(1, '#010a0d'); g.fillStyle = bg; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(120,240,255,.035)'; for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1.6);
-    g.fillStyle = g.strokeStyle = col; g.lineWidth = 2.5; g.globalAlpha = .55; g.beginPath(); g.moveTo(10, 26); g.lineTo(10, 10); g.lineTo(26, 10); g.moveTo(W - 26, H - 10); g.lineTo(W - 10, H - 10); g.lineTo(W - 10, H - 26); g.stroke(); g.globalAlpha = 1;
-    if (this.mode === 'marksman') { // one large digit beside a tide gauge: the level drops a mark with every round
-      const dh = H * .52, dw = dh * .58, x0 = W * .11, y0 = H * .21; g.save(); g.shadowColor = col; g.shadowBlur = 14; this.digit(x0, y0, dw, dh, mag); g.restore(); const gx = W * .42, gw = W * .15, gy = H * .20, gh = H * .55, st = gh / size;
-      for (let i = 0; i < size; i++) { const y = gy + gh - (i + 1) * st; g.globalAlpha = i < mag ? 1 : .12; g.fillRect(gx, y + 2, gw * (i % 3 === 2 ? 1 : .72), st - 5); } g.globalAlpha = .55; g.fillRect(gx - 9, gy, 2.5, gh); g.globalAlpha = .9;
-      g.font = '700 25px ui-monospace,Menlo,Consolas,monospace'; g.textBaseline = 'top'; g.fillText(state === 'reload' ? 'LOADING' : low ? 'LOW TIDE' : 'LONG 9', W * .63, H * .21); g.globalAlpha = .6; g.fillText('RES ' + String(reserve).padStart(2, '0'), W * .63, H * .37); g.globalAlpha = .35; g.fillRect(W * .63, H * .54, W * .28, 2); g.globalAlpha = .6; g.fillText('x2.5', W * .63, H * .59); g.globalAlpha = 1;
-    } else if (this.mode === 'carbine') {
-      const dh = H * .60, dw = dh * .56, x0 = W * .09, y0 = H * .20; g.save(); g.shadowColor = col; g.shadowBlur = 14; g.transform(1, 0, -.10, 1, y0 * .1 + dh * .10, 0); this.digit(x0, y0, dw, dh, Math.floor(mag / 10) % 10); this.digit(x0 + dw * 1.22, y0, dw, dh, mag % 10); g.restore();
-      const rx = W * .60; g.font = '700 21px ui-monospace,Menlo,Consolas,monospace'; g.textBaseline = 'top'; g.globalAlpha = .85; g.fillText(state === 'reload' ? 'CYCLING' : low ? 'LOW FEED' : 'KV-40', rx, H * .19); g.globalAlpha = .6; g.fillText('RES ' + String(reserve).padStart(3, '0'), rx, H * .35); g.globalAlpha = 1;
-      for (let i = 0; i < size; i++) { g.globalAlpha = i < mag ? 1 : .12; g.fillRect(rx + (i % 10) * W * .0325, H * .54 + Math.floor(i / 10) * H * .105, W * .021, H * .075); }
-      g.globalAlpha = .4; g.fillRect(W * .09, H * .88, W * .82, 2); g.globalAlpha = 1;
+    const key = `${mag}|${reserve}|${state}`; if (key === this.key) return; this.key = key; const { g, c } = this, W = c.width, H = c.height, low = mag <= size * .25, F = '"Helvetica Neue",Helvetica,Arial,sans-serif'; g.globalAlpha = 1; g.textBaseline = 'middle';
+    if (this.mode === 'carbine') {
+      const ink = low ? '#ffa04a' : '#e9f6ff', dim = low ? '#c9702a' : '#7fb8d8', bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#071420'); bg.addColorStop(1, '#030a12'); g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = g.fillStyle = ink;
+      const dh = H * .50, dw = dh * .56, x0 = W * .155, y0 = H * .20; g.save(); g.shadowColor = low ? '#ff7a20' : '#5fb6ff'; g.shadowBlur = 12; if (state === 'wait') { g.lineWidth = 13; g.lineCap = 'round'; for (let i = 0; i < 2; i++) { g.beginPath(); g.moveTo(x0 + dw * (.45 + i * .7), y0 + 4); g.lineTo(x0 + dw * (.45 + i * .7), y0 + dh - 4); g.stroke(); } } else { this.digit(x0, y0, dw, dh, Math.floor(mag / 10) % 10, 13); this.digit(x0 + dw * 1.42, y0, dw, dh, mag % 10, 13); } g.restore();
+      const rx = W * .61; g.fillStyle = dim; g.font = `600 20px ${F}`; g.fillText(state === 'wait' ? 'HOLDING' : state === 'reload' ? 'RELOADING' : low ? 'LOW' : 'VANTAGE', rx, H * .24); g.fillStyle = ink; g.font = `500 40px ${F}`; g.fillText(String(reserve), rx, H * .46); g.fillStyle = dim; g.font = `600 15px ${F}`; g.fillText('SPARE', rx + 82, H * .50);
+      for (let i = 0; i < size; i++) { g.globalAlpha = i < mag ? 1 : .20; g.fillStyle = i < mag ? ink : dim; g.beginPath(); g.arc(W * .15 + i * W * .0262, H * .835, i < mag ? 4.5 : 3, 0, 7); g.fill(); } g.globalAlpha = 1;
     } else {
-      const dh = H * .62, dw = dh * .56; g.save(); g.shadowColor = col; g.shadowBlur = 14; this.digit(W * .12, H * .19, dw, dh, mag); g.restore();
-      for (let i = 0; i < size; i++) { g.globalAlpha = i < mag ? 1 : .13; const x = W * .54 + (i % 2) * W * .19, y = H * .19 + Math.floor(i / 2) * H * .22; g.fillRect(x, y, W * .155, H * .15); } g.globalAlpha = 1;
+      const ink = low ? '#ff5a30' : '#ffb52e'; g.fillStyle = '#0c0702'; g.fillRect(0, 0, W, H); g.strokeStyle = g.fillStyle = ink; g.save(); g.shadowColor = '#ff8a10'; g.shadowBlur = 12; if (state === 'wait') { for (const x of [.13, .24]) g.fillRect(W * x, H * .22, W * .06, H * .56); } else this.digit(W * .12, H * .20, H * .35, H * .60, mag, 15); g.restore();
+      for (let i = 0; i < size; i++) { const x = W * .48 + i * W * .078; g.globalAlpha = i < mag ? 1 : .15; g.beginPath(); g.moveTo(x, H * .70); g.lineTo(x, H * .30); g.quadraticCurveTo(x + W * .025, H * .20, x + W * .05, H * .30); g.lineTo(x + W * .05, H * .70); g.fill(); g.fillRect(x - 1, H * .74, W * .058, H * .08); } g.globalAlpha = 1;
     }
     this.t.needsUpdate = true;
   }
 }
 
-// Eyepiece of the Longshore. While aiming, a depth mask (view.js) removes the tube and barrel behind the glass, so the lens shows the magnified world and nothing else.
-// uAds opens the picture from the middle like an eye coming up to the glass. Nine ticks along the bottom are the rounds left.
-const SCOPE = `uniform mat3 uAxis; uniform float uGlow, uScale, uAds, uMag; varying vec3 vP; varying vec2 vUv;
-      float ln(float d, float w){ float a = fwidth(d) + 1e-6; return 1. - smoothstep(w, w + a * 1.4, d); }
-      void main(){
-        vec3 d = uAxis * normalize(vP); vec2 a = vec2(d.x, d.y) / max(-d.z, .05) / uScale, b = abs(a), q = vUv * 2. - 1.;
-        float k = ln(b.y, .00042) * step(.022, b.x) * step(b.x, .150); k = max(k, ln(b.x, .00042) * step(a.y, -.026) * step(-.112, a.y));
-        float tx = abs(fract(b.x / .02 + .5) - .5) * .02, ty = abs(fract(b.y / .017 + .5) - .5) * .017, big = .0032 + .0026 * step(.099, b.x);
-        k = max(k, ln(tx, .0004) * step(b.y, big) * step(.03, b.x) * step(b.x, .150)); k = max(k, ln(ty, .0004) * step(b.x, .0085 - b.y * .035) * step(a.y, -.026) * step(-.112, a.y)); k *= .8;
-        float bx = (a.x + .045) / .01; float id = floor(bx), bar = step(0., bx) * step(bx, 9.) * step(.22, fract(bx)) * step(abs(a.y + .136), .0042); k = max(k, bar * (id < uMag ? 1. : .14));
-        float c = ln(abs(a.y + b.x * 1.05), .0010) * step(b.x, .0125); c = max(c, ln(length(a), .0009));
-        vec3 col = vec3(.55, 3.3, 3.8) * k * (1. - c) + vec3(6., 2.0, .30) * c; if (uMag < 2.5) col = mix(col, vec3(5.2, 1.7, .25) * max(k, c), bar);
-        vec2 m = abs(q) * vec2(33.4, 27.); float e = max(max(m.x - 33.4, m.y - 27.), (m.x + m.y - 51.6) * .707); if (e > .3) discard; float rim = smoothstep(-2.4, -.1, e), open = smoothstep(.30, .92, uAds);
-        float shut = uAds < .02 ? 0. : clamp(smoothstep(open * 1.9 - .5, open * 1.9, length(q)), 0., 1.) * smoothstep(.02, .3, uAds);
-        float sheen = smoothstep(.55, 0., abs(q.x * .7 + q.y - .75)) * (1. - uAds) * .6; vec3 coat = vec3(.010, .030, .042) * sheen + vec3(.0010, .0036, .0050) * rim;
-        float dark = max(shut, rim * .75) ; gl_FragColor = vec4(col * uGlow * uAds * (1. - shut) + coat, max(max(min(1., k + c) * .8 * uAds, dark), .30 * (1. - uAds)));
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`;
-
 // Collimated reticle: drawn where the gun's bore direction meets the eye ray, so it behaves like a real red dot (no parallax) and sits dead centre when the gun is square.
 export function reticleMaterial(kind) {
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-    uniforms: { uAxis: { value: new THREE.Matrix3() }, uGlow: { value: 1 }, uScale: { value: 1 }, ...(kind === 'marksman' ? { uAds: { value: 0 }, uMag: { value: 9 } } : {}) },
+    uniforms: { uAxis: { value: new THREE.Matrix3() }, uGlow: { value: 1 }, uScale: { value: 1 } },
     vertexShader: 'varying vec3 vP; varying vec2 vUv; void main(){ vUv = uv; vec4 p = modelViewMatrix * vec4(position,1.); vP = p.xyz; gl_Position = projectionMatrix * p; }',
-    fragmentShader: kind === 'marksman' ? SCOPE : `uniform mat3 uAxis; uniform float uGlow, uScale; varying vec3 vP; varying vec2 vUv;
+    fragmentShader: `uniform mat3 uAxis; uniform float uGlow, uScale; varying vec3 vP; varying vec2 vUv;
       float ln(float d, float w){ float a = fwidth(d) + 1e-6; return 1. - smoothstep(w, w + a * 1.4, d); }
       void main(){
         vec3 d = uAxis * normalize(vP); vec2 a = vec2(d.x, d.y) / max(-d.z, .05) / uScale; float r = length(a), ang = atan(a.y, a.x);
-        ${kind === 'carbine' ? `float k = ln(r, .0016); vec2 b = abs(a); // dot, broken ring and stadia
-        k = max(k, ln(abs(r - .030), .00045) * smoothstep(.0, .06, abs(abs(sin(ang * 2.)) - .35) ) * step(.35, abs(sin(ang * 2.))));
-        k = max(k, ln(abs(a.y), .0004) * step(.036, b.x) * step(b.x, .052)); k = max(k, ln(b.x, .0004) * step(a.y, -.036) * step(-.050, a.y));
-        vec3 c = vec3(.55, 4.2, 5.0);`
-        : `float k = ln(r, .0024); k = max(k, ln(abs(r - .052), .0008)); k = max(k, ln(abs(abs(a.x) - .052) - .008, .0001) * ln(abs(a.y), .0012)); k = max(k, ln(abs(abs(a.y) - .052) - .006, .0001) * ln(abs(a.x), .0012)); vec3 c = vec3(5.6, 2.1, .34);`}
-        float halo = exp(-r * 130.) * .02; vec2 q = vUv * 2. - 1.; float edge = ${kind === 'carbine' ? 'max(abs(q.x), abs(q.y))' : 'length(q)'}, rim = smoothstep(.80, 1., edge);
+        ${kind === 'carbine' ? `float k = ln(r, .0017); vec2 b = abs(a); // a dot under an open arc, with two short wings: calm, nothing in the way
+        k = max(k, ln(abs(r - .031), .00050) * step(.018, a.y)); k = max(k, ln(abs(a.y), .00045) * step(.027, b.x) * step(b.x, .044)); k = max(k, ln(b.x, .00045) * step(a.y, -.030) * step(-.040, a.y));
+        vec3 c = mix(vec3(2.2, 3.7, 4.6), vec3(5.4, 1.5, .5), ln(r, .0017));`
+        : `vec2 b = abs(a); float k = ln(r, .0024); vec2 d2 = b - vec2(.050, .040); float box = abs(max(d2.x, d2.y)); k = max(k, ln(box, .0010) * step(.026, b.x) * step(.018, b.y)); vec3 c = vec3(5.6, 2.5, .30);`} // four corners: everything inside gets hit
+        float halo = exp(-r * 130.) * .02; vec2 q = vUv * 2. - 1.; float edge = pow(pow(abs(q.x), ${kind === 'carbine' ? '3.' : '4.4'}) + pow(abs(q.y), ${kind === 'carbine' ? '3.' : '4.4'}), ${kind === 'carbine' ? '.3333' : '.2273'}), rim = smoothstep(.86, 1., edge);
         float sheen = smoothstep(.55, .0, abs(q.x * .7 + q.y - .75)) * .5; vec3 coat = vec3(.0004, .0010, .0013) * sheen + vec3(.0010, .0030, .0042) * rim; // clear in the middle
         gl_FragColor = vec4(c * (k + halo) * uGlow + coat, min(1., k) * .85 + rim * .12);
         #include <tonemapping_fragment>

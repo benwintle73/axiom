@@ -2,7 +2,7 @@
 # rests on the surface without sinking in. Writes assets/models/weapons.json (poses, anchors, skeleton) in three.js axes.
 import sys, json
 from weapons_lib import *
-import weapons_carbine as KV, weapons_shotgun as DH, weapons_longshore as LS, weapons_hands as H
+import weapons_vantage as VK, weapons_breaker as BK, weapons_pulse as PG, weapons_hands as H
 from mathutils.bvhtree import BVHTree
 from scipy.ndimage import distance_transform_edt, map_coordinates
 from scipy.optimize import minimize
@@ -77,30 +77,28 @@ def export(M, pose, right=False):
 
 
 def run():
-    only = sys.argv[1:]; path = f'{OUT}/weapons.json'; old = json.load(open(path)) if os.path.exists(path) else {}; res = old.get('grasps', {})
+    only = sys.argv[1:]; path = os.environ.get('JOUT', f'{OUT}/weapons.json'); old = json.load(open(path)) if os.path.exists(path) else {}; res = {k: v for k, v in old.get('grasps', {}).items() if k[:2] in ('vk', 'bk', 'pg')}; old['anchors'] = {k: v for k, v in old.get('anchors', {}).items() if k in ('vk', 'bk')}
     def go(name, field, M, right=False, tips=None, dof=(1, 1, 1, .5, .5, .5), press=1.2, want=1., wk=.06):
         print(name); M = seat(field, M, dof, press, wk) if dof else M; pose, pen = solve(field, M, tips, want)
         res[name] = export(M, pose, right); res[name]['pen'] = round(float(pen), 2)
     ga = np.array([0, -.336, -.942])
-    for mod, k in ((KV, 'kv'), (DH, 'dh'), (LS, 'ls')):
+    for mod, k in ((VK, 'vk'), (BK, 'bk')):
         if only and not any(o.startswith(k) for o in only): continue
-        reset(); mod.build(); A = mod.ANCHORS; allp = [o for l in parts.values() for o in l]; T = A['trigger']; gy = {'kv': -57, 'dh': -73, 'ls': -58}[k]
+        reset(); mod.build(); A = mod.ANCHORS; allp = [o for l in parts.values() for o in l]; T = A['trigger']; gy = {'vk': -57, 'bk': -73}[k]
         # firing hand: palm on the rear right of the grip, web high under the tang, index on the trigger
         fg = Field(allp, (0, gy + 20, -100), (75, 95, 90)); y_ = math.radians(24); f = (-math.sin(y_), .93 * math.cos(y_), -.30); bk = (math.cos(y_), math.sin(y_), 0)
-        go(f'{k}_grip', fg, basis(f, bk, (17, gy - 2, -101), (-6, 62, -15), True), True, tips={'index': (-1, T[1] + 14, -70 if k == 'dh' else -66)}, dof=(3, 3, 2, 2, 3, 2), wk=1.5)
-        if k != 'dh': res[f'{k}_grip']['f'].update(middle=[33., 0., 62., 36.], ring=[33., 0., 60., 34.], pinky=[28., 0., 60., 34.])  # solver leaves a gap between the fingers; closed up by eye
+        go(f'{k}_grip', fg, basis(f, bk, (17, gy - 2, -101), (-6, 62, -15), True), True, tips={'index': (-1, T[1] + 14, -70 if k == 'bk' else -66)}, dof=(3, 3, 2, 2, 3, 2), wk=1.5)
+        if k != 'bk': res[f'{k}_grip']['f'].update(middle=[33., 0., 62., 36.], ring=[33., 0., 60., 34.], pinky=[28., 0., 60., 34.])  # solver leaves a gap between the fingers; closed up by eye
         # support hand under / around the fore-end
-        fy = {'kv': 308, 'dh': 338, 'ls': 322}[k]; ph, al = math.radians(70 if k == 'dh' else 74), math.radians(50); t = np.array([math.sin(ph), 0, -math.cos(ph)]); f = t * math.cos(al) + np.array([0, math.sin(al), 0]); bk = (-math.cos(ph), 0, -math.sin(ph)); ff = Field(allp, (0, fy, -10), (105, 130, 95))
-        go(f'{k}_fore', ff, basis(f, bk, (-14, fy - 4, -47 if k == 'dh' else -49), (0, 66, -14)), dof=(4, 4, 3, 3, 4, 3))
-        if k == 'kv':
-            mg = Field(parts['mag'], (0, 100, -150), (90, 95, 95)); a = math.radians(14); go('kv_mag', mg, basis((math.sin(a), .97, .16), (-math.cos(a), math.sin(a), -.12), (-16, 102, -168), (2, 66, -14)), dof=(4, 5, 4, 3, 4, 3))
-            hd = Field(allp, (-40, 130, 30), (90, 90, 80)); go('kv_rack', hd, basis((.16, .97, -.06), (-.62, .1, .78), (-47, 142, 33), (22, 116, -16)), dof=None, tips={'index': (-46, 156, 24), 'middle': (-58, 156, 20)}, want=.25)
-        elif k == 'ls':
-            mg = Field(parts['mag'], (0, 110, -130), (90, 95, 80)); a = math.radians(14); go('ls_mag', mg, basis((math.sin(a), .97, .10), (-math.cos(a), math.sin(a), -.12), (-19, 112, -142), (2, 66, -14)), dof=(4, 5, 4, 3, 4, 3))
-            hd = Field(allp, (-46, 130, 30), (90, 90, 80)); go('ls_rack', hd, basis((.16, .97, -.06), (-.62, .1, .78), (-51, 138, 34), (22, 116, -16)), dof=None, tips={'index': (-46, 158, 22), 'middle': (-60, 156, 20)}, want=.25)
+        fy = {'vk': 312, 'bk': 338}[k]; ph, al = math.radians(70 if k == 'bk' else 74), math.radians(50); t = np.array([math.sin(ph), 0, -math.cos(ph)]); f = t * math.cos(al) + np.array([0, math.sin(al), 0]); bk = (-math.cos(ph), 0, -math.sin(ph)); ff = Field(allp, (0, fy, -10), (105, 130, 95))
+        go(f'{k}_fore', ff, basis(f, bk, (-14, fy - 4, -47 if k == 'bk' else -49), (0, 66, -14)), dof=(4, 4, 3, 3, 4, 3))
+        if k == 'vk':
+            mg = Field(parts['mag'], (0, 100, -150), (90, 95, 95)); a = math.radians(14); go('vk_mag', mg, basis((math.sin(a), .97, .16), (-math.cos(a), math.sin(a), -.12), (-16, 102, -168), (2, 66, -14)), dof=(4, 5, 4, 3, 4, 3))
+            hd = Field(allp, (-40, 130, 30), (90, 90, 80)); go('vk_rack', hd, basis((.16, .97, -.06), (-.62, .1, .78), (-47, 142, 33), (22, 116, -16)), dof=None, tips={'index': (-46, 156, 24), 'middle': (-58, 156, 20)}, want=.25)
         else:
-            sh = parts['shell']; [move(o, (0, 0, 0)) for o in sh]; sf = Field(sh, (0, 0, 0), (80, 110, 80)); go('dh_shell', sf, basis((.34, .93, .10), (.12, 0, -.99), (0, 6, -11), (8, 122, -33)), dof=None, tips={'thumb': (-8, 0, 19), 'index': (13, 18, -12), 'middle': (13, -2, -14)}, want=.35)
+            sh = parts['shell']; [move(o, (0, 0, 0)) for o in sh]; sf = Field(sh, (0, 0, 0), (80, 110, 80)); go('bk_shell', sf, basis((.34, .93, .10), (.12, 0, -.99), (0, 6, -11), (8, 122, -33)), dof=None, tips={'thumb': (-8, 0, 19), 'index': (13, 18, -12), 'middle': (13, -2, -14)}, want=.35)
         old.setdefault('anchors', {})[k] = {n: [round(float(v), 5) for v in C3 @ np.array(p) * S] for n, p in A.items()}
+    if not only or 'pg' in only: reset(); PG.build(); go('pg_hold', Field([o for l in parts.values() for o in l], (0, 0, 0), (75, 75, 75)), basis((1, .12, 0), (0, 0, -1), (0, 0, -33), (0, 64, -14)), dof=(3, 3, 1, 1, 1, 1))
     sj = H.skeleton_json()
     for f in sj['fingers'].values():
         f['J'] = [(C3 @ np.array(p)).round(5).tolist() for p in f['J']]; f['ax'] = (C3 @ np.array(f['ax'])).round(5).tolist(); f['ab'] = (C3 @ np.array(f['ab'])).round(5).tolist()

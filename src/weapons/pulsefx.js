@@ -1,0 +1,36 @@
+import * as THREE from 'three';
+import { clamp, rnd } from './util.js'; import { THROW } from './defs.js';
+// The pulse grenade outside the hand: a tumbling body with a light that blinks faster and faster, sparks where it lands, then the burst:
+// a blue-white shell that is gone in a third of a second and leaves current crawling over every machine and piece of metal it touched.
+const V = () => new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+export function createPulseFx(G, K, view, assets) {
+  const { events: E, camera, scene, physics } = G, { spark, arc, disc, glow, puff, amb, basis, cone, few, light, mat, addv, OUTF } = K, A = V(), B = V(), D = V(), N = V(), Q = new THREE.Quaternion();
+  const nodes = assets.nodes, slots = Array.from({ length: 4 }, () => { const g = new THREE.Group(), b = nodes.pg_body.clone(), l = nodes.pg_light.clone(); b.material = assets.world.pg; b.castShadow = false; l.material = assets.mats.pulse.clone(); l.material.userData.noWet = true; g.add(b, l); g.visible = false; scene.add(g); return { g, l: l.material, src: null, from: V(), spin: V(), tr: 0, on: false }; });
+  E.on('emp:throw', ({ g }) => { const s = slots.find(q => !q.src) || slots[0]; s.src = g; s.on = false; s.tr = 0; s.spin.set(rnd(7, 12), rnd(3), rnd(5)); s.g.quaternion.setFromEuler(new THREE.Euler(rnd(3), rnd(3), 0)); });
+  E.on('emp:bounce', ({ pos }) => { basis(UP); const fl = physics.groundHeight(pos.x, pos.z, pos.y + .05, .02), L = amb(pos); A.copy(pos); for (let i = 0; i < 12 * few; i++) { const b = i & 1; spark(A, cone(UP, 1.1, rnd(1.2, 4.6)), rnd(.14, .42), .003, .018, b ? 3 : 9, b ? 6.5 : 4.6, b ? 11 : 1.4, 10, 1.4, fl); } puff(A, cone(UP, .8, .5), .6, .04, .24, .45 * L, .44 * L, .42 * L, .35); });
+
+  // ---- burst shell
+  const geo = new THREE.IcosahedronGeometry(1, 12), shells = [0, 1].map(() => { const u = { uK: { value: 2 }, uS: { value: 0 }, uC: { value: V() } }, m = new THREE.Mesh(geo, mat({ ...addv, side: THREE.DoubleSide, uniforms: u }, 'varying vec3 vN, vP, vW; void main(){ vP = position; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    `uniform float uK, uS; uniform vec3 uC; varying vec3 vN, vP, vW; void main(){ if (vW.y < .0) discard; vec3 e = normalize(cameraPosition - vW); float f = 1. - abs(dot(e, vN)), k = uK; vec3 w = abs(vP); w = pow(w, vec3(5.)); w /= w.x + w.y + w.z; vec3 g = vec3(texture2D(uN, vP.yz * .55 + uS).r, texture2D(uN, vP.zx * .55 + uS * 2.).r, texture2D(uN, vP.xy * .55 + uS * 3.).r), g2 = vec3(texture2D(uN, vP.yz * 1.3 - uS - k * .2).g, texture2D(uN, vP.zx * 1.3 - uS - k * .2).g, texture2D(uN, vP.xy * 1.3 - uS - k * .2).g);
+      float inside = distance(cameraPosition, uC) < length(vW - uC) ? .32 : 1.; float vein = dot(w, smoothstep(.030, 0., abs(g - .5)) + .5 * smoothstep(.022, 0., abs(g2 - .5))); float a = pow(f, 4.) * .9 + vein * (.18 + f) * .8 + .02; a *= inside * (1. - k) * (1. - k) * smoothstep(0., .5, distance(cameraPosition, vW)); gl_FragColor = vec4(mix(vec3(.30, 1.25, 3.6), vec3(3.2, 5.2, 7.), clamp(vein * .8 + pow(f, 8.), 0., 1.)) * a, 1.); ${OUTF} }`)); m.visible = false; m.frustumCulled = false; m.renderOrder = 7; m.material.userData.noWet = true; scene.add(m); return { m, u, t: 9, r: 6.5 }; }); let si = 0;
+  // points the current crawls between afterwards
+  const crawl = Array.from({ length: 12 }, () => ({ p: V(), n: V(), t: 0 })); let ci = 0, acc = 0, sacc = 0;
+  E.on('emp:burst', ({ pos, r = 6.5 }) => {
+    const s = shells[si++ % 2]; s.t = 0; s.r = r; s.m.position.copy(pos); s.u.uC.value.copy(pos); s.m.rotation.set(rnd(3), rnd(3), 0); s.u.uS.value = Math.random(); s.m.visible = true; basis(UP); const gy = physics.groundHeight(pos.x, pos.z, pos.y + .1, .02); A.copy(pos); A.y = Math.max(A.y, gy + .2);
+    disc(B.set(pos.x, gy + .04, pos.z), UP, r, .55, 1, .25, .9, 1.9); disc(B, UP, r * .3, .5, 2, .05, .2, .5); glow(A, 2.4, .16, 3, 7, 13, .8, .4); glow(A, .8, .34, 4, 8, 13, .4, .4); light(A, '#7cc4ff', 46, .34);
+    for (let i = 0; i < 44 * few; i++) spark(A, cone(UP, 2.4, rnd(3, 13)), rnd(.25, .8), .0036, .026, 3 + rnd(2), 7 + rnd(2), 13, 8, 1.8, gy); const L = amb(A); for (let i = 0; i < 6 * few; i++) puff(A, cone(UP, 2, rnd(1, 3.5)), rnd(.7, 1.5), .15, rnd(.5, .9), .3 * L + .02, .36 * L + .04, .42 * L + .07, .34, 0, -.1, 3);
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + rnd(.2); D.set(Math.cos(a), i % 3 ? rnd(-.35, .1) : -.9, Math.sin(a)).normalize(); const h = physics.raycast(A, D, r * .85); if (!h) continue; B.copy(A).addScaledVector(D, h.dist); if (i % 2 === 0 && B.distanceToSquared(camera.position) > 9) arc(A, B, .028, .16, 3, 7, 13); if ((h.box?.surface || h.surface) === 'metal') { const c = crawl[ci++ % crawl.length]; c.p.copy(B); c.n.copy(h.normal); c.t = rnd(1.1, 2.1); } }
+    for (const e of G.enemies.list) if (e.alive && e.pos.distanceToSquared(pos) < r * r) { B.set(e.pos.x, e.aimY || e.pos.y + 1.1, e.pos.z); arc(A, B, .034, .2, 3, 7, 13); glow(B, .8, .2, 3, 7, 13, .4); }
+  });
+  const jump = (p, s, w) => { A.copy(p).add(B.set(rnd(s), rnd(s), rnd(s))); D.copy(p).add(B.set(rnd(s), rnd(s), rnd(s))); arc(A, D, w, rnd(.06, .13), 2.6, 6.2, 11); };
+  return { slots, update(dt, w) {
+    for (const s of slots) { const g = s.src; if (!g) continue; if (!g.live) { s.src = null; s.g.visible = false; continue; }
+      const real = view.throwT, t = g.t; if (!s.on && t < THROW.release) continue; if (!s.on) { s.on = true; s.g.visible = true; s.from.set(-.05, .02, -.55).applyMatrix4(camera.matrixWorld).sub(g.pos); } // it leaves the hand, then joins the simulated path
+      const k = clamp((t - THROW.release) / .16); s.g.position.copy(g.pos).addScaledVector(s.from, (1 - k) * (1 - k)); const v = clamp(g.vel.length() / 9, .05, 1.2); s.g.quaternion.multiply(Q.setFromEuler(eul.set(s.spin.x * dt * v, s.spin.y * dt * v, s.spin.z * dt * v)));
+      const f = 4 + 26 * (t / 1.15) ** 2, on = (t * f) % 1 < .5, q = on ? 1.7 : .22; s.l.color.setRGB(.8 * q, 3.4 * q, 6 * q); if ((s.tr -= w) <= 0) { s.tr = .028; if (on) { glow(s.g.position, .34, .05, 1.4, 4.4, 8.5, .8, .05); } spark(s.g.position, B.set(rnd(.1), rnd(.1), rnd(.1)), .26, .006, .02, .5, 1.7, 3.2, 0, 1, -9); } }
+    for (const s of shells) { if (!s.m.visible) continue; s.t += w; const k = s.t / .36; if (k >= 1) { s.m.visible = false; continue; } s.m.scale.setScalar(s.r * (1 - (1 - k) ** 3.2) + .05); s.u.uK.value = k; }
+    acc += w; if (acc > .05) { acc = 0; for (const c of crawl) if (c.t > 0) { c.t -= .05; if (Math.random() < .5) { N.copy(c.p).addScaledVector(c.n, .05); jump(N, .5, .012); if (Math.random() < .2) glow(N, .3, .08, 1.5, 4, 8); } } }
+    sacc += w; if (sacc > .06) { sacc = 0; const l = G.enemies.list; for (let i = 0; i < l.length; i++) { const e = l[i]; if (!e.alive || !(e.stunT > 0) || e.pos.distanceToSquared(camera.position) > 1600 || Math.random() < .35) continue; const h = Math.max(.4, (e.aimY || e.pos.y + 1.1) - e.pos.y); N.set(e.pos.x + rnd(.28), e.pos.y + rnd(.15, h * 1.35), e.pos.z + rnd(.28)); jump(N, .34, .014); if (Math.random() < .12) { basis(UP); for (let j = 0; j < 5; j++) spark(N, cone(UP, 1.2, rnd(1, 4)), .35, .003, .02, 3, 6.5, 11, 10, 1.4, e.pos.y); light(N, '#8fc8ff', 5, .06); } } }
+  } };
+}
+const eul = new THREE.Euler();
