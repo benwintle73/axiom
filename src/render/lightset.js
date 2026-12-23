@@ -102,11 +102,13 @@ export async function createLightSet(G, U, grids) {
     dead = Math.max(0, dead - dt); glow = .86 + .28 * vn(t * .8, 91); for (let i = 0; i < n; i++) {
       const l = L[i], a = row(2, i); let k = l.flicker ? FLICK[l.flicker](t, i) : 1; if (l.sweep) { sweepAt(l, t, l.dir); tab.set(l.dir, row(1, i)); }
       if (dead > 0 && l.zone === 'metro' && l.type !== 'screen' && !l.id.startsWith('cab')) k *= dead > .9 ? 0 : h1(Math.floor(dead * 19) + i) > .55 ? .8 : .05;
-      if (!l.ready) k = 0; l.k = k; const I = l.I * k; tab[a] = l.color[0] * I; tab[a + 1] = l.color[1] * I; tab[a + 2] = l.color[2] * I;
+      if (!l.ready) k = 0; if (l.dim !== undefined) k *= l.dim; l.k = k; const I = l.I * k; tab[a] = l.color[0] * I; tab[a + 1] = l.color[1] * I; tab[a + 2] = l.color[2] * I;
     }
     table.needsUpdate = true;
     wash.t = Math.max(0, wash.t - dt); fl.forEach((f, i) => { const k = f.t > 0 ? (f.t / f.d) : 0; f.t -= dt; const I = f.I * k; FP[i * 4] = f.pos.x; FP[i * 4 + 1] = f.pos.y; FP[i * 4 + 2] = f.pos.z; FP[i * 4 + 3] = f.r; FC[i * 4] = f.c.r * I; FC[i * 4 + 1] = f.c.g * I; FC[i * 4 + 2] = f.c.b * I; FC[i * 4 + 3] = k > 0 ? 1 : 0; });
   }
   let base = .06; const ambientAt = pos => { let s = base; for (const l of zoneLights) { if (l.sh && l.tile < 0) continue; const a = atten(l, pos.x, pos.y + 1, pos.z) * l.k; if (a > .05) { p.set(pos.x, pos.y + 1.2, pos.z); tip(l, p); if (G.physics.clear(p, q)) s += a * .25; } } return Math.min(1, s); };
-  return { L, groups, wash, kill, get glow() { return glow; }, actors, stale, update, flash, viewRig, dynamicShadows, setGroup, work, setDynRoots: d => { dynRoots = d; }, setWrap: f => { wrap = f; }, setBase: v => { base = v; }, rebake: () => setGroup(group, true), get group() { return group; }, get queue() { return queue; }, ambientAt, setDyn: v => nDyn = v, atlas, withCasters, casterMat: dm, slots };
+  return { L, groups, wash, kill, get glow() { return glow; }, actors, stale, update, flash, viewRig, dynamicShadows, setGroup, work, setDynRoots: d => { dynRoots = d; }, setWrap: f => { wrap = f; }, setBase: v => { base = v; }, rebake: () => setGroup(group, true), get group() { return group; }, get queue() { return queue; }, ambientAt, setDyn: v => nDyn = v, atlas, withCasters, casterMat: dm, slots, warm() { if (cams[0]) withCasters(() => true, true, () => tileRender(0, cams.find(c => c))); 
+    // three does not notice when geometry without normals follows geometry with them, so that variant would only be compiled when such a mesh happens to follow a skinned body: ask for it here
+    const g = new THREE.BufferGeometry(), s = new THREE.Scene(), m = new THREE.Mesh(g, dm); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); m.frustumCulled = false; s.fog = G.scene.fog; s.add(m); dm.needsUpdate = true; R.setRenderTarget(atlas); R.render(s, cams.find(c => c)); g.dispose(); dirty = true; } }; // warm: every caster once, so each kind of body has its depth program
 }

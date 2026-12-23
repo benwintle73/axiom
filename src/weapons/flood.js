@@ -35,7 +35,7 @@ export function createFlood(G, K) {
     if (p.y > W + .02 || dir.y > -.004) return false; const t = (W - p.y) / -dir.y, x = p.x - dir.x * t, z = p.z - dir.z * t; if (!wet(x, z) || !wet(p.x, p.z)) return false; const q = d2(x, z); if (q > 1500) return true; const near = source === 'player', f = few * (q > 300 ? .6 : 1) * (burstN++ > 2 ? .45 : 1), l = Math.hypot(dir.x, dir.z) || 1, lx = dir.x / l, lz = dir.z / l;
     const h = rnd(.55, .95) * (near ? 1 : .8) * Math.min(1.25, .8 + power * .2) * (burstN > 3 ? .7 : 1); jet(x, z, h, .15 + .02 * power, lx * .16 + rnd(.06), lz * .16 + rnd(.06), .9, .52); if (burstN < 4) jet(x, z, h * .42, .27, lx * .3, lz * .3, 1.7, .36);
     for (let i = 0; i < 20 * f; i++) { const a = Math.random() * 6.28, s = rnd(.15, .95); drop(x, W + rnd(.02, .2), z, Math.cos(a) * s + lx * .6, rnd(1.4, 4.1), Math.sin(a) * s + lz * .6, rnd(.004, .0095)); } spray(x, W + .1, z, lx * .3, .9, lz * .3, .05, .30, rnd(.45, .75), .30);
-    if (Math.abs(x - p.x) + Math.abs(z - p.z) > .5) ripple(x, z, .16, .03); return true;
+    return true;
   }
 
   // ---- feet

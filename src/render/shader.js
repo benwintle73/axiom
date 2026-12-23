@@ -167,7 +167,9 @@ if (any(isnan(gl_FragColor.rgb))) gl_FragColor.rgb = swRoom.rgb; // one bad pixe
 // `haze` and `layout` are given for a dawn chapter: the same hook with other fog, wet surfaces and puddles. Without them every string stays as it is for the night
 export function installHook(U, grids, haze, layout) {
   let pars = PARS(grids), indirect = INDIRECT(grids), surf = SURF, fog = FOG; const lights = LIGHTS(grids);
-  if (haze) { const cut = (s, a, b) => { if (!s.includes(a)) console.warn('render: dawn hook missing', a.slice(0, 60)); return s.replace(a, () => b); }; pars = cut(cut(pars, HAZE, haze), pars.match(/float swFogAmt\(.*/)[0], DAWN_PARS(layout)); surf += DAWN_SURF;
+  if (haze) { const cut = (s, a, b) => { if (!s.includes(a)) console.warn('render: dawn hook missing', a.slice(0, 60)); return s.replace(a, () => b); }; pars = cut(cut(pars, HAZE, haze), pars.match(/float swFogAmt\(.*/)[0], DAWN_PARS(layout)); pars = cut(pars, 'clamp(.5 - (z - uSplit) * 1.2, 0., 1.)', 'max(clamp(.5 - (z - uSplit) * 1.2, 0., 1.), uSplit > 0. ? max(step(5., abs(p.x)), step(5.4, p.y)) : 0.)'); surf += DAWN_SURF;
+    pars = cut(pars, 'float r = .00028 * (1. + 9. / (d + 2.));', 'bool sun = d > 90.; if (sun && taps > 2) taps = max(taps, 8); float r = sun ? .00095 : .00028 * (1. + 9. / (d + 2.));'); // the sun is a wide soft disc behind fog: no hard shadow line anywhere
+    indirect = cut(indirect, 'vec3 E = swA.rgb * swFog.w', 'vec3 E = swA.rgb * swFog.w * swLamp(swP)'); // a home whose lamp is out loses its bounced light too
     indirect = cut(indirect, '  // a body between lamp', DAWN_PUDDLE_BLOCK + '  // a body between lamp'); fog = FOG.slice(0, FOG.indexOf('if (uVM < .5) { float f = swFogAmt')) + DAWN_FOG + FOG.slice(FOG.indexOf('#endif\nif (any(isnan')); }
   THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG\n float fogFactor = 1. - exp(-fogDensity * vFogDepth); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);\n#endif`; // unlit sprites: plain exponential
   const clear = m => m.name === 'in_craze' ? 2 : m.transparent && /glass/i.test(m.name) ? 1 : 0; // 1 window panes, 2 crazed safety glass that glows with the fire outside

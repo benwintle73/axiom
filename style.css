@@ -77,3 +77,10 @@ button{font-size:24px;font-weight:600;padding:12px 30px;border:0;background:var(
 #chapters{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}#chapters button{font-size:18px;padding:8px 18px;min-height:44px;background:#ffffff14;color:#dfe9ee}#chapters button.on{background:#ffffff33;color:#fff}
 .story[data-shot=live]::before{opacity:0}.story.two .say{bottom:9%}
 .tb.hack{right:calc(var(--r) + 264px);bottom:calc(var(--b) + 106px)}@media(min-width:900px) and (min-height:600px){.tb.hack{right:calc(var(--r) + 360px);bottom:calc(var(--b) + 170px)}}
+/* ---- chapter 2: the same screen over pale fog ---- */
+.day #hud::before{height:170px;background:linear-gradient(#0d1c2433,transparent)}
+.day #hud{text-shadow:0 0 3px #04141ccc,0 1px 3px #04141ccc,0 0 14px #04141c88}.day .row .mag{text-shadow:0 0 3px #04141ccc,0 1px 3px #04141ccc,0 0 14px #0a3a4a99}
+.day .tape{filter:drop-shadow(0 0 2px #04202c) drop-shadow(0 0 5px #04202ccc)}
+.day .seg i{background:#06202c55}.day .seg i.f{background:#7fe6ff;box-shadow:0 0 0 1px #06202c88,0 0 6px #06202c66}.day .cross i,.day .cross b{box-shadow:0 0 3px #04141c}
+.day .mark span{padding:1px 7px 2px;background:#0a1c24a8;border-radius:3px;text-shadow:none;font-weight:500}.day .tape{background:linear-gradient(90deg,transparent,#0a1c2470 18%,#0a1c2470 82%,transparent)}
+.day #hud .wn,.day #hud .pips i{filter:drop-shadow(0 0 2px #04141c)}.day .pips i{background:#06202c88}

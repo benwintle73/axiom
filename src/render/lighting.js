@@ -8,8 +8,8 @@ import { createFixtures } from './fixtures.js';
 import { createReflection } from './reflect.js';
 import { createPost } from './post.js';
 import { createZones } from './zones.js';
-import { hazeDawn, dawnUniforms, createDawnSky, createBeacons } from './dawn.js';
-import { createWater } from './water.js';
+import { hazeDawn, dawnUniforms, createDawnSky, createBeacons, createLamps, HOMES } from './dawn.js';
+import { createWater, LOW_WATER } from './water.js';
 import { Governor, TIERS } from './quality.js';
 // Frame: zone looks -> dynamic shadow tiles -> floor mirror (polished floors indoors) -> world (HDR, MSAA) -> fog light + AO -> viewmodel -> bloom -> grade. See docs/ENGINE_RENDER.md.
 export async function createLighting(G) {
@@ -21,7 +21,8 @@ export async function createLighting(G) {
   for (const g of grounds) g.material.userData.swKind = 'ground';
   const set = await createLightSet(G, U, grids), sky = dawn ? createDawnSky(G, U, haze) : createSky(G, U), fix = createFixtures(G, U, set.L), refl = createReflection(G, U), post = createPost(G, U, grids, dawn);
   // chapter 2: the flood, the lights that are seen through the fog, and nothing drawn that the fog has swallowed
-  const water = dawn && createWater(G, U, grids, haze), beacons = dawn && createBeacons(G, U, set.L.filter(l => l.id.startsWith('wn')).map(l => ({ p: l.p, dir: l.dir, k: l.id === 'wnBrandt' ? .8 : 1 }))); if (dawn) { G.camera.far = 66; G.camera.updateProjectionMatrix(); refl.far = 40; refl.track(lvl); refl.hide.push(water.top, water.low); }
+  const water = dawn && createWater(G, U, grids, haze), beacons = dawn && createBeacons(G, U, set.L.filter(l => l.id.startsWith('wn')).map(l => { const home = HOMES.findIndex(h => l.id.toLowerCase().includes(h)), h = layout.homes[HOMES[home]]; return { p: l.p, dir: l.dir, home, c: [h.x, h.z], k: l.id === 'wnBrandt' ? .8 : 1 }; }));
+  if (dawn) createLamps(G, U, set.L); if (dawn) { G.camera.far = 66; G.camera.updateProjectionMatrix(); refl.far = 40; refl.track(lvl); refl.hide.push(water.top, water.low); }
   refl.uMir = fix.uMir; adopt(scene); adopt(viewScene); refl.hide.push(...grounds); refl.slim(lvl); const zones = createZones(G, U, { set, sky });
   set.setWrap((g, fn) => { const undo = zones.showGroup(g); try { fn(); } finally { undo(); } }); G.camera.updateMatrixWorld(); zones.update(0, true); set.update(0, 0); fix.update();
   // reflections for metal: every place is captured once, prefiltered, and cross-faded at run time
@@ -38,8 +39,8 @@ export async function createLighting(G) {
     let n = 0; if (TIERS[tier].heat) { const C = G.camera, f = C.projectionMatrix.elements[5]; for (const l of fix.fires) { if (n > 2 || l.group !== set.group) continue; v.fromArray(l.at); v.y += l.size * .9; v.applyMatrix4(C.matrixWorldInverse); const d = -v.z; if (d < 1 || d > 38) continue; v.applyMatrix4(C.projectionMatrix); if (Math.abs(v.x) > 1.3 || Math.abs(v.y) > 2) continue; heat[n++].set(v.x * .5 + .5, v.y * .5 + .5, l.size * f * .5 / d, d - .8); } } for (; n < 3; n++) heat[n].z = 0;
   }
   function render(dt) {
-    U.uTime.value = (U.uTime.value + dt) % 3600; const t = U.uTime.value, C = G.camera, F = post.fin.uniforms; calls = tris = 0; R.info.reset(); gov.begin();
-    C.updateMatrixWorld(); set.update(dt, t); const cut = zones.update(dt, first); if (dawn) { beacons.update(zones.zone.id === 'roof' ? 'roof' : true); water.update(dt, zones.zone.id, beacons); refl.uMir2 = beacons.uMir; refl.y = zones.zone.id === 'suburb' ? layout.water : 0; } set.work(); sky.update(dt); fix.update(); set.viewRig(dt || .016, first || cut, zones.eye); env.update(dt, first || cut);
+    U.uTime.value = (U.uTime.value + dt) % 3600; if (dawn) U.lamps(dt); const t = U.uTime.value, C = G.camera, F = post.fin.uniforms; calls = tris = 0; R.info.reset(); gov.begin();
+    C.updateMatrixWorld(); set.update(dt, t); const cut = zones.update(dt, first); if (dawn) { beacons.update(zones.zone.id === 'roof' ? 'roof' : true); water.update(dt, zones.zone.id, beacons); refl.uMir2 = beacons.uMir; refl.y = zones.zone.id === 'suburb' ? layout.water : zones.zone.id === 'roof' ? LOW_WATER : 0; } set.work(); sky.update(dt); fix.update(); set.viewRig(dt || .016, first || cut, zones.eye); env.update(dt, first || cut);
     exp += (zones.eye.exp - exp) * (first || cut ? 1 : 1 - Math.exp(-2.5 * dt)); F.uExp.value = exp; hes.t += dt; hes.k = hes.t > hes.dur + .5 ? 0 : Math.min(1, hes.t / .09) * Math.min(1, Math.max(0, (hes.dur + .5 - hes.t) / .5)); F.uHes.value = hes.k * hes.k * (3 - 2 * hes.k);
     { const w = set.wash, k = w.t > 0 ? w.k * (w.t / w.d) ** 2 * .7 : 0; F.uWash.value.set(w.c.r * k, w.c.g * k, w.c.b * k); } shimmer();
     U.uVM.value = 0; set.dynamicShadows(dt || .016); refl.render(TIERS[tier].refl > 0 && (zones.mirror || zones.lock));
@@ -63,7 +64,7 @@ export async function createLighting(G) {
     const ps = R.info.programs.slice(); for (let i = 0; i < ps.length; i++) { ps[i].getUniforms(); if (i % 2) { progress(.2 + .5 * i / ps.length); await tick(); } } mark('link'); progress(.7); await tick();
     await env.capture(tick); mark('env'); progress(.85); await tick();
     // one tiny real frame with everything visible: uploads textures and buffers, links the depth variants
-    force(); zones.lock = true; const w = Wd, h = Hd; Wd = 64; Hd = 36; sized(); set.flash({ pos: G.camera.position, intensity: .01, dur: .02 }); render(.016); for (const u of undo) u(); zones.lock = false; Wd = w; Hd = h; sized(); if (spawned) G.enemies.clear(); first = true; mark('frame'); progress(1);
+    force(); if (dawn) set.warm(); zones.lock = true; const w = Wd, h = Hd; Wd = 64; Hd = 36; sized(); set.flash({ pos: G.camera.position, intensity: .01, dur: .02 }); render(.016); for (const u of undo) u(); zones.lock = false; Wd = w; Hd = h; sized(); if (spawned) G.enemies.clear(); first = true; mark('frame'); progress(1);
     log.total = Math.round(performance.now() - T0); log.materials = jobs.length; log.programs = R.info.programs.length; api.warm = log;
   }
   gov.set(G.settings.quality); first = true;

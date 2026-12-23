@@ -4,6 +4,7 @@ import { createLighting } from '../render/lighting.js'; import { createWeapons }
 const Q = new URLSearchParams(location.search), TEST = window.__TEST || Q.has('test'), $ = s => document.querySelector(s), N = CHAPTERS[Q.get('chapter')] ? +Q.get('chapter') : 1, CH = CHAPTERS[N];
 const { layout, createLevel, Mission } = await CH.load();
 const store = { get() { try { return JSON.parse(localStorage.axiom || '{}'); } catch { return {}; } }, set(v) { try { localStorage.axiom = JSON.stringify(v); } catch { } } };
+document.documentElement.classList.toggle('day', N === 2);
 const G = window.__G = { THREE, chapter: N, TEST, events: new Events(), layout, time: { t: 0, dt: 0, raw: 0, scale: 1 }, settings: { sens: 1, fov: 78, volume: .8, invertY: false, quality: 'auto', showFps: false, stick: 1, rumble: true, ...store.get() }, assetBase: new URL('../../assets/', import.meta.url).href };
 // Phones get half-size textures, 24 kHz sound, smaller shadow maps and start on the low tier.
 if (G.mobile = isTouch()) { document.documentElement.classList.add('touch'); THREE.DefaultLoadingManager.setURLModifier(u => u.replace(/\/assets\/(textures|models)\/([^/]+\.(webp|jpg))$/, '/assets/mobile/$1/$2')); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { } }
