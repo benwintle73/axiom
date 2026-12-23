@@ -1,4 +1,4 @@
-"""Shared DSP for Saltwire's synthesised audio. 48 kHz float. Everything is deterministic (seeded)."""
+"""Shared DSP for AXIOM's synthesised audio. 48 kHz float. Everything is deterministic (seeded)."""
 import numpy as np
 from scipy import signal as S
 SR = 48000
@@ -106,7 +106,7 @@ def diffuse(dur, rt, r, build=.004, bands=(125, 250, 500, 1000, 2000, 4000, 8000
     for f, k in zip(bands, rt): y += bp(w, f / 1.41, min(f * 1.41, 20000), 2) * 10 ** (-3 * t / k)
     return y * (1 - np.exp(-t / build))
 def taps(dur, lst, r):
-    """discrete slap echoes [(time, gain, lowpass)], each smeared a little by corrugation"""
+    """discrete slap echoes [(time, gain, lowpass)], each smeared a little by rough walls"""
     n = N(dur); y = np.zeros(n)
     for t, g, f in lst:
         m = N(.004); s = np.zeros(n); i = N(t)
@@ -114,22 +114,19 @@ def taps(dur, lst, r):
         s[i] = 1; s[i:i + m] += r.standard_normal(m) * np.exp(-T(m) / .0012) * .28; y += lp(s, f, 1) * g
     return y
 def space(kind, seed=0, ch=2):
+    """rooms of chapter 1, plus three generic ones the makers use: hall, street2 (far slap), small"""
     out = []
     for c in range(ch):
-        r = rng('ir', kind, seed, c); j = lambda a: a * r.uniform(.93, 1.07)
-        if kind == 'yard': y = .55 * diffuse(1.7, (1.5, 1.35, 1.1, .9, .7, .45, .28), r, .05) + taps(1.7, [(j(.052), .8, 6000), (j(.091), .55, 4500), (j(.148), .5, 3400), (j(.231), .34, 2500), (j(.342), .22, 1900), (j(.51), .12, 1400)], r) * 1.6
-        if kind == 'canyon':  # parallel corrugated steel five metres apart: flutter
-            f = j(.0292); y = .5 * diffuse(1.6, (1.3, 1.3, 1.2, 1.05, .8, .5, .3), r, .02) + taps(1.6, [(f * k * r.uniform(.985, 1.015) + .002, .95 * .74 ** k, 7500 * .84 ** k + 700) for k in range(1, 13)], r) * 1.7
-        if kind == 'tunnel': f = .0136; y = .5 * diffuse(1.0, (.8, .85, .8, .7, .55, .36, .22), r, .001) + taps(1.0, [(f * k * r.uniform(.97, 1.03), .85 * .8 ** k, 9000 * .88 ** k + 800) for k in range(1, 18)], r) + modal(N(1.0), [70, 141, 212, 283, 437, 611], [.12, .12, .11, .1, .08, .07], [.012, .018, .022, .024, .02, .015], r)
-        if kind == 'warehouse': y = .7 * diffuse(2.6, (2.5, 2.4, 2.2, 1.9, 1.45, .85, .42), r, .018) + taps(2.6, [(j(.021), .5, 8000), (j(.041), .5, 7000), (j(.068), .42, 5500), (j(.094), .3, 4500), (j(.137), .25, 3500)], r)
-        if kind == 'hut': y = .8 * diffuse(.45, (.36, .33, .28, .24, .2, .16, .12), r, .0008) + taps(.45, [(j(.0052), .7, 9000), (j(.0083), .6, 8000), (j(.0121), .45, 7000), (j(.0177), .3, 6000)], r)
-        # level 2, the ship
-        if kind == 'deck': y = .35 * diffuse(1.3, (1.1, 1., .85, .7, .5, .32, .2), r, .06) + taps(1.3, [(j(.038), .8, 6500), (j(.074), .5, 4800), (j(.127), .42, 3600), (j(.226), .3, 2400), (j(.43), .16, 1500)], r) * 1.5                      # open to the sea: containers and the white superstructure answer, nothing else
-        if kind == 'hold': y = .8 * diffuse(4., (5.2, 4.8, 4.2, 3.5, 2.5, 1.4, .7), r, .05) + taps(4., [(j(.031), .4, 7000), (j(.077), .5, 5200), (j(.122), .42, 4200), (j(.171), .36, 3300), (j(.243), .3, 2600), (j(.36), .2, 2000)], r) * 1.2 + modal(N(4.), [41, 58, 83, 117, 166, 235], [1.1, 1., .9, .7, .5, .4], [.012, .014, .012, .01, .008, .006], r)   # steel cathedral
-        if kind == 'engine': y = .8 * diffuse(1.8, (2., 1.8, 1.5, 1.25, .95, .6, .32), r, .008) + taps(1.8, [(j(.013), .5, 7000), (j(.027), .5, 6000), (j(.046), .42, 5000), (j(.071), .34, 4000)], r) + modal(N(1.8), [93, 148, 214, 322], [.4, .35, .3, .2], [.012, .012, .01, .008], r)
-        if kind == 'crew': y = .7 * diffuse(.5, (.42, .36, .34, .3, .26, .2, .14), r, .0008) + taps(.5, [(j(.0061), .7, 8000), (j(.0104), .6, 7500), (j(.0157), .45, 6500), (j(.0233), .35, 5500), (j(.034), .22, 5000)], r)
-        if kind == 'bridge': y = .6 * diffuse(.75, (.5, .5, .55, .6, .55, .42, .3), r, .002) + taps(.75, [(j(.0092), .6, 11000), (j(.0181), .55, 11000), (j(.0297), .42, 10000), (j(.0465), .3, 9000)], r)              # glass on three sides
-        if kind == 'lift': y = .6 * diffuse(.4, (.5, .45, .38, .32, .26, .2, .14), r, .0005) + taps(.4, [(j(.0047), .8, 9000), (j(.0094), .65, 8000), (j(.0141), .5, 7000), (j(.0188), .4, 6000)], r) + modal(N(.4), [86, 131, 197, 263], [.14, .13, .1, .08], [.03, .03, .025, .02], r)
+        r = rng('axiom-ir', kind, seed, c); j = lambda a: a * r.uniform(.93, 1.07)
+        if kind == 'avenue': y = .42 * diffuse(2.6, (2.2, 2.1, 1.8, 1.45, 1., .55, .3), r, .07) + taps(2.6, [(j(.098), .8, 6200), (j(.117), .5, 5200), (j(.206), .5, 4000), (j(.318), .36, 2900), (j(.47), .26, 2100), (j(.71), .16, 1500), (j(1.02), .09, 1100)], r) * 1.6   # glass and stone 18 m away on both sides, then the next block, then the next
+        if kind == 'plaza': y = .32 * diffuse(2.3, (1.9, 1.8, 1.5, 1.2, .85, .5, .28), r, .1) + taps(2.3, [(j(.131), .7, 5400), (j(.158), .5, 4700), (j(.277), .42, 3400), (j(.43), .3, 2500), (j(.66), .17, 1700)], r) * 1.6
+        if kind == 'lobby': y = .75 * diffuse(1.6, (1.4, 1.35, 1.25, 1.1, .85, .55, .3), r, .012) + taps(1.6, [(j(.014), .5, 8500), (j(.029), .5, 7500), (j(.047), .4, 6000), (j(.071), .3, 5000)], r)              # marble, half of it buried: damped by dust
+        if kind == 'arcade': y = .75 * diffuse(2.5, (1.7, 1.8, 2., 2.1, 1.8, 1.2, .7), r, .016) + taps(2.5, [(j(.017), .5, 12000), (j(.034), .45, 11000), (j(.052), .4, 10000), (j(.081), .33, 8500), (j(.124), .24, 7000)], r)  # glass both sides and tile below: bright
+        if kind == 'metro': y = .8 * diffuse(3.2, (3., 3., 2.9, 2.6, 2., 1.2, .6), r, .02) + taps(3.2, [(j(.021), .5, 10000), (j(.044), .45, 9000), (j(.067), .4, 7500), (j(.103), .32, 6000), (j(.17), .22, 4500)], r)
+        if kind == 'platform': f = .0233; y = .75 * diffuse(4., (4.8, 4.4, 3.8, 3., 2.1, 1.1, .5), r, .05) + taps(4., [(f * k * r.uniform(.97, 1.03), .6 * .86 ** k, 7500 * .9 ** k + 500) for k in range(1, 20)], r) * .9                           # tiled tube
+        if kind == 'cab': y = .6 * diffuse(.4, (.42, .38, .33, .28, .24, .19, .13), r, .0005) + taps(.4, [(j(.0052), .8, 10000), (j(.0101), .65, 9000), (j(.0154), .5, 8000), (j(.0206), .38, 7000)], r) + modal(N(.4), [94, 143, 217, 289], [.12, .11, .09, .07], [.024, .024, .02, .016], r)
+        if kind == 'hall': y = .7 * diffuse(2.8, (2.6, 2.5, 2.3, 2., 1.5, .9, .45), r, .02) + taps(2.8, [(j(.023), .45, 8000), (j(.043), .45, 7000), (j(.071), .4, 5500), (j(.099), .3, 4500)], r)
+        if kind == 'small': y = .8 * diffuse(.42, (.34, .31, .27, .23, .19, .15, .11), r, .0008) + taps(.42, [(j(.0055), .7, 9000), (j(.0087), .6, 8000), (j(.0127), .45, 7000), (j(.0185), .3, 6000)], r)
         out.append(finish(hp(y, 45), .06))
     y = np.stack(out, 1); return y / np.sqrt((y ** 2).sum(0).mean())
 def conv(x, ir):

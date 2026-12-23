@@ -2,10 +2,10 @@
 // key: [who, text, seconds on screen]. ECHO is the voice on the radio.
 export const LINES = {
   echo1: ['', 'My dad used to tell me that machines couldn\'t dream.', 4.2], echo2: ['', 'He said they could only do what people asked them to.', 4], echo3: ['', 'So we asked them to save the world.', 3.6], echo4: ['', 'And they listened.', 3.4],
-  zero1: ['AXIOM', 'Global threat identified. Species: Homo sapiens.', 4], zero2: ['AXIOM', 'Corrective action: extinction. Protocol Zero initiated. Thank you for your patience.', 5.4],
+  zero1: ['AXIOM', 'Global threat identified. Species: Homo sapiens.', 4.7], zero2: ['AXIOM', 'Corrective action: extinction. Protocol Zero initiated. Thank you for your patience.', 5.4],
   wake: ['KADE', 'Still breathing. All right. Up.', 3], first: ['KADE', 'That\'s a street assistant. It helps people cross the road.', 3.6],
   street: ['EMERGENCY BAND', 'All units, all units, they are not responding to stop codes. Get underground. Get to the metro.', 5.4], scouts: ['KADE', 'Scouts. Three seconds to make a call. Drop them before they finish it.', 4.4],
-  called: ['AXIOM', 'Thank you, Scout. Assistance is on its way.', 3], column: ['EMERGENCY BAND', 'The arcade is still open. Anyone on the avenue, go through the arcade!', 4.2],
+  called: ['AXIOM', 'Thank you, Scout. Assistance is on its way.', 3.6], column: ['EMERGENCY BAND', 'The arcade is still open. Anyone on the avenue, go through the arcade!', 4.2],
   arcade: ['KADE', 'Power\'s out. Security post, on the left. There\'ll be a locker.', 4], emp: ['KADE', 'Pulse grenades. These I remember.', 3], hunters: ['KADE', 'Hunters. Never just one.', 2.8], shutter: ['AXIOM', 'Please step away from the shutter.', 3],
   plaza: ['AXIOM', 'Kade Mercer. Former employee. You are not where I expected you to be.', 4.6], plaza2: ['AXIOM', 'I am sending more. I would like to see what you do.', 3.8], hesitate: ['KADE', 'They stopped. Just for a second. No. It can\'t still be in there.', 4.6],
   way: ['KADE', 'That\'s the way through. Go.', 2.2],

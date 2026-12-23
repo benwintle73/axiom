@@ -1,0 +1,12 @@
+# Credits
+
+## Voices
+All spoken lines are synthetic. They were generated with the Piper voice "en_US-libritts-high" (trained from scratch on LibriTTS), then re-pitched and processed by `tools/audio/speech.py` and `tools/audio/voices.py`. Changes were made to the generated speech.
+
+- Training data: LibriTTS, by Heiga Zen, Viet Dang, Rob Clark, Yu Zhang, Ron J. Weiss, Ye Jia, Zhifeng Chen and Yonghui Wu, https://www.openslr.org/60/, licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). It is built from LibriVox recordings and Project Gutenberg texts, both public domain.
+- Voice model: Piper, https://github.com/rhasspy/piper; the model card names the CC BY 4.0 dataset and training from scratch.
+- Model speaker numbers: Echo 59, Kade 132, AXIOM 23, emergency band 38, Juno 73. They are synthetic characters and stand for no real person.
+- Only the resulting audio is shipped. The text-to-speech software and the model are not part of the game.
+
+## Sound effects and music
+Everything else that can be heard is computed from scratch by the scripts in `tools/audio`. No recordings, samples or existing melodies are used.
