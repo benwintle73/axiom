@@ -8,15 +8,15 @@ export class Cine {
   update(dt) {
     if (!this.shot) return; this.t += dt; this.st += dt; const { x, t, st: s, img } = this, calm = this.shot === 'city', ok = i => i.complete && i.naturalWidth;
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.fillStyle = '#000'; x.fillRect(0, 0, 1280, 720); if (!ok(img[0])) return;
-    const z = .8 * (1.02 + t * .0042); x.setTransform(z, 0, 0, z, 640 - W / 2 * z, 330 - H * .46 * z); // one slow push towards the city
+    const z = .8 * (1.02 + t * .0042); x.setTransform(z, 0, 0, z, Math.max(1280 - W * z, 640 - W * z * (.5 + Math.min(.10, t * .0032))), 720 - H * z); // one slow push towards the two at the railing
     x.drawImage(img[0], 0, 0, W, H); x.globalCompositeOperation = 'lighter';
     const part = (i, a, b, al) => { if (b - a < 1 || !ok(img[i])) return; const k = img[i].naturalWidth / W; x.globalAlpha = al; x.drawImage(img[i], a * k, 0, (b - a) * k, img[i].naturalHeight, a, 0, b - a, H); };
     if (calm) part(1, 0, W, .96 + .04 * Math.sin(t * 1.3)); // asleep
-    else if (this.shot === 'red' && s < 5.2) { // the dark runs outward from the middle, one district after another, in under two seconds
-      const n = 20, w = W / n; for (let k = 0; k < n; k++) { const d = Math.abs(k + .5 - n / 2) / (n / 2), off = .15 + d * 1.5 + ((k * 7) % 5) * .05; if (s < off) part(1, k * w, (k + 1) * w, off - s < .12 ? .45 : 1); }
+    else if (this.shot === 'red' && s < 5.2) { // the dark runs outward from the middle, district after district, in two seconds
+      if (s < 2.3 && ok(img[1])) { const o = this.o ??= Object.assign(document.createElement('canvas'), { width: W, height: H }), y = o.getContext('2d'), n = 24, g = y.createLinearGradient(0, 0, W, 0); for (let k = 0; k <= n; k++) { const off = .1 + Math.abs(k / n - .5) * 3.2 + ((k * 7) % 5) * .07; g.addColorStop(k / n, `rgba(0,0,0,${1 - ss((s - off) / .22)})`); } y.globalCompositeOperation = 'copy'; y.drawImage(img[1], 0, 0, W, H); y.globalCompositeOperation = 'destination-in'; y.fillStyle = g; y.fillRect(0, 0, W, H); x.drawImage(o, 0, 0); }
     } else part(2, 0, W, .86 + .14 * Math.sin(t * 2.4)); // every window at once
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
-    const g = x.createLinearGradient(0, 430, 0, 720); g.addColorStop(0, '#0000'); g.addColorStop(1, '#000c'); x.fillStyle = g; x.fillRect(0, 430, 1280, 290);
+    const g = x.createLinearGradient(0, 560, 0, 720); g.addColorStop(0, '#0000'); g.addColorStop(1, '#000b'); x.fillStyle = g; x.fillRect(0, 560, 1280, 160);
     const dim = this.shot === 'zero' ? .5 * ss(s / .8) : calm ? 1 - ss(t / 1.8) : 0; if (dim) { x.fillStyle = `rgba(0,0,0,${dim})`; x.fillRect(0, 0, 1280, 720); }
   }
 }
