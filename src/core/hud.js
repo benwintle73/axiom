@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 const $ = s => document.querySelector(s), el = (c, p, h = '') => { const e = document.createElement('div'); e.className = c; e.innerHTML = h; p.append(e); return e; };
-const NAME = { sentinel: 'Sentinel', broken: 'Assistant', scout: 'Scout', hunter: 'Hunter', reaper: 'Reaper' };
+const NAME = { sentinel: 'Sentinel', broken: 'Assistant', scout: 'Scout', hunter: 'Hunter', reaper: 'Reaper', stalker: 'Stalker' };
 export class Hud {
   constructor(G) {
     this.G = G; const r = this.root = $('#hud'); this.v = new THREE.Vector3(); this.spread = 0;
@@ -20,6 +20,7 @@ export class Hud {
     E.on('hesitate', p => { this.slow.classList.remove('on'); void this.slow.offsetWidth; this.slow.classList.add('on'); });
     E.on('player:death', () => { this.fadeTo = 1; this.fadeK = .8; }); E.on('mission:respawn', () => { this.fadeTo = 0; this.fadeK = 1.6; this.dirs?.forEach(d => d.remove()); this.dirs = []; });
     E.on('enemy:fire', p => { if (p.enemy) p.enemy.pingT = G.time.t; });
+    if (G.craft?.on) this.base(G);
     this.fadeV = 1; this.fadeTo = 0; this.fadeK = .7;
   }
   update(dt) {
@@ -30,13 +31,13 @@ export class Hud {
     if (this.hitT > 0 && (this.hitT -= dt) <= 0) this.hit.className = 'hit';
     const [wn, row, pips] = this.ammo.children; X(wn, W.name || ''); X(row.children[0], String(W.mag ?? '')); X(row.children[1], String(W.reserve ?? '')); row.classList.toggle('low', W.mag <= (W.magSize || 30) * .25);
     if (pips._n !== W.magSize + '/' + W.mag) { pips._n = W.magSize + '/' + W.mag; pips.innerHTML = Array.from({ length: W.magSize || 0 }, (_, i) => `<i class="${i < W.mag ? 'f' : ''}"></i>`).join(''); }
-    const h = P.health / 100; S(this.hurt, 'opacity', Math.min(1, Math.max(0, (1 - h) * 1.25 + (h < .4 ? Math.sin(G.time.t * 7) * .07 : 0))).toFixed(2));
+    const h = P.health / (P.maxHealth || 100); S(this.hurt, 'opacity', Math.min(1, Math.max(0, (1 - h) * 1.25 + (h < .4 ? Math.sin(G.time.t * 7) * .07 : 0))).toFixed(2));
     const segs = this.vit.firstChild.children; for (let i = 0; i < 10; i++) { const f = h * 10 - i, c = f <= 0 ? '' : h < .35 ? 'f lo' : 'f'; if (segs[i]._c !== c) segs[i]._c = segs[i].className = c; } S(this.vit, 'opacity', h < .999 ? '1' : '.45');
     this.drawTape();
     if (this.dirs) for (let i = this.dirs.length - 1; i >= 0; i--) { const d = this.dirs[i]; d.t -= dt; if (d.t <= 0) { d.remove(); this.dirs.splice(i, 1); continue; } const a = Math.atan2(d.f.x - P.pos.x, -(d.f.z - P.pos.z)) + P.yaw; d.style.transform = `rotate(${a}rad)`; d.style.opacity = Math.min(1, d.t); }
     if (this.radioT > 0 && (this.radioT -= dt) <= 0) this.radio.classList.remove('on');
     if (this.logT > 0 && (this.logT -= dt) <= 0) this.log.classList.remove('on'); const em = G.emp; S(this.emp, 'opacity', em?.have ? '1' : '0'); if (em && this.emp._n !== em.count) { this.emp._n = em.count; [...this.emp.children].forEach((e, i) => e.className = i < em.count ? 'f' : ''); } S(this.ammo, 'visibility', G.weapons.armed === false ? 'hidden' : 'visible'); if (G.weapons.armed === false) S(this.cross, 'opacity', '0');
-    this.extra(S, X, M, P); const pr = M?.prompt; this.prompt.classList.toggle('on', !!pr); if (pr) X(this.prompt.firstChild, G.pad.on ? pr.replace('Hold E', 'Hold ' + G.pad.names.sq) : G.mobile ? pr.replace('Hold E', 'Hold the hand button') : pr); this.prompt.lastChild.firstChild.style.width = Math.min(100, (M?.useT || 0) / (M?.needT || 1.4) * 100) + '%';
+    if (this.ways) this.baseTick(S, X, M); this.extra(S, X, M, P); const pr = M?.prompt; this.prompt.classList.toggle('on', !!pr); if (pr) X(this.prompt.firstChild, G.pad.on ? pr.replace('Hold E', 'Hold ' + G.pad.names.sq) : G.mobile ? pr.replace('Hold E', 'Hold the hand button') : pr); this.prompt.lastChild.firstChild.style.width = Math.min(100, (M?.useT || 0) / (M?.needT || 1.4) * 100) + '%';
     const hb = this.objv.lastChild; hb.classList.toggle('on', M?.holding); if (M?.holding) hb.firstChild.style.width = M.hold * 100 + '%';
     if ((M?.target?.r !== undefined || M?.marks?.length) && P.alive) { const T = M.target || M.marks[0], p = T.p, v = this.v.set(p[0], 1.9, p[2]).project(G.camera), on = v.z < 1, x = on ? v.x : -v.x, y = on ? v.y : -1; const lim = T.label ? .82 : .88, cx = Math.max(-lim, Math.min(lim, x)), cy = Math.max(-.78, Math.min(.78, y)); const d = Math.hypot(p[0] - P.pos.x, p[2] - P.pos.z); S(this.mark, 'opacity', String((d < 2.5 || T.label && (!on || Math.abs(x) > 1) ? 0 : 1) * (1 - P.ads * .75))); this.mark.style.transform = `translate(${((cx + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - cy) / 2 * innerHeight).toFixed(1)}px)`; X(this.mark.lastChild, (T.label ? T.label + '  ' : '') + Math.round(d) + ' m'); } else S(this.mark, 'opacity', '0');
     this.fadeV += Math.sign(this.fadeTo - this.fadeV) * Math.min(Math.abs(this.fadeTo - this.fadeV), dt * this.fadeK); S(this.fade, 'opacity', this.fadeV.toFixed(3));
@@ -48,6 +49,15 @@ export class Hud {
     const H = G.hack; if (!H) return; const c = this.clk, t = H.target, busy = H.have && P.alive && H.on; S(c, 'opacity', busy ? '1' : '0'); if (busy) { let x = 0, y = 0; if (t) { const v = this.v.set(t.pos.x, t.pos.y + (t.aimY || 1.2), t.pos.z).project(G.camera); x = v.x; y = v.y; } c.style.transform = `translate(${((x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - y) / 2 * innerHeight).toFixed(1)}px)`; c.classList.toggle('lock', !!t); c.style.setProperty('--k', (t ? H.lock : H.charge).toFixed(3)); X(c.lastChild, t ? '' : H.charge < 1 ? 'Recharging' : 'No machine in reach'); }
     if (this.hackB === undefined) this.hackB = el('hackb', this.root, '<b>F</b><i></i>'); S(this.hackB, 'opacity', H.have ? '1' : '0'); this.hackB.classList.toggle('full', H.charge >= 1); S(this.hackB.lastChild, 'transform', `scaleX(${H.charge.toFixed(2)})`); if (G.touch) { const b = G.touch.root.querySelector('.hack'), k = H.charge.toFixed(2); if (b._k !== k) { b._k = k; b.style.setProperty('--k', k); b.classList.toggle('full', H.charge >= 1); } }
     const q = G.people; this.pin.classList.toggle('on', !!(q?.pinT > 0)); if (q?.pinT > 0) { X(this.pin.firstChild, q.pinned.name + ' is pinned'); S(this.pin.lastChild.firstChild, 'width', (100 - q.pinT * 100).toFixed(0) + '%'); }
+  }
+  // chapter 3: scrap, the card for whatever you stand in front of, and how the three ways in are holding
+  base(G) {
+    const r = this.root, E = G.events; this.scrap = el('scrap', r, '<i></i><b>0</b><span></span>'); this.card = el('card3', r, '<small></small><strong></strong><p></p><div class="bar"><i></i></div><em></em><div class="dots"></div>'); this.ways = el('ways', r, Object.entries(G.layout.ways).map(([k, w]) => `<div data-w="${k}"><b>${w.name}</b><i></i></div>`).join(''));
+    E.on('scrap:get', p => { const s = this.scrap.lastChild; s.textContent = '+' + p.n; s.classList.remove('on'); void s.offsetWidth; s.classList.add('on'); }); E.on('craft:poor', () => { this.scrap.classList.remove('no'); void this.scrap.offsetWidth; this.scrap.classList.add('no'); });
+  }
+  baseTick(S, X, M) {
+    const G = this.G, B = G.posts, c = B.card, [at, ti, tx, bar, co, dots] = this.card.children; X(this.scrap.children[1], String(G.craft.scrap)); this.card.classList.toggle('on', !!c && G.player.alive); if (c) { X(at, c.at); X(ti, c.title); X(tx, c.text); S(bar, 'display', c.hp !== undefined ? 'block' : 'none'); if (c.hp !== undefined) S(bar.firstChild, 'width', (c.hp * 100).toFixed(0) + '%'); X(co, c.cost ? c.cost + ' scrap' : c.cost === 0 ? 'Free' : ''); co.classList.toggle('no', c.ok === false); const d = c.n > 1 ? c.i + '/' + c.n : ''; if (dots._t !== d) { dots._t = d; const how = G.pad.on ? G.pad.names.tr : G.mobile ? 'Swap button' : 'Wheel'; dots.innerHTML = c.n > 1 ? Array.from({ length: c.n }, (_, i) => `<i class="${i === c.i ? 'f' : ''}"></i>`).join('') + `<span>${how} to change</span>` : ''; } }
+    const on = B.open || B.fight; this.ways.classList.toggle('on', on); if (on) for (const e of this.ways.children) { const w = e.dataset.w, P = G.layout.ways[w].p; let hit = false, s = 0, m = 0; for (const p of B.list) if (p.way === w) { m++; if (p.what && !p.downT) s += p.hp / p.max; if (p.hitT > G.time.t - 1 || p.downT) hit = true; } S(e.lastChild, 'transform', `scaleX(${(s / m).toFixed(2)})`); let n = 0; for (const q of G.enemies.list) if (q.alive && !q.turned && Math.hypot(q.pos.x - P[0], q.pos.z - P[2]) < 20) n++; e.classList.toggle('hit', hit); e.classList.toggle('foe', n > 0 && B.fight); }
   }
   // Heading tape: compass ticks, objective chevron, and pips for contractors who fired in the last 3 s.
   drawTape() {

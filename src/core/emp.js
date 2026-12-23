@@ -1,6 +1,6 @@
 // EMP grenades: throw, bounce, burst. Machines caught in the burst lose their shield and stand helpless. Looks and sound come from the events.
 // events: emp:throw{g} emp:bounce{pos} emp:burst{pos,r} emp:none{}. g: { pos, vel, t, live }, pooled.
-const FUSE = 1.15, R = 6.5, STUN = 4;
+const FUSE = 1.15, R0 = 6.5, STUN = 4;
 export class Emp {
   constructor(G) { this.G = G; this.have = false; this.count = 0; this.max = 4; this.wait = 0; const V = () => new G.THREE.Vector3(); this.pool = Array.from({ length: 4 }, () => ({ pos: V(), vel: V(), t: 0, live: false })); this.d = V(); }
   throw() {
@@ -17,5 +17,5 @@ export class Emp {
     }
   }
   touch(g) { for (const e of this.G.enemies.list) if (e.alive && (e.pos.x - g.pos.x) ** 2 + (e.pos.z - g.pos.z) ** 2 < .5 && g.pos.y < e.pos.y + 2.4) return true; return false; }
-  burst(pos) { const G = this.G; for (const e of G.enemies.list) { if (!e.alive) continue; const d = Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z); if (d < R) e.stun ? e.stun(STUN * (1 - .5 * d / R), pos) : e.stunT = STUN * (1 - .5 * d / R); } if (pos.distanceTo(G.player.pos) < R) G.player.addTrauma(.35); G.events.emit('emp:burst', { pos: pos.clone(), r: R }); }
+  burst(pos) { const G = this.G, R = R0 * (this.reach || 1); for (const e of G.enemies.list) { if (!e.alive) continue; const d = Math.hypot(e.pos.x - pos.x, e.pos.z - pos.z); if (d < R) e.stun ? e.stun(STUN * (1 - .5 * d / R), pos) : e.stunT = STUN * (1 - .5 * d / R); } if (pos.distanceTo(G.player.pos) < R) G.player.addTrauma(.35); G.events.emit('emp:burst', { pos: pos.clone(), r: R }); }
 }

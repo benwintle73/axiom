@@ -13,7 +13,7 @@ export class Hack {
     if (this.charge < 1) { if (!this.said) { this.said = true; G.events.emit('hack:none', {}); } this.drop(); return; } const t = this.aim(); if (t !== this.target) { this.drop(); this.target = t; if (t) G.events.emit('hack:start', { target: t }); } if (!t) return;
     this.lock += dt / HACK.hold; if (this.lock < 1) return; this.target = null; this.lock = 0;
     if (t.hard > 0 && !(t.stunT > 0)) { this.charge = .5; this.said = true; G.events.emit('hack:slip', { enemy: t }); return; }
-    this.charge = 0; this.said = true; this.count = (this.count || 0) + 1; t.turn ? t.turn(HACK.dur) : this.fallback(t); G.events.emit('hack:turn', { enemy: t, dur: HACK.dur }); G.axiom.mind.kill({ by: 'hack' });
+    this.charge = 0; this.said = true; this.count = (this.count || 0) + 1; const dur = this.long || HACK.dur; t.turn ? t.turn(dur) : this.fallback(t); G.events.emit('hack:turn', { enemy: t, dur }); G.axiom.mind.kill({ by: 'hack' });
   }
   fallback(e) { e.stun(6, e.pos); } // until the machines module can really change sides
 }

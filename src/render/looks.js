@@ -16,6 +16,8 @@ export const LOOKS = {
   tunnel: look({ amb: [.29, .335, .35], fog: [.006, .010, .3, 1.2], room: [.085, .11, .12], vol: 1.3, exp: 1.65, rim: [.6, .66, .68], fill: [.42, .48, .5] }),
   suburb: look({ sky: [.92, 1.08, 1.12], amb: [.10, .125, .135], out: 1, fog: [.018, .044, .20, 1.2], room: [.10, .095, .085], vol: 1, exp: 1.12, rim: [.95, .92, .85], fill: [.55, .62, .64], key: [1.25, .92, .55], far: .8 }),
   roof: look({ sky: [.95, 1.08, 1.12], amb: [.10, .125, .135], out: 1, fog: [.013, .046, .19, 1.2], room: [.10, .095, .085], vol: 1, exp: 1.12, rim: [.95, .92, .85], fill: [.55, .62, .64], key: [1.35, .98, .58], far: .8 }),
+  // chapter 3: the metro. Stand-ins until the render module has made them
+  line: look({ amb: [.10, .14, .17], fog: [.008, .008, .3, 1.2], room: [.03, .042, .055], vol: 2, exp: 1.7 }), works: look({ amb: [.13, .16, .18], fog: [.004, .005, .3, 1.2], room: [.05, .05, .05], vol: 1.8, exp: 1.6 }), terminus: look({ amb: [.13, .16, .18], gloss: .6, fog: [.004, .005, .3, 1.2], room: [.045, .05, .055], vol: 1.8, exp: 1.6 }),
   platform: look({ amb: [.12, .17, .205], gloss: .7, fog: [.006, .008, .3, 1.2], room: [.032, .046, .062], vol: 1.8, exp: 1.7, rim: [.4, .5, .6], fill: [.36, .44, .54] }),
 };
 // The sky of each group. z zenith, h horizon, g glow low towards the fires, r rose above it, dark/lit smoke deck, k sharpness and height of the glow

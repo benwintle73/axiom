@@ -1,10 +1,10 @@
 // The people you came for, and Pip and Button. Simulation only: src/people/ draws them from this list, audio gives them voices.
 // person: { id, name, kind 'adult'|'elder'|'child'|'scout', pos, vel, yaw, speed, state, low 0..1, alt (Button) , lamp 0..1, look:{x,y,z}|null, held (by the player), pin (the Hunter holding them), t (seconds in this state) }
-// states: wait (at home) follow cower pinned carried walk (to a set point) idle safe board gone
+// states: wait (at home) follow cower pinned carried walk (to a set point) idle safe board gone, chapter 3: post (at a gun) down (hurt, waiting for help)
 // events: person:state{p,from} person:pin{p,enemy} person:free{p} person:lift{p} person:down{p} person:board{p}
 export const CAST = {
   teo: ['Teo', 'elder'], lena: ['Lena', 'adult'], rana: ['Rana', 'adult'], idris: ['Idris', 'adult', .97], ilse: ['Ilse', 'adult'], oyelaran: ['Mr. Oyelaran', 'elder'],
-  pip: ['Pip', 'child', .8], button: ['Button', 'scout'], okoro: ['Okoro', 'adult', 1.04], crew1: ['', 'adult'], crew2: ['', 'adult', 1.03],
+  pip: ['Pip', 'child', .8], button: ['Button', 'scout'], okoro: ['Okoro', 'adult', 1.04], crew1: ['Wen', 'adult'], crew2: ['Sol', 'adult', 1.03], reyes: ['Reyes', 'adult', 1.01],
 };
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), SPEED = { adult: 4.5, elder: 3.1, child: 4.9, scout: 7 }, PIN_TIME = 12;
 export class People {
@@ -43,6 +43,7 @@ export class People {
         // a Hunter that stands over somebody long enough has them
         const h = p.fear; if (h && h.kind === 'hunter' && Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z) < 2.1) { if ((p.nearT = (p.nearT || 0) + dt) > .8) { p.pin = h; h.hold = p; p.pinT = PIN_TIME; p.nearT = 0; this.set(p, 'pinned'); G.events.emit('person:pin', { p, enemy: h }); } } else p.nearT = 0;
       }
+      if (p.state === 'down') low = 1; if (p.state === 'post') { const t = G.posts.list.find(q => q.who === p.id); low = t && t.hitT > G.time.t - .8 ? .7 : 0; if (t?.target?.alive) face = Math.atan2(-(t.target.pos.x - p.pos.x), -(t.target.pos.z - p.pos.z)); else if (t) face = t.face * Math.PI / 180; }
       if (p.state === 'pinned') { const h = p.pin; low = 1; p.pinT -= dt * (G.mission.ease ?? 1); this.pinT = Math.max(this.pinT, 1 - p.pinT / PIN_TIME); this.pinned = p; if (!h || !h.alive || h.turned || h.stunT > 0 || Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z) > 3.4) { if (h) h.hold = null; p.pin = null; this.set(p, 'cower'); p.calmT = 1.2; G.events.emit('person:free', { p }); } else if (p.pinT <= 0 && !this.lost) { this.lost = p; G.events.emit('person:lost', { p }); } }
       if (p.state === 'follow') { // a loose string behind the player, never in front of the gun
         const a = P.yaw + (n % 2 ? .5 : -.5), r = 2 + n * .9; n++; const x = P.pos.x + Math.sin(a) * r, z = P.pos.z + Math.cos(a) * r, ok = G.enemies.nav?.ok(x, z), gx = ok ? x : P.pos.x, gz = ok ? z : P.pos.z, gd = Math.hypot(gx - p.pos.x, gz - p.pos.z); if (gd > (p.speed > .4 ? .7 : 1.8) && d > 1.3) { sp = Math.min(SPEED[p.kind] * (gd > 8 ? 1.15 : 1), 1.4 + gd * 1.1); this.go(p, gx, gz, sp, dt); } else sp = -1; face = Math.atan2(-dx, -dz);
