@@ -17,3 +17,7 @@ Most textures are 512 or 1024 px, seven are 2048. 4x MSAA, 8-sample ambient occl
 - Desktop assets are fetched after the first scene is playable where possible; no chapter over 120 MB on desktop. The phone download does not grow by a byte.
 - Every step is judged by the same camera views before and after, at 1920 x 1080 and at 2560 x 1440.
 - Every source in `docs/CREDITS.md`.
+
+## Who it is for
+Desktop with a controller comes first: judge the picture, the aim, the prompts and the menus that way, on a big screen from a chair as well as up close. Keyboard and mouse, and touch, stay fully supported. The phone version is small but the best a phone can hold.
+- Controller feel is part of the pass: stick curves, aim help, vibration per event (each gun, each machine's step, the turbines), triggers, every prompt and card with the right button, every menu without a mouse.
