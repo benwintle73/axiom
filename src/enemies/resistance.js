@@ -8,7 +8,7 @@ import { damp, wrap } from './pose.js';
 const { clamp, lerp, smoothstep: ss } = THREE.MathUtils, R = Math.random, rr = (a, b) => a + (b - a) * R(), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), hyp = Math.hypot, t1 = V(), t2 = V(), RED = new THREE.Color(1, .05, .018), WHITE = new THREE.Color(.62, .84, 1);
 export const HOME = {
   z: -30.5,                                       // past this line it is in the hall
-  gun: { r: 28, k: 1.5 }, bite: { post: 1.2, bar: 2.0, r: 9 },     // how far a Sentinel looks for posts, and what a hit on one is worth
+  gun: { r: 28, k: 1.0 }, bite: { post: 1.2, bar: 2.0, r: 9 },     // how far a Sentinel looks for posts, and what a hit on one is worth
   thick: .5,                                      // how much of a post's shot gets through: posts hold them, you finish them
   tear: .4, slow: 1.5, by: 1.5, wear: 5, reaper: 26,             // share of Hunters that tear instead of leaping; top speed beside a barricade; how near is beside; what each one there costs it a second
   walk: { sentinel: 3.5, hunter: 5.2 }, player: { near: 10, far: 15 },
