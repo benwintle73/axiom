@@ -1,5 +1,6 @@
 // One entry per chapter. Everything a chapter needs is loaded only when it is played.
 export const CHAPTERS = {
+  0: { name: 'The Cold Week', place: "St Columb's", load: async () => ({ layout: (await import('./level/cold/layout.js')).layout, createLevel: (await import('./level/cold/level.js')).createLevel, Mission: (await import('./core/mission_cold.js')).ColdMission }) },
   1: { name: 'Blackout', place: 'Downtown', load: async () => ({ layout: (await import('./level/layout.js')).layout, createLevel: (await import('./level/level.js')).createLevel, Mission: (await import('./core/mission_blackout.js')).BlackoutMission }) },
   2: { name: 'The Fallen', place: 'Alder Reach', load: async () => ({ layout: (await import('./level/suburb/layout.js')).layout, createLevel: (await import('./level/suburb/level.js')).createLevel, Mission: (await import('./core/mission_fallen.js')).FallenMission }) },
   3: { name: 'Resistance', place: 'Under the city', load: async () => ({ layout: (await import('./level/metro/layout.js')).layout, createLevel: (await import('./level/metro/level.js')).createLevel, Mission: (await import('./core/mission_resistance.js')).ResistanceMission }) },

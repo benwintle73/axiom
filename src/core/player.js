@@ -3,7 +3,7 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export class Player {
   constructor(G) {
     this.G = G; this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = 0; this.pitch = 0;
-    this.radius = 0.34; this.height = 1.78; this.eye = 1.64; this.health = this.maxHealth = 100; this.alive = true; this.grounded = true;
+    const B = G.layout.body || {}; this.tall = B.h || 1; this.pace = B.speed || 1; this.radius = 0.34; this.height = 1.78 * this.tall; this.eye = 1.64 * this.tall; this.health = this.maxHealth = 100; this.alive = true; this.grounded = true;
     this.ads = 0; this.adsFov = 1; this.moveScale = 1; this.sprinting = false; this.crouch = 0; this.stride = 0; this.speed = 0; this.shake = 0; this.trauma = 0;
     this.recoil = new THREE.Vector2(); this.recoilVel = new THREE.Vector2(); this.kick = new THREE.Vector3(); this.kickVel = new THREE.Vector3(); this.roll = 0; this.land = 0; this.landVel = 0; this.lastHurt = -99; this.lookRate = new THREE.Vector2();
     this.eyePos = new THREE.Vector3(); this.forward = new THREE.Vector3(0, 0, -1); this.fov = 78; this.noise = 0;
@@ -40,9 +40,9 @@ export class Player {
     if (ctl && I.hit('KeyC')) this.crouchToggle = !this.crouchToggle;
     this.dodgeT = (this.dodgeT || 0) - dt; this.dodgeWait = (this.dodgeWait || 0) - dt; if (ctl && I.dodge) this.dodge(fx, fz);
     const wantC = ctl && (this.crouchToggle || I.has('ControlLeft'));
-    let c = damp(this.crouch, wantC ? 1 : 0, 13, dt); const nh = 1.78 - c * 0.62; if (c < this.crouch && physics.blockedAt(this.pos.x, this.pos.z, this.pos.y + 0.4, this.radius * .9, nh - 0.4)) c = this.crouch; this.crouch = c; this.height = 1.78 - c * 0.62;
+    let c = damp(this.crouch, wantC ? 1 : 0, 13, dt); const nh = (1.78 - c * 0.62) * this.tall; if (c < this.crouch && physics.blockedAt(this.pos.x, this.pos.z, this.pos.y + 0.4, this.radius * .9, nh - 0.4)) c = this.crouch; this.crouch = c; this.height = (1.78 - c * 0.62) * this.tall;
     this.sprinting = !!(ctl && I.has('ShiftLeft') && fz > 0.5 && this.ads < 0.3 && !this.noSprint && !(this.load < 1)); if (this.sprinting) this.crouchToggle = false;
-    const sp = (this.sprinting ? 6.3 : 4.1) * (1 - this.crouch * 0.48) * (1 - this.ads * 0.42) * this.moveScale * (this.load ?? 1);
+    const sp = (this.sprinting ? 6.3 : 4.1) * (1 - this.crouch * 0.48) * (1 - this.ads * 0.42) * this.moveScale * this.pace * (this.load ?? 1);
     const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), tx = (fx * cs - fz * sn) * sp, tz = (-fx * sn - fz * cs) * sp;
     const k = this.grounded ? (moving ? 12 : 15) : 2.2; this.vel.x = damp(this.vel.x, tx, k, dt); this.vel.z = damp(this.vel.z, tz, k, dt);
     if (this.dodgeT > 0) { const v = 4 + 26 * this.dodgeT; this.vel.x = this.dodgeX * v; this.vel.z = this.dodgeZ * v; }
@@ -68,7 +68,7 @@ export class Player {
     if (this.alive && time.t - this.lastHurt > 4.5 && this.health < this.maxHealth) this.health = Math.min(this.maxHealth, this.health + 34 * dt);
     if (!this.alive) this.deadT = (this.deadT || 0) + dt;
     const dead = this.alive ? 0 : Math.min(1, this.deadT * 1.7), de = Math.max(1 - (1 - dead) ** 3, this.lie || 0);
-    this.eye = 1.64 - this.crouch * 0.6 - de * 1.28; const bob = (1 - this.ads * 0.82) * sf * (this.sprinting ? 1.7 : 1) * (this.grounded ? 1 : 0);
+    this.eye = (1.64 - this.crouch * 0.6 - de * 1.28) * this.tall; const bob = (1 - this.ads * 0.82) * sf * (this.sprinting ? 1.7 : 1) * (this.grounded ? 1 : 0);
     this.bob = damp(this.bob || 0, bob, 9, dt); const st = this.stride;
     this.roll = damp(this.roll, -fx * 0.014 * (1 - this.ads), 8, dt);
     this.eyePos.set(this.pos.x, this.pos.y + this.eye + this.land * 0.35 + -Math.abs(Math.cos(st)) * 0.028 * this.bob + 0.014 * this.bob, this.pos.z);

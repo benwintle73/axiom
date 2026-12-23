@@ -18,6 +18,9 @@ export const LOOKS = {
   roof: look({ sky: [.95, 1.08, 1.12], amb: [.10, .125, .135], out: 1, fog: [.013, .046, .19, 1.2], room: [.10, .095, .085], vol: 1, exp: 1.12, rim: [.95, .92, .85], fill: [.55, .62, .64], key: [1.35, .98, .58], far: .8 }),
   // chapter 3: the metro. Stand-ins until the render module has made them
   line: look({ amb: [.10, .14, .17], fog: [.008, .008, .3, 1.2], room: [.03, .042, .055], vol: 2, exp: 1.7 }), works: look({ amb: [.13, .16, .18], fog: [.004, .005, .3, 1.2], room: [.05, .05, .05], vol: 1.8, exp: 1.6 }), terminus: look({ amb: [.13, .16, .18], gloss: .6, fog: [.004, .005, .3, 1.2], room: [.045, .05, .055], vol: 1.8, exp: 1.6 }),
+  // prologue: a hospital at night in a power cut. Snow light on the ward, green exit signs, the orange of hot metal, a red lamp
+  ward: look({ amb: [.13, .165, .22], gloss: .3, fog: [.003, .003, .3, 1.2], room: [.05, .062, .085], vol: 1.4, exp: 1.6 }), corridor: look({ amb: [.09, .125, .125], gloss: .5, fog: [.005, .005, .3, 1.2], room: [.03, .046, .042], vol: 1.8, exp: 1.65 }),
+  kitchen: look({ amb: [.15, .115, .09], fog: [.010, .010, .3, 1.2], room: [.07, .044, .026], vol: 2.2, exp: 1.6 }), plant: look({ amb: [.115, .125, .14], fog: [.005, .006, .3, 1.2], room: [.045, .04, .038], vol: 2, exp: 1.65 }),
   platform: look({ amb: [.12, .17, .205], gloss: .7, fog: [.006, .008, .3, 1.2], room: [.032, .046, .062], vol: 1.8, exp: 1.7, rim: [.4, .5, .6], fill: [.36, .44, .54] }),
 };
 // The sky of each group. z zenith, h horizon, g glow low towards the fires, r rose above it, dark/lit smoke deck, k sharpness and height of the glow

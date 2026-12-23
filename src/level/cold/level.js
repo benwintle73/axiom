@@ -1,0 +1,10 @@
+// The prologue's scenery: one group per zone. Until the art is there, grey boxes.
+import * as THREE from 'three'; import { greybox } from '../greybox.js'; import { createMaterials, clock } from '../materials.js';
+export async function createLevel(G, progress = () => {}) {
+  const group = new THREE.Group(); group.name = 'level'; const L = G.layout, zones = {}, materials = {}, ground = []; for (const z of L.zones) { zones[z.id] = new THREE.Group(); zones[z.id].name = 'zone_' + z.id; group.add(zones[z.id]); }
+  await createMaterials(G, materials); greybox(G, { zones, ground }, L.zones.map(z => z.id)); progress(1);
+  const steel = new THREE.MeshStandardMaterial({ color: 0x8a949a, roughness: .5, metalness: .4 }), steam = new THREE.MeshStandardMaterial({ color: 0xdfe6ea, roughness: 1, transparent: true, opacity: .5 }), D = Object.values(L.doors).map(d => { const m = new THREE.Mesh(new THREE.BoxGeometry(d.hx * 2, d.hy * 2, d.hz * 2), d.kind === 'steam' ? steam : steel); m.position.set(d.x, d.y, d.z); zones[L.zones.find(z => d.z >= z.z0 && d.z < z.z1).id].add(m); return [d, m]; });
+  const pm = new THREE.MeshStandardMaterial({ color: 0xd8dcd6, roughness: .5 }), eye = new THREE.MeshBasicMaterial({ color: 0xffb040 }), P = Array.from({ length: 6 }, () => { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(.62, 1.2, 1), pm), e = new THREE.Mesh(new THREE.BoxGeometry(.4, .06, .03), eye); b.position.y = .72; e.position.set(0, 1.1, -.52); g.add(b, e); g.visible = false; group.add(g); return g; });
+  G.scene.add(group); group.updateMatrixWorld(true); const b = L.bounds;
+  return { group, ground, materials, puddleMap: { texture: null, worldRect: [b.x0, b.z0, b.x1, b.z1] }, update(dt) { clock.value = (clock.value + dt) % 3600; for (const [d, m] of D) if (d.kind === 'steam') m.visible = !!d.solid; else m.position.x = d.x + (d.open || 0) * d.hx * 1.96; P.forEach((g, i) => { const p = G.porters?.list[i]; if (g.visible = !!p) { g.position.copy(p.pos); g.rotation.y = p.yaw; } }); } };
+}
