@@ -36,7 +36,7 @@ export class BlackoutMission extends Mission {
       else if (z < 27.4) this.carry(1);
     } else if (s === 1) {
       if (z < 8 && !F.a) { F.a = 1; this.spawn('ave2'); } if (z < -16 && !F.b) { F.b = 1; this.spawn('ave3'); this.line('column'); }
-      this.gate(dt, 'ave', R.security, 2, F.b && this.left() < 2 || this.st > 170, 'Clear the street first');
+      this.gate(dt, 'ave', R.security, 2, F.b && this.left() < 2 || this.st > 150 * this.ease, 'Clear the street first');
     } else if (s === 2) {
       if (!G.emp.have && this.use(dt, O.locker.p, O.locker.r, 'Hold E to open the locker', .7)) { G.emp.have = true; G.emp.count = 3; G.weapons.give?.('shotgun'); G.events.emit('mission:pickup', { id: 'emp', p: O.locker.p }); this.line('emp'); this.toShutter(); }
       if ((z < -64 || G.emp.have && this.st > 8) && !F.a) { F.a = 1; this.spawn('pack1'); this.line('hunters'); G.events.emit('mission:pack', {}); } if (z < -82 && !F.b) { F.b = 1; this.spawn('arc1'); }
@@ -45,7 +45,7 @@ export class BlackoutMission extends Mission {
     } else if (s === 3) {
       if (z < -108 && !F.h && G.enemies.list.some(e => e.alive && e.pos.distanceTo(G.player.pos) < 16)) { F.h = 1; G.hesitate(1.1, true); } // the first Hesitation: nobody earned it
       if ((z < -117 || this.st > 45) && !F.a) { F.a = 1; this.spawn('pla2'); } if ((z < -132 || F.a && this.left() < 2) && !F.b) { F.b = 1; this.spawn('pla3'); this.line('plaza2'); }
-      this.gate(dt, 'pla', R.flood, 4, F.b && this.left() < 2 || this.st > 220, 'Clear the plaza first');
+      this.gate(dt, 'pla', R.flood, 4, F.b && this.left() < 2 || this.st > 160 * this.ease, 'Clear the plaza first');
     } else if (s === 4) { // beat the Reaper or outlast it
       const dead = F.r && !this.count('reaper'); if (this.count('reaper')) F.r = 1; if (dead && !F.d) { F.d = 1; this.line('reaperDown'); if (this.liftT) this.liftT = Math.max(this.liftT, 50); }
       if (!this.liftT && this.use(dt, O.call.p, O.call.r, 'Hold E to call the lift', 1)) { this.liftT = .001; this.obj('Stay alive until the lift comes', O.lift.p, 0); this.line('lift'); G.events.emit('mission:call', { p: O.call.p }); }
