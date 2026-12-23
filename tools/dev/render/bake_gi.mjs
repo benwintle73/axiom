@@ -11,6 +11,11 @@ const dry = (x, z) => layout.dry?.some(d => x > d.x0 && x < d.x1 && z > d.z0 && 
 // 2 m xz acceleration grid
 const b0 = layout.bounds, C = 2, OX = -Math.floor((b0.x0 - 50) / C), OZ = -Math.floor((b0.z0 - 60) / C), GX = Math.ceil((b0.x1 + 50) / C) + OX, GZ = Math.ceil((b0.z1 + 50) / C) + OZ, cells = Array.from({ length: GX * GZ }, () => []); const cx = v => Math.floor(v / C) + OX, cz = v => Math.floor(v / C) + OZ;
 B.forEach((b, i) => { for (let a = cx(b.x - b.r); a <= cx(b.x + b.r); a++) for (let k = cz(b.z - b.r); k <= cz(b.z + b.r); k++) if (a >= 0 && k >= 0 && a < GX && k < GZ) cells[a + k * GX].push(i); });
+// Chapter 2, daylight in rooms: the layout has no holes for windows (they are too high to matter to play), so the bake takes them from the art's own list. A ray that starts in a dry room and gets out, by glass or by a door, sees the bright fog.
+const two = process.argv[2] === '2', WIN = two ? (await import('../../../src/level/suburb/inside/shell.js')).WINDOWS : {}, DAY = [2.7, 3.15, 3.3], ROOMS = two ? layout.dry.map(d => ({ ...d, w: (WIN[d.id] || []).filter(w => !w.shut || (w.k = .3)), h: d.id === 'school' ? 3.6 : 3, z0: d.id === 'school' ? -60 : d.z0, day: d.id === 'school' ? .42 : .30 })) : [];
+const roomAt = (x, y, z) => ROOMS.find(d => x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1 && y < d.h);
+const exit = (R, x, y, z, d) => { // where the ray leaves the room: distance, and how clear the glass there is
+  const tx = d[0] > 0 ? (R.x1 - x) / d[0] : d[0] < 0 ? (R.x0 - x) / d[0] : 1e9, tz = d[2] > 0 ? (R.z1 - z) / d[2] : d[2] < 0 ? (R.z0 - z) / d[2] : 1e9, t = Math.min(tx, tz), side = tx < tz ? d[0] > 0 ? 'e' : 'w' : d[2] > 0 ? 's' : 'n', a = side === 'e' || side === 'w' ? z + d[2] * t : x + d[0] * t, h = y + d[1] * t, w = R.w.find(w => w.side === side && a > w.a && a < w.b && h > w.y0 && h < w.y1); return [t, w ? w.k || .85 : 0]; };
 const stamp = new Int32Array(B.length); let tick = 0; const H = { t: 0, n: [0, 0, 0], b: null };
 function ray(ox, oy, oz, dx, dy, dz, max, any) {
   tick++; let best = max, bb = null, nx = 0, ny = 0, nz = 0; if (dy < 0 && !any) { const t = -oy / dy; if (t < best && t > 1e-4) { best = t; bb = 'g'; ny = 1; } }
@@ -36,11 +41,13 @@ const key = keyOf(layout), keys = []; for (let i = 0; i < 24; i++) { const u = (
 const RAYS = 144, dirs = []; for (let i = 0; i < RAYS; i++) { const y = 1 - 2 * (i + .5) / RAYS, r = Math.sqrt(1 - y * y), a = i * 2.399963; dirs.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
 let A = new Float32Array(N * 4), V = new Float32Array(N * 3), S = new Float32Array(N), prev = null; const valid = new Uint8Array(N), id = (i, j, k) => i + NX * (k + NZ * j);
 const sample = (x, y, z, n, out) => { const i = Math.round((x + n[0] * .6 - GI.o[0]) / GI.s[0]), j = Math.round((y + n[1] * .6 - GI.o[1]) / GI.s[1]), k = Math.round((z + n[2] * .6 - GI.o[2]) / GI.s[2]), q = id(Math.min(NX - 1, Math.max(0, i)), Math.min(NY - 1, Math.max(0, j)), Math.min(NZ - 1, Math.max(0, k))); if (valid[q]) { for (let c = 0; c < 3; c++) out[c] += prev[q * 4 + c]; } };
-for (let pass = 0; pass < 2; pass++) {
+for (let pass = 0; pass < (two ? 4 : 2); pass++) {
   const a = new Float32Array(N * 4), v = new Float32Array(N * 3), s4 = new Float32Array(N);
   for (let j = 0; j < NY; j++) for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
     const x = GI.o[0] + i * GI.s[0], y = GI.o[1] + j * GI.s[1], z = GI.o[2] + k * GI.s[2], q = id(i, j, k); if (inside(x, y, z)) continue; valid[q] = 1; let sky = 0; const E = [0, 0, 0], D = [0, 0, 0];
+    const room = roomAt(x, y, z);
     for (const d of dirs) {
+      if (room) { const [t, k] = exit(room, x, y, z, d), b = ray(x, y, z, d[0], d[1], d[2], t - .35, true), g = b ? 0 : k || (ray(x, y, z, d[0], d[1], d[2], t + .5, true) ? 0 : 1); if (g) { const m = g * room.day, lum = (DAY[0] + DAY[1] + DAY[2]) / 3 * m; for (let c = 0; c < 3; c++) E[c] += DAY[c] * m; for (let c = 0; c < 3; c++) D[c] += lum * d[c]; continue; } }
       const h = ray(x, y, z, d[0], d[1], d[2], 60, false); if (!h) { if (d[1] > 0) sky++; continue; }
       const px = x + d[0] * h.t, py = y + d[1] * h.t, pz = z + d[2] * h.t, n = [...H.n], e = [0, 0, 0], al = h.b === 'g' ? dry(px, pz) ? [.26, .20, .15] : ground(pz) : ALB[h.b.kind] || DEF; direct(px, py, pz, n, e); if (pass) sample(px, py, pz, n, e);
       let lum = 0; for (let c = 0; c < 3; c++) { const r = e[c] * al[c] / Math.PI; E[c] += r; lum += r / 3; } for (let c = 0; c < 3; c++) D[c] += lum * d[c];

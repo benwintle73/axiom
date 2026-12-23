@@ -8,7 +8,7 @@ const BED = {
   b_school: { tunnel: [0, 700], fog: [0, 900], home: [0, 700], school: [1, 20000], roof: [0, 700], cab: [.4, 700] }, b_roof: { tunnel: [0, 700], fog: [0, 700], home: [0, 700], school: [0, 700], roof: [1, 20000], cab: [.12, 400] },
 };
 const LAYERS = ['m_still', 'm_pulse', 'm_fight', 'm_circle', 'm_roof1', 'm_roof2', 'm_roof3'], BAR = 2.56, PASS = 40.96;
-const CHIME = { x: 27.7, y: 2.4, z: 45.6 }, GATE = { x: -31.7, y: 1, z: 35.4 }, BOATS = [{ x: 6.2, y: .5, z: 34.6 }, { x: -24.8, y: .5, z: 40 }, { x: 25.6, y: .5, z: -34 }], PORCH = { x: 34, y: 2.2, z: -19.7 }, GUTTERS = [[-14.5, 50], [-14.5, 36], [-14.5, 22], [14.5, 50], [14.5, 36], [14.5, 22], [-14.5, -6], [-14.5, -21], [14.5, -6], [14.5, -21], [-34, 24], [34, 43], [34, -25]];
+const CHIME = { x: 27.7, y: 2.4, z: 45.6 }, GATE = { x: -30.36, y: 1, z: 35.4 }, BOATS = [{ x: 6.2, y: .5, z: 34.6 }, { x: -24.8, y: .5, z: 40 }, { x: 25.6, y: .5, z: -34 }], PORCH = { x: 34, y: 2.2, z: -19.7 }, GUTTERS = [[-14.5, 50], [-14.5, 36], [-14.5, 22], [14.5, 50], [14.5, 36], [14.5, 22], [-14.5, -6], [-14.5, -21], [14.5, -6], [14.5, -21], [-34, 24], [34, 43], [34, -25]];
 const SEA = [{ x: 60, y: -7.5, z: -70 }, { x: 22.5, y: -7.5, z: -85.3 }], TRIPS = [36, 84, 120]; // where the boat comes from; when the roof's music takes a step
 const WHO = { PIP: 'pip', LENA: 'lena', TEO: 'teo', RANA: 'rana', IDRIS: 'idris', ILSE: 'ilse', 'MR. OYELARAN': 'oyelaran', OKORO: 'okoro' }, SET = new Set(['d_one', 'd_two']), CRY = { lena: 1.5, rana: 1.4, idris: 1.5, ilse: 1.5, oyelaran: 1.3, teo: 1.2 };
 const M = { bus: 'music', vary: 0, send: 0 }, W = { bus: 'world', vary: .02, send: .25 }, H = { bus: 'weapons', group: 'clicker', vary: 0, send: .06 };

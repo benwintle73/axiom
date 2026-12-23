@@ -1,4 +1,5 @@
 // node tools/shot.mjs tools/dev/render/look.mjs [--q low]   fixed viewpoints + brightness of the picture (0..1, display values; lin = linear light)
+// chapter 2: node tools/shot.mjs tools/dev/render/look.mjs --chapter 2   (VIEWS2)
 // env: ONLY=a,b  PRE=name_  NOGUN=1 hides the weapon and the HUD   T=seconds of extra time before the shot
 export const VIEWS = {
   menu: [-1, -1, 25.5, 0], menu2: [-1, -1, 19.5, .08],
@@ -9,10 +10,14 @@ export const VIEWS = {
   hall: [4, 0, -157.5, 0], hallW: [4, 9, -160, .9], hallMid: [4, 0, -170, 0], hallBack: [4, 0, -184, 3.14],
   platS: [5, 0, -197.5, 0], platMid: [5, -5.6, -205, 0], radio: [5, -4, -216, .35], platBack: [5, -4.5, -219, 3.0],
 };
+export const VIEWS2 = {
+  menu2: [-1, -1.2, 57.5, 0], tunnel: [0, 1.4, 80, 0], mouth: [0, .5, 66, 0], lane: [0, 0, 56, 0], laneN: [0, 1.5, 30, 0], cross: [0, 2, 12, 0], east: [0, 4, 8, -1.57], west: [0, -6, 8, 1.57], south: [0, 1, -6, 3.14], water: [0, 1.2, 4, 0, -.6],
+  marrin: [1, -20, 13, 2], haddad: [1, 20, 42, -1.5], brandt: [1, 24, -12, -1], school: [1, 2, -26, 0], hall: [1, 2, -46.5, .2], inMarrin: [1, -36, 27.6, -.3], roofN: [4, 2, -76, 0], roofE: [4, 12, -86, -1.57], roofEdge: [4, 18.6, -85.5, -1.57, -.35], roofDown: [4, 18.9, -85.4, -1.3, -.75], roofW: [4, -17, -90, 1.57, -.3],
+};
 export default async ({ ev, shot }) => {
-  const only = process.env.ONLY?.split(',') || Object.keys(VIEWS), pre = process.env.PRE || 'render_', all = [];
+  const two = await ev(() => __G.chapter === 2), VW = two ? VIEWS2 : VIEWS, only = process.env.ONLY?.split(',') || Object.keys(VW), pre = process.env.PRE || 'render_', all = [];
   for (const k of only) {
-    const [st, x, z, y, pitch = 0] = VIEWS[k];
+    const [st, x, z, y, pitch = 0] = VW[k];
     await ev(([st, x, z, y, pitch, ng, extra]) => {
       const T = __G.test, G = __G; if (st < 0) { document.body.classList.remove('playing'); G.viewScene.visible = false; G.camera.position.set(x, 2.2, z); G.camera.rotation.set(.04, y, 0, 'YXZ'); G.camera.updateMatrixWorld(); T.render(extra > 0 ? Math.round(extra * 60) : 3); return; }
       T.start(st); G.player.god = true; T.pose(x, 0, z, y, pitch); T.step(.5 + extra); T.pose(x, 0, z, y, pitch); G.viewScene.visible = !ng; document.body.classList.add('playing'); for (const e of document.body.children) if (e.id !== 'view' && ng) e.style.visibility = 'hidden'; T.render(2); }, [st, x, z, y, pitch, !!process.env.NOGUN, +(process.env.T || 0)]);

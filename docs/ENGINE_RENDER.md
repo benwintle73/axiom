@@ -28,6 +28,20 @@ There are no three.js lights. `shader.js` hooks every MeshStandard and MeshPhysi
 
 **After changing `layout.boxes`, `layout.lights`, `layout.doors` or the tables in `lightdefs.js`, run `node tools/dev/render/bake_gi.mjs`** (about 45 s). If you forget, the game still runs, logs "GI bake is stale" and falls back to flat ambient. Values in `looks.js` need no bake.
 
+## Chapter 2: dawn and flood
+
+Everything here is switched on by `dawnOf(layout)` in `lightdefs.js`, which is null for chapter 1. The dawn shader is made from the night shader by text replacement at start-up, so chapter 1 keeps its exact shader strings and pixels. If a replacement no longer finds its place, the console says "dawn hook missing".
+
+- `dawn.js`: haze by direction with the sun in it, layered fog (even part, low layer, drifting banks; the same function lights the world, the water and the beacons), wet lines, light patterns under water, puddles, the sky disc, window lamps and machine lights as glows that carry through fog, the light grade, home lamps.
+- `water.js`: one sheet at `layout.water` with holes for `layout.dry`, and a lower one at y -8 round the roof. Rings are a small height field that follows the camera (320 cells over 28 m, 192 over 19 m on phones). It listens to feet, shots, shells, grenades, bodies and machines. For any other ring emit `water:ripple {x, z, r, a, wait}` (radius, height in metres, delay).
+- High mirrors the real scene in the water (planar mirror, cut at 40 m). Low has no mirror: it reads the sky, the sun and up to six glows from formulas.
+- Depth: water is drawn at renderOrder -5 and writes depth. Anything transparent that lies under water needs renderOrder -10 or lower. `userData.noMirror` keeps an object out of the mirror.
+- Fog per place is `fog` in `looks.js`; `zones.js` lets it breathe slowly. The camera and the mirror stop where the fog is closed.
+- `lamp:out {id}` with `marrin`, `haddad` or `brandt` puts out that home: its lamps, window, glow in the fog and half of its bounced light. `lamp:on {id}` or stage 0 brings it back. Nothing recompiles.
+- Daylight in rooms: lights named `dy*` stand just inside the glass, and the bake takes the windows from `WINDOWS` in `src/level/suburb/inside/shell.js`. Brightness is `day` per room in `bake_gi.mjs`.
+
+After changing boxes, lights, windows or doors of chapter 2 run `node tools/dev/render/bake_gi.mjs 2` (about two minutes). `look.mjs` and `budget.mjs` know both chapters (`--chapter 2`).
+
 ## Places
 
 Six places, one strong idea each: lobby (one cold shaft through the broken ceiling, fire through the front), avenue (burning wrecks under moonlight, amber haze at the end), arcade (skylight shaft, paper lanterns, red alarm), plaza (fires round the fountain), metro (failing strips, then red when the Reaper comes), platform (almost dark, one warm lamp by the radio).

@@ -81,7 +81,7 @@ export class FallenMission extends Mission {
   }
   roofTick(dt, G) {
     const F = this.flags, P = G.people, t = F.rt += dt, at = n => t >= n && t - dt < n; for (const p of P.list) if (p.kind !== 'scout' && p.state === 'idle') p.low += ((this.count() ? .85 : 0) - p.low) * Math.min(1, dt * 5);
-    if (at(20)) { this.spawn('r2'); this.line('r_drop'); } if (at(52)) this.spawn('r3'); if (at(94)) { this.spawn('r4'); this.line('r_last'); } if (at(108)) this.spawn('r5');
+    if (at(20)) { this.spawn('r2'); this.line('r_drop'); } if (at(38)) this.spawn('r1b'); if (at(54)) this.spawn('r3'); if (at(76)) this.spawn('r3b'); if (at(94)) { this.spawn('r4'); this.line('r_last'); } if (at(108)) this.spawn('r5');
     const next = TRIPS[F.trip], from = F.trip ? TRIPS[F.trip - 1] : 0; this.holding = F.trip < 3; if (this.holding) this.hold = Math.min(1, (t - from) / (next - from)); if (at(next - 14)) G.events.emit('boat:come', { trip: F.trip, t: 14 });
     // Button takes the whole fight away with it
     if (at(120)) { this.line('r_button'); const b = P.by.button; b.goal = [-19, -100]; b.altT = 4.6; b.lampT = 1; b.state = 'decoy'; G.events.emit('button:go', { p: b }); } if (at(125)) { this.line('r_follow'); P.by.button.goal = [-60, -190]; this.queue.length = 0; this.lured = true; for (const e of G.enemies.list) if (e.alive) e.lure ? e.lure(P.by.button) : e.stun?.(5, e.pos); G.events.emit('roof:lure', {}); }
