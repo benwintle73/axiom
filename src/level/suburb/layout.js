@@ -76,9 +76,12 @@ export const layout = {
   menuCam: [-1.2, 2, 57.5, 8],
   // sun: a pale disc low in the east, through fog. The render module owns this list
   lights: [
-    { id: 'sbSun', zone: 'suburb', type: 'moon', p: [112, 70, 40], t: [0, 0, 6], color: '#ffe9c8', key: true }, { id: 'rfSun', zone: 'roof', type: 'moon', p: [112, 70, -53], t: [0, 0, -87], color: '#ffe9c8', key: true },
+    { id: 'sbSun', zone: 'suburb', type: 'moon', p: [181, 76, 44], t: [0, 0, 6], color: '#ffdcac', I: 128000, o: 24, i: 23, r: 900, key: true }, { id: 'rfSun', zone: 'roof', type: 'moon', p: [181, 76, -49], t: [0, 0, -87], color: '#ffdcac', I: 128000, o: 15, i: 14, r: 900, key: true },
     { id: 'tnCamp', zone: 'tunnel', type: 'work', p: [3.4, 1.6, 82.6], t: [1.4, 0, 80], color: '#ffb066', I: 40, key: true }, { id: 'tnTube', zone: 'tunnel', type: 'strip', p: [0, 4.8, 74], t: [0, 0, 74], color: '#cfe6ff', I: 60, r: 18, flicker: 'fail' },
     { id: 'lmMarrin', zone: 'suburb', type: 'work', p: [-36.4, 2.2, 21.4], t: [-35, .6, 24], color: '#ffb066', I: 60, key: true }, { id: 'lmHaddad', zone: 'suburb', type: 'work', p: [32, 2.2, 45.6], t: [34, .6, 44], color: '#ffb066', I: 60, key: true }, { id: 'lmBrandt', zone: 'suburb', type: 'work', p: [32, 2.2, -26], t: [34, .6, -24], color: '#ffb066', I: 60, key: true },
+    { id: 'lmHaddadGarden', zone: 'suburb', type: 'work', p: [36.2, 2.4, 35.5], t: [35.8, .4, 34.6], color: '#ffb066', I: 60, o: 62, key: true },
+    // the lamp in the window of each home, as it falls outside on fog and water. dawn.js draws the glow that is seen from across the map
+    { id: 'wnMarrin', zone: 'suburb', type: 'glow', p: [-37.6, 1.6, 18.7], t: [-37.4, 1.1, 15], color: '#ffa552', I: 22, r: 13, vol: 1.6, key: true }, { id: 'wnHaddad', zone: 'suburb', type: 'glow', p: [27.7, 1.6, 46.3], t: [24, 1.1, 46], color: '#ffa552', I: 22, r: 13, vol: 1.6, key: true }, { id: 'wnBrandt', zone: 'suburb', type: 'glow', p: [30.6, 1.6, -19.7], t: [30.6, 1.1, -16], color: '#ffa552', I: 16, r: 13, vol: 1.6, key: true },
     { id: 'scA', zone: 'suburb', type: 'work', p: [-6, 3.2, -48], t: [-8, 0, -52], color: '#ffb877', I: 70, key: true }, { id: 'scB', zone: 'suburb', type: 'work', p: [6, 3.2, -54], t: [8, 0, -52], color: '#ffb877', I: 70, key: true }, { id: 'scDoor', zone: 'suburb', type: 'glow', p: [0, 3.2, -43.5], t: [0, 0, -40], color: '#ffc27a', I: 40, r: 16 },
     { id: 'cabLow', zone: 'suburb', type: 'strip', p: [0, 2.92, -62.2], t: [0, 0, -62.2], color: '#e8f4ff', len: 1.2 }, { id: 'cabTop', zone: 'roof', type: 'strip', p: [0, 2.92, -68.2], t: [0, 0, -68.2], color: '#e8f4ff', len: 1.2 },
     { id: 'rfLamp', zone: 'roof', type: 'work', p: [17.4, 3, -85.5], t: [18, 0, -85.5], color: '#ffb066', I: 60, key: true },
