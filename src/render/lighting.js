@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createUniforms, installHook } from './shader.js';
-import { gridsOf, keyDir, keyOf, dawnOf } from './lightdefs.js';
+import { gridsOf, keyDir, keyOf, dawnOf, metroOf } from './lightdefs.js';
 import { createLightSet } from './lightset.js';
 import { createEnvironments } from './environments.js';
 import { createSky, makeNoise } from './sky.js';
@@ -14,22 +14,22 @@ import { Governor, TIERS } from './quality.js';
 // Frame: zone looks -> dynamic shadow tiles -> floor mirror (polished floors indoors) -> world (HDR, MSAA) -> fog light + AO -> viewmodel -> bloom -> grade. See docs/ENGINE_RENDER.md.
 export async function createLighting(G) {
   const { renderer: R, scene, viewScene, layout } = G, grids = gridsOf(layout); R.toneMapping = THREE.NoToneMapping; R.shadowMap.enabled = false; R.info.autoReset = false; R.setPixelRatio(1); R.setClearColor(0x000000, 0);
-  const U = createUniforms(), dawn = dawnOf(layout), haze = dawn && hazeDawn(keyDir(dawn.key)); if (dawn) dawnUniforms(U); const adopt = haze ? installHook(U, grids, haze, layout) : installHook(U, grids); U.uNoise.value = makeNoise(); scene.fog = new THREE.FogExp2(0x4a4652, .006); scene.background = null; viewScene.background = null; { const k = keyDir(keyOf(layout)), h = Math.hypot(k[0], k[2]); U.uKeyD.value.fromArray(k); U.uHzK.value.x = k[0] / h; U.uHzK.value.y = k[2] / h; }
+  const U = createUniforms(), dawn = dawnOf(layout), haze = dawn && hazeDawn(keyDir(dawn.key)); if (dawn) dawnUniforms(U); const M = metroOf(layout) ? await import('./metro.js') : null; if (M) M.metroUniforms(U); const adopt = haze ? installHook(U, grids, haze, layout) : installHook(U, grids, null, null, M?.edits); U.uNoise.value = makeNoise(); scene.fog = new THREE.FogExp2(0x4a4652, .006); scene.background = null; viewScene.background = null; { const k = keyDir(keyOf(layout)), h = Math.hypot(k[0], k[2]); U.uKeyD.value.fromArray(k); U.uHzK.value.x = k[0] / h; U.uHzK.value.y = k[2] / h; }
   // everything the level built is static world; the floor is the only thing that can mirror or hold water
   const lvl = G.level.group; lvl.traverse(o => { for (const m of [].concat(o.material || [])) m.userData.swStatic = true; });
   const grounds = []; for (const g of [].concat(G.level.ground || [])) g.traverse(o => { if (o.isMesh) grounds.push(o); }); // one mesh, several, or a group
   for (const g of grounds) g.material.userData.swKind = 'ground';
-  const set = await createLightSet(G, U, grids), sky = dawn ? createDawnSky(G, U, haze) : createSky(G, U), fix = createFixtures(G, U, set.L), refl = createReflection(G, U), post = createPost(G, U, grids, dawn);
+  const set = await createLightSet(G, U, grids, M), sky = dawn ? createDawnSky(G, U, haze) : createSky(G, U), fix = createFixtures(G, U, set.L), refl = createReflection(G, U), post = createPost(G, U, grids, dawn, M?.edits), metro = M && M.createMetro(G, U, set, grids, set.own, post);
   // chapter 2: the flood, the lights that are seen through the fog, and nothing drawn that the fog has swallowed
   const water = dawn && createWater(G, U, grids, haze), beacons = dawn && createBeacons(G, U, set.L.filter(l => l.id.startsWith('wn')).map(l => { const home = HOMES.findIndex(h => l.id.toLowerCase().includes(h)), h = layout.homes[HOMES[home]]; return { p: l.p, dir: l.dir, home, c: [h.x, h.z], k: l.id === 'wnBrandt' ? .8 : 1 }; }));
   if (dawn) createLamps(G, U, set.L); if (dawn) { G.camera.far = 66; G.camera.updateProjectionMatrix(); refl.far = 40; refl.track(lvl); refl.hide.push(water.top, water.low); }
   const wet = G.chapter === 1 && !G.mobile; if (wet) { refl.far = 75; refl.track(lvl); } // desktop: wet streets
-  refl.uMir = fix.uMir; adopt(scene); adopt(viewScene); refl.hide.push(...grounds); refl.slim(lvl); const zones = createZones(G, U, { set, sky });
-  set.setWrap((g, fn) => { const undo = zones.showGroup(g); try { fn(); } finally { undo(); } }); G.camera.updateMatrixWorld(); zones.update(0, true); set.update(0, 0); fix.update();
+  refl.uMir = fix.uMir; adopt(scene); adopt(viewScene); refl.hide.push(...grounds); refl.slim(lvl); const zones = createZones(G, U, { set, sky, metro }); if (metro) { refl.hide.push(metro.motes); refl.far = 26; const small = /_(dark|dial|print|pane|outline|concrete|rust|rubber|cloth|wood|fan|bed|lume|leaf|gloss|steel|wash|washp|pglass)$|lever|^bore_(verd|globe|tile)/; lvl.traverse(m => { if (m.isMesh && small.test(m.name) && !refl.hide.includes(m)) refl.extra.push(m); }); refl.track(lvl); } // extra: left out of the floor only on a phone and on medium
+  set.setWrap((g, fn) => { const undo = zones.showGroup(g); try { fn(); } finally { undo(); } }); G.camera.updateMatrixWorld(); metro?.before(0, true); zones.update(0, true); set.update(0, 0); fix.update();
   // reflections for metal: every place is captured once, prefiltered, and cross-faded at run time
-  const env = createEnvironments(G, U, { hide: dawn ? [fix.halo, fix.flame, beacons.mesh] : [fix.halo, fix.flame], zones, set, refresh() { set.update(0, 0); fix.update(); } });
+  const env = createEnvironments(G, U, { metro, hide: dawn ? [fix.halo, fix.flame, beacons.mesh] : [fix.halo, fix.flame], zones, set, refresh() { metro?.before(0, true); set.update(0, 0); fix.update(); } });
   let Wd = innerWidth, Hd = innerHeight, tier = 'high', scale = 1, first = true, calls = 0, tris = 0, exp = 1.42;
-  function apply(t, s) { tier = t; scale = s; const q = TIERS[t]; U.uTier.value.set(q.lights, q.sh, 0, 0); set.setDyn(q.dyn); U.uWetK.value = wet && q.refl > 0 ? 1 : 0; post.cfg.ao = q.ao; post.cfg.vol = q.vol; post.cfg.volRes = q.volRes; sized(); }
+  function apply(t, s) { tier = t; scale = s; const q = TIERS[t]; refl.full = !G.mobile && q.refl >= .5; if (metro) refl.far = refl.full ? 60 : 26; U.uTier.value.set(q.lights, q.sh, 0, 0); set.setDyn(q.dyn); U.uWetK.value = wet && q.refl > 0 ? 1 : 0; post.cfg.ao = q.ao; post.cfg.vol = q.vol; post.cfg.volRes = q.volRes; sized(); }
   function sized() { const q = TIERS[tier], cap = Math.min(1, Math.sqrt(q.maxPx / (Wd * Hd))), k = scale * q.scale * cap; post.resize(Wd, Hd, k, q.samples); const [w, h] = post.size; refl.resize(w, h, q.refl || .05); }
   const gov = new Governor(R.getContext(), apply, G.mobile), inv = new THREE.Matrix4(), v = new THREE.Vector3(); G.events.on('settings', e => { if (e.key === 'quality') gov.set(G.settings.quality); });
   // the Hesitation: in within a tenth of a second, held, and out over half a second
@@ -41,10 +41,10 @@ export async function createLighting(G) {
   }
   function render(dt) {
     U.uTime.value = (U.uTime.value + dt) % 3600; if (dawn) U.lamps(dt); const t = U.uTime.value, C = G.camera, F = post.fin.uniforms; calls = tris = 0; R.info.reset(); gov.begin();
-    C.updateMatrixWorld(); set.update(dt, t); const cut = zones.update(dt, first); if (dawn) { beacons.update(zones.zone.id === 'roof' ? 'roof' : true); water.update(dt, zones.zone.id, beacons); refl.uMir2 = beacons.uMir; refl.y = zones.zone.id === 'suburb' ? layout.water : zones.zone.id === 'roof' ? LOW_WATER : 0; } set.work(); sky.update(dt); fix.update(); set.viewRig(dt || .016, first || cut, zones.eye); env.update(dt, first || cut);
-    exp += (zones.eye.exp - exp) * (first || cut ? 1 : 1 - Math.exp(-2.5 * dt)); F.uExp.value = exp; hes.t += dt; hes.k = hes.t > hes.dur + .5 ? 0 : Math.min(1, hes.t / .09) * Math.min(1, Math.max(0, (hes.dur + .5 - hes.t) / .5)); F.uHes.value = hes.k * hes.k * (3 - 2 * hes.k);
+    C.updateMatrixWorld(); metro?.before(dt, first); set.update(dt, t); const cut = zones.update(dt, first); if (dawn) { beacons.update(zones.zone.id === 'roof' ? 'roof' : true); water.update(dt, zones.zone.id, beacons); refl.uMir2 = beacons.uMir; refl.y = zones.zone.id === 'suburb' ? layout.water : zones.zone.id === 'roof' ? LOW_WATER : 0; } set.work(); sky.update(dt); fix.update(); set.viewRig(dt || .016, first || cut, zones.eye); metro?.after(dt, first || cut, zones.eye); env.update(dt, first || cut);
+    exp += (zones.eye.exp - exp) * (first || cut ? 1 : 1 - Math.exp(-(metro ? metro.adapt(zones.eye.exp > exp) : 2.5) * dt)); F.uExp.value = exp; hes.t += dt; hes.k = hes.t > hes.dur + .5 ? 0 : Math.min(1, hes.t / .09) * Math.min(1, Math.max(0, (hes.dur + .5 - hes.t) / .5)); F.uHes.value = hes.k * hes.k * (3 - 2 * hes.k);
     { const w = set.wash, k = w.t > 0 ? w.k * (w.t / w.d) ** 2 * .7 : 0; F.uWash.value.set(w.c.r * k, w.c.g * k, w.c.b * k); } shimmer();
-    U.uVM.value = 0; set.dynamicShadows(dt || .016); refl.render(TIERS[tier].refl > 0 && (zones.mirror || zones.lock));
+    U.uVM.value = 0; set.dynamicShadows(dt || .016); if (metro?.shadow) set.headShadow(metro.cam, dt || .016); refl.render(TIERS[tier].refl > 0 && (zones.mirror || zones.lock));
     U.uToWorld.value.copy(C.matrixWorld); R.setRenderTarget(post.world); R.render(scene, C); post.effects();
     // the viewmodel lives in its own space: place it in the world so fog, GI, flashes and lights agree
     U.uVM.value = 1; const V = G.viewCamera; V.updateMatrixWorld(); U.uToWorld.value.multiplyMatrices(C.matrixWorld, inv.copy(V.matrixWorldInverse)).multiply(V.matrixWorld); R.setRenderTarget(post.view); R.render(viewScene, V); U.uVM.value = 0;
@@ -55,6 +55,7 @@ export async function createLighting(G) {
   async function warmup(progress = () => {}) {
     const T0 = performance.now(), tick = () => new Promise(r => setTimeout(r, 0)), log = {}; let t0 = T0; const mark = k => { const t = performance.now(); log[k] = Math.round(t - t0); t0 = t; };
     let spawned = false; try { if (!G.enemies.list.length) { G.enemies.spawn({ pos: [layout.start.p[0], 0, layout.start.p[2] - 2], yaw: 0, squad: 'warm', mode: 'guard' }); spawned = true; } } catch (e) { console.log('warmup: enemy spawn skipped', e.message); }
+    if (metro && !set.actors.length) scene.traverse(m => { if (m.isMesh && !refl.hide.includes(m) && !refl.extra.includes(m) && (/^enemy_(beam|ghost)$|^air_motes$/.test(m.name) || !m.name && m.material.transparent)) refl.extra.push(m); });
     if (!set.actors.length) for (const e of G.enemies.pool || []) { const [a, b] = e.body?.lods || []; if (a && b) a.forEach((m, i) => { set.actors.push([m, m.geometry, b[i].geometry]); refl.lod.push([m, m.geometry, b[i].geometry]); }); }
     adopt(scene); adopt(viewScene); const undo = [], force = () => { for (const s of [scene, viewScene]) s.traverse(o => { const v = o.visible, f = o.frustumCulled; undo.push(() => { o.visible = v; o.frustumCulled = f; }); o.visible = true; o.frustumCulled = false; }); };
     const seen = new Set(), jobs = []; for (const [s, c] of [[scene, G.camera], [viewScene, G.viewCamera]]) s.traverse(o => { if (!o.material) return; const k = [].concat(o.material).map(m => m.uuid).join() + (o.isInstancedMesh ? 'i' : '') + (o.isSkinnedMesh ? 's' : '') + (o.instanceColor ? 'c' : ''); if (!seen.has(k)) { seen.add(k); jobs.push([o, c, s]); } });
@@ -69,6 +70,6 @@ export async function createLighting(G) {
     log.total = Math.round(performance.now() - T0); log.materials = jobs.length; log.programs = R.info.programs.length; api.warm = log;
   }
   gov.set(G.settings.quality); first = true;
-  const api = { render, warmup, resize(w, h) { Wd = w; Hd = h; R.setSize(w, h, false); sized(); }, flash: set.flash, setQuality: q => gov.set(q), ambientAt: set.ambientAt, blast: sky.blast, stats: () => `${post.size[0]}x${post.size[1]} ${Math.round(scale * TIERS[tier].scale * 100)}% ${gov.auto ? 'auto:' : ''}${tier}  ${calls} draws  ${(tris / 1e6).toFixed(2)}M tris${gov.gpu ? '  gpu ' + gov.gpu.toFixed(1) + ' ms' : ''}`, U, set, post, gov, refl, sky, zones, env, fix, water, beacons, async rebake() { set.rebake(); await env.capture(); } };
+  const api = { render, warmup, resize(w, h) { Wd = w; Hd = h; R.setSize(w, h, false); sized(); }, flash: set.flash, setQuality: q => gov.set(q), ambientAt: set.ambientAt, blast: sky.blast, stats: () => `${post.size[0]}x${post.size[1]} ${Math.round(scale * TIERS[tier].scale * 100)}% ${gov.auto ? 'auto:' : ''}${tier}  ${calls} draws  ${(tris / 1e6).toFixed(2)}M tris${gov.gpu ? '  gpu ' + gov.gpu.toFixed(1) + ' ms' : ''}`, U, set, post, gov, refl, sky, zones, env, fix, water, beacons, ...(metro ? { metro, lamp: metro.lamp, level: metro.level } : {}), async rebake() { set.rebake(); await env.capture(); } };
   return api;
 }

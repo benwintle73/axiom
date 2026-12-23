@@ -16,12 +16,16 @@ export const LOOKS = {
   tunnel: look({ amb: [.29, .335, .35], fog: [.006, .010, .3, 1.2], room: [.085, .11, .12], vol: 1.3, exp: 1.65, rim: [.6, .66, .68], fill: [.42, .48, .5] }),
   suburb: look({ sky: [.92, 1.08, 1.12], amb: [.10, .125, .135], out: 1, fog: [.018, .044, .20, 1.2], room: [.10, .095, .085], vol: 1, exp: 1.12, rim: [.95, .92, .85], fill: [.55, .62, .64], key: [1.25, .92, .55], far: .8 }),
   roof: look({ sky: [.95, 1.08, 1.12], amb: [.10, .125, .135], out: 1, fog: [.013, .046, .19, 1.2], room: [.10, .095, .085], vol: 1, exp: 1.12, rim: [.95, .92, .85], fill: [.55, .62, .64], key: [1.35, .98, .58], far: .8 }),
-  // chapter 3: the metro. Stand-ins until the render module has made them
-  line: look({ amb: [.10, .14, .17], fog: [.008, .008, .3, 1.2], room: [.03, .042, .055], vol: 2, exp: 1.7 }), works: look({ amb: [.13, .16, .18], fog: [.004, .005, .3, 1.2], room: [.05, .05, .05], vol: 1.8, exp: 1.6 }), terminus: look({ amb: [.13, .16, .18], gloss: .6, fog: [.004, .005, .3, 1.2], room: [.045, .05, .055], vol: 1.8, exp: 1.6 }),
+  // chapter 3: the metro with its power off. Dark, but shapes stand out against a cold haze and every surface keeps a little light. Lit: see LIT
+  line: look({ amb: [.105, .150, .185], gloss: .35, fog: [.010, .012, .35, 1.3], room: [.018, .029, .040], vol: 2.6, exp: 1.85, rim: [.16, .23, .30], fill: [.17, .22, .27] }), works: look({ amb: [.100, .142, .172], gloss: .25, fog: [.0065, .009, .3, 1.3], room: [.018, .028, .038], vol: 2.2, exp: 1.85, rim: [.16, .22, .28], fill: [.17, .22, .27] }), terminus: look({ amb: [.098, .142, .172], gloss: .55, fog: [.0058, .008, .3, 1.3], room: [.017, .028, .038], vol: 2.2, exp: 1.85, rim: [.16, .22, .28], fill: [.17, .22, .27] }),
   // prologue: a hospital at night in a power cut. Snow light on the ward, green exit signs, the orange of hot metal, a red lamp
   ward: look({ amb: [.13, .165, .22], gloss: .3, fog: [.003, .003, .3, 1.2], room: [.05, .062, .085], vol: 1.4, exp: 1.6 }), corridor: look({ amb: [.09, .125, .125], gloss: .5, fog: [.005, .005, .3, 1.2], room: [.03, .046, .042], vol: 1.8, exp: 1.65 }),
   kitchen: look({ amb: [.15, .115, .09], fog: [.010, .010, .3, 1.2], room: [.07, .044, .026], vol: 2.2, exp: 1.6 }), plant: look({ amb: [.115, .125, .14], fog: [.005, .006, .3, 1.2], room: [.045, .04, .038], vol: 2, exp: 1.65 }),
   platform: look({ amb: [.12, .17, .205], gloss: .7, fog: [.006, .008, .3, 1.2], room: [.032, .046, .062], vol: 1.8, exp: 1.7, rim: [.4, .5, .6], fill: [.36, .44, .54] }),
+};
+// chapter 3 with the lamps on: gold light, green shade. `sky` is the light a lit room gives to whatever sees it (per probe, so a dark platform next to it stays dark)
+export const LIT = {
+  line: look({ amb: [.085, .115, .125], sky: [.15, .15, .11], gloss: .35, fog: [.008, .010, .35, 1.25], room: [.040, .036, .026], vol: 1.9, exp: 1.45, rim: [.62, .54, .40], fill: [.40, .42, .38] }), works: look({ amb: [.075, .100, .100], sky: [.17, .16, .11], gloss: .25, fog: [.005, .006, .3, 1.25], room: [.036, .031, .020], vol: .9, exp: 1.35, rim: [.70, .58, .40], fill: [.42, .43, .38] }), terminus: look({ amb: [.085, .120, .115], sky: [.20, .23, .19], gloss: .55, fog: [.0038, .004, .3, 1.25], room: [.022, .026, .021], vol: .5, exp: 1.24, rim: [.72, .62, .46], fill: [.42, .45, .40] }),
 };
 // The sky of each group. z zenith, h horizon, g glow low towards the fires, r rose above it, dark/lit smoke deck, k sharpness and height of the glow
 export const SKIES = {

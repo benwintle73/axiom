@@ -5,7 +5,7 @@ import { LOOKS, LOWFOG, SKIES, POOL, mixLook } from './looks.js';
 // Zones joined by a doorway are loaded together (side A / side B in the shader), so walking through changes nothing but a gentle exposure drift.
 // Moving to another group happens in a closed cab: shadow maps are redrawn over the next frames and the looks blend while it hums.
 const smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-export function createZones(G, U, { set, sky }) {
+export function createZones(G, U, { set, sky, metro }) {
   const { layout } = G, dawn = dawnOf(layout), wv = x => .5 + .5 * Math.sin(x), puff = [0, 0, 0, 0], inside = p => layout.dry.some(d => p.x > d.x0 && p.x < d.x1 && p.z > d.z0 && p.z < d.z1), groups = set.groups, objs = {}, outdoor = id => !layout.zones.find(z => z.id === id).indoor;
   G.level.group.traverse(o => { const m = /^zone_([a-z]+)/.exec(o.name); if (m) (objs[m[1]] ||= []).push(o); });
   const two = ['uSkyC', 'uAmbC', 'uMixC', 'uRoomC', 'uFogC'].map(k => U[k].value), fr = new THREE.Frustum(), m4 = new THREE.Matrix4(), box = new THREE.Box3(), clone = l => mixLook(l, l, 0);
@@ -27,7 +27,7 @@ export function createZones(G, U, { set, sky }) {
       const cam = G.camera, p = cam.position, z = api._z = zoneOf(p), gi = Math.max(0, groups.findIndex(g => g.zones.includes(z.id))), g = groups[gi], A = g.zones[0], B = g.zones[1]; let cut = false;
       if (gi !== cur) { cut = !soft || first; if (!cut) { mixLook(eye, eye, 0, old[0]); mixLook(eye, eye, 0, old[1]); } fade = cut ? 1 : 0; cur = gi; U.uSplit.value = g.split; const w = POOL[A]; if (w) U.uPool.value.fromArray(w); else U.uPool.value.w = 0; set.setGroup(gi, cut, p); }
       soft = false; fade = Math.min(1, fade + dt / 2.4);
-      const a = LOOKS[A], b = B ? LOOKS[B] : a, f = fade * fade * (3 - 2 * fade), la = f < 1 ? mixLook(old[0], a, f, tA) : a, lb = f < 1 ? mixLook(old[1], b, f, tB) : b; write(la, 0); write(lb, 1);
+      const a = metro ? metro.look(A) : LOOKS[A], b = B ? metro ? metro.look(B) : LOOKS[B] : a, f = fade * fade * (3 - 2 * fade), la = f < 1 ? mixLook(old[0], a, f, tA) : a, lb = f < 1 ? mixLook(old[1], b, f, tB) : b; write(la, 0); write(lb, 1);
       mixLook(la, lb, B ? smooth(2.2, -2.2, p.z - g.split) : 0, eye);
       const src = B && outdoor(B) ? lb : la, live = set.glow; for (let k = 0; k < 3; k++) key[k] = src.key[k] * live; U.uKeyC.value.set(key[0], key[1], key[2], eye.far); palette(g); set.setBase(z.indoor ? .32 : .4);
       // the other side of the doorway is drawn only when the door is open and its frame is in view
