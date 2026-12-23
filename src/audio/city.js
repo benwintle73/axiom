@@ -91,6 +91,7 @@ export const city = {
     on('ride:start', p => { A.cabV = A.play('cab_shut', w); A.lift = p.lift; }); on('ride:move', () => { A.cabV = null; A.play(A.lift ? 'lift_run' : 'cab_run', w); }); on('ride:stop', () => A.play('cab_open', w));
     on('door:start', p => p.id === 'shutter' && A.play('shutter_start', { pos: A.at(p.pos), ref: 8, max: 70, vary: 0, occ: false, send: .3 }));
     on('door:open', p => { const s = p.id === 'shutter'; A.play(s ? 'shutter_up' : 'cab_open', { pos: A.at(p.pos), ref: s ? 10 : 9, max: 80, vary: 0, occ: false, send: .3 }); if (p.id === 'ave' || p.id === 'pla') A.play('st_clear', { ...m, delay: A.toBeat(.2) }); });
+    on('sky:blast', ({ delay = 2, intensity: k = .7 }) => { if (A.out > .5 && !A.story && A.hush > .5) A.play('boom_far', { bus: 'ambience', send: 0, gain: .5 + k * .7, pan: rnd(-.5, .5), vary: .12, delay }); }); // light first, then the sound
     on('axiom:adapt', () => A.play('st_adapt', { ...m, gain: 1 })); on('axiom:forget', () => A.play('st_forget', m)); // it is always polite about it
   },
   // the two cinematics. The world is silent under them; what is heard is placed by hand

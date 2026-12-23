@@ -20,6 +20,7 @@ export class Mission {
   later(t, f) { this.timers.push({ t, f }); }
   enter(i) {
     this.stage = i; this.timers = []; this.queue = []; this.st = 0; this.flags = {}; this.hold = 0; this.holding = false; this.useT = 0; this.prompt = null; const G = this.G; G.enemies.clear(); G.events.emit('mission:stage', { stage: i, stages: this.CP.length });
+    this.tries = this.respawning ? (this.tries || 0) + 1 : 0; this.ease = Math.max(.5, .82 ** this.tries);
     if (i === 0 || this.respawning || G.TEST && this.jump) { G.player.spawn(this.CP[i][0], this.CP[i][1] * T); G.player.crouchToggle = false; if (this.respawning) { G.weapons.refill?.(); G.player.safeT = G.time.t + 2.5; } } this.respawning = false; this.going = this.arrive = null; this.begin(i, G);
   }
   // hold E for t seconds inside r metres of p; returns true once

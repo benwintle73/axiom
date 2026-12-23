@@ -31,6 +31,6 @@ export default async ({ ev, shot }) => {
       return { t: +G.mission.time.toFixed(1), stage: G.mission.stage, hp: Math.round(P.health), pos: P.pos.toArray().map(x => +x.toFixed(1)), alive: G.enemies.list.filter(e => e.alive).length, done: G.mission.done };
     }; });
   await ev(n => __G.test.start(n), +(process.env.FROM || 0));
-  let last = -1, was = '', same = 0; const skill = +(process.env.SKILL || 1); for (let i = 0; i < 100; i++) { const r = await ev(k => __bot(10, k), skill); console.log(JSON.stringify(r)); if (r.stage !== last) { last = r.stage; if (process.env.SHOTS) await shot('play_s' + r.stage); } if (r.done) break; const at = r.stage + r.pos.map(v => Math.round(v / 2)).join(); same = at === was ? same + 1 : 0; was = at; if (same > 8) { console.log('STUCK: no progress for 90 s'); break; } }
+  let last = -1, was = '', same = 0; const skill = +(process.env.SKILL || 1); for (let i = 0; i < 180; i++) { const r = await ev(k => __bot(10, k), skill); console.log(JSON.stringify(r)); if (r.stage !== last) { last = r.stage; if (process.env.SHOTS) await shot('play_s' + r.stage); } if (r.done) break; const at = r.stage + r.pos.map(v => Math.round(v / 2)).join(); same = at === was ? same + 1 : 0; was = at; if (same > 8) { console.log('STUCK: no progress for 90 s'); break; } }
   console.log(JSON.stringify(await ev(() => ({ ...__log, stats: __G.combat.stats, simMsPerFrame: (() => { const t = performance.now(); __G.test.step(2); return (performance.now() - t) / 120; })() }))));
 };

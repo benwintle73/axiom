@@ -6,7 +6,7 @@ export class Axiom {
     this.G = G; this.mind = new Mind({ onAdapt: a => G.events.emit('axiom:adapt', a), onForget: a => G.events.emit('axiom:forget', a) }); this.mark = null;
     G.events.on('enemy:hit', p => { if (p.killed && (p.enemy.role0 || p.enemy.kind) !== 'scout') this.mind.kill({ dist: p.dist, part: p.part, by: p.enemy.stunT > 0 ? 'explosive' : 'gun' }); });
     G.events.on('mission:checkpoint', () => { this.mark = this.mind.save(); }); G.events.on('mission:respawn', () => { if (this.mark) this.mind.load(this.mark); }); // dying teaches it nothing
-    G.events.on('mission:stage', p => { if (p.stage === 0) { this.mind.reset(); this.mark = this.mind.save(); } });
+    G.events.on('mission:stage', p => { this.mind.T.maxLevel = p.stage < 2 ? 1 : 2; /* chapter 1: it is only beginning to learn */ if (p.stage === 0) { this.mind.reset(); this.mark = this.mind.save(); } });
   }
   level(id) { return this.mind.level(id); }
   // o: a spawn order. mods are read by the enemies module: shield/plate/spread/sweep/flush/keep, each 0..3
