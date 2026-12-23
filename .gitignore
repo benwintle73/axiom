@@ -1,4 +1,5 @@
-node_modules/
-shots/
-reference/
 __pycache__/
+node_modules/
+reference/
+shots/
+tools/**/__pycache__/
