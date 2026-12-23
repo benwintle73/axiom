@@ -19,7 +19,12 @@ export class Pad {
     addEventListener('mousemove', e => { if (this.on && !G.input.locked && Math.hypot(e.movementX, e.movementY) > 6) this.leave(); });
     const out = () => { if (this.on && G.input.locked && !document.pointerLockElement) this.pause(); }; addEventListener('blur', () => G.mobile || out()); document.addEventListener('visibilitychange', () => document.hidden && out());
     G.events.on('weapon:fire', () => { const big = /BREAKER/i.test(G.weapons.hud().name); big ? this.rumble(170, 1, .8) : this.rumble(45, .35, .55); });
-    G.events.on('hesitate', () => this.rumble(260, .2, .7)); G.events.on('emp:burst', () => this.rumble(220, .9, .5)); G.events.on('player:damage', e => this.rumble(140, clamp((e.amount || 10) / 26, .35, 1), .3)); G.events.on('player:land', () => this.rumble(60, .25, 0)); G.events.on('player:death', () => { this.rumble(500, 1, .6); this.sprint = false; });
+    G.events.on('hesitate', () => this.rumble(260, .2, .7)); G.events.on('emp:burst', () => this.rumble(220, .9, .5)); G.events.on('player:damage', e => this.rumble(140, clamp((e.amount || 10) / 26, .35, 1), .3)); G.events.on('player:land', () => this.rumble(60, .25, 0));
+    // the machines are felt before they are seen: a Reaper's tread grows as it comes, and each of its moves has its own beat
+    const by = (p, far) => { const q = G.player.pos, k = 1 - Math.hypot(p.x - q.x, p.z - q.z) / far; return k > 0 ? k * k * (3 - 2 * k) : 0; };
+    G.events.on('enemy:step', e => { if (!e.heavy) return; const k = by(e.pos, 30); if (k > .03) this.rumble(110, .12 + .75 * k, .15 * k); });
+    G.events.on('reaper:slam', e => { const k = by(e.pos, 20); if (k > 0) this.rumble(320, k, .5 * k); }); G.events.on('reaper:charge', e => { const k = by(e.enemy.pos, 60); if (k > 0) this.rumble((e.t || 1.2) * 1000, 0, .15 + .3 * k); }); G.events.on('reaper:fire', e => this.rumble(260, .5 + .5 * by(e.pos, 50), .6));
+    G.events.on('hunter:land', e => { const k = by(e.pos, 9); if (k > .1) this.rumble(90, .5 * k, .2); }); G.events.on('player:dodge', () => this.rumble(70, 0, .35)); G.events.on('sky:blast', e => setTimeout(() => this.rumble(420, .28 * (e.intensity ?? .5), .06), (e.delay || 0) * 1000)); G.events.on('player:death', () => { this.rumble(500, 1, .6); this.sprint = false; });
     G.events.on('mission:complete', () => { this.free(); if (this.on) { G.input.locked = false; setTimeout(() => this.focus(document.querySelector('#next:not([hidden])') || document.querySelector('#again')), 60); } });
   }
   pad() { let best = null; for (const p of navigator.getGamepads?.() || []) if (p?.connected && p.buttons.length > 9 && (!best || p.timestamp > best.timestamp)) best = p; return best; }
@@ -46,8 +51,9 @@ export class Pad {
     if (hit(10)) this.sprint = !this.sprint; if (-ly < .5 || dn[6]) this.sprint = false; this.key('ShiftLeft', this.sprint);
     const use = !!G.mission.prompt?.startsWith('Hold'); this.key('Mouse0', dn[7]); this.key('Mouse2', dn[6]); this.key('KeyQ', dn[5]); this.key('KeyG', dn[4]); this.key('KeyE', dn[2] && use); if (!use && hit(2)) this.key('KeyR', true); else if (!dn[2]) this.key('KeyR', false);
     this.key('Space', dn[0]); this.key('KeyC', dn[1]); this.key('KeyF', dn[12]); this.key('Swap', dn[3]);
+    G.assist.pad(dt, rm > 0 || lm > 0);
     if (rm) { // fine control near the middle, and an extra push when the stick is held right over
-      this.hot = rm > .94 && !dn[6] ? Math.min(1, this.hot + dt * 3) : 0; const c = rm * rm * .75 + rm * .25, k = c / rm * G.settings.stick * (G.assist.see ? .55 : 1) * dt / (.0021 * G.settings.sens); I.look(rx * k * TURN * (1 + this.hot * .55), ry * k * TILT);
+      this.hot = rm > .94 && !dn[6] ? Math.min(1, this.hot + dt * 3) : 0; const c = rm * rm * .75 + rm * .25, k = c / rm * G.settings.stick * G.assist.slow * dt / (.0021 * G.settings.sens); I.look(rx * k * TURN * (1 + this.hot * .55), ry * k * TILT);
     } else this.hot = 0;
   }
   focus(e) { document.querySelectorAll('.pf').forEach(x => x.classList.remove('pf')); if (!e) return; e.classList.add('pf'); e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest' }); this.cur = e; }

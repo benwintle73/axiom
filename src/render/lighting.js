@@ -23,12 +23,13 @@ export async function createLighting(G) {
   // chapter 2: the flood, the lights that are seen through the fog, and nothing drawn that the fog has swallowed
   const water = dawn && createWater(G, U, grids, haze), beacons = dawn && createBeacons(G, U, set.L.filter(l => l.id.startsWith('wn')).map(l => { const home = HOMES.findIndex(h => l.id.toLowerCase().includes(h)), h = layout.homes[HOMES[home]]; return { p: l.p, dir: l.dir, home, c: [h.x, h.z], k: l.id === 'wnBrandt' ? .8 : 1 }; }));
   if (dawn) createLamps(G, U, set.L); if (dawn) { G.camera.far = 66; G.camera.updateProjectionMatrix(); refl.far = 40; refl.track(lvl); refl.hide.push(water.top, water.low); }
+  const wet = G.chapter === 1 && !G.mobile; if (wet) { refl.far = 75; refl.track(lvl); } // desktop: wet streets
   refl.uMir = fix.uMir; adopt(scene); adopt(viewScene); refl.hide.push(...grounds); refl.slim(lvl); const zones = createZones(G, U, { set, sky });
   set.setWrap((g, fn) => { const undo = zones.showGroup(g); try { fn(); } finally { undo(); } }); G.camera.updateMatrixWorld(); zones.update(0, true); set.update(0, 0); fix.update();
   // reflections for metal: every place is captured once, prefiltered, and cross-faded at run time
   const env = createEnvironments(G, U, { hide: dawn ? [fix.halo, fix.flame, beacons.mesh] : [fix.halo, fix.flame], zones, set, refresh() { set.update(0, 0); fix.update(); } });
   let Wd = innerWidth, Hd = innerHeight, tier = 'high', scale = 1, first = true, calls = 0, tris = 0, exp = 1.42;
-  function apply(t, s) { tier = t; scale = s; const q = TIERS[t]; U.uTier.value.set(q.lights, q.sh, 0, 0); set.setDyn(q.dyn); post.cfg.ao = q.ao; post.cfg.vol = q.vol; post.cfg.volRes = q.volRes; sized(); }
+  function apply(t, s) { tier = t; scale = s; const q = TIERS[t]; U.uTier.value.set(q.lights, q.sh, 0, 0); set.setDyn(q.dyn); U.uWetK.value = wet && q.refl > 0 ? 1 : 0; post.cfg.ao = q.ao; post.cfg.vol = q.vol; post.cfg.volRes = q.volRes; sized(); }
   function sized() { const q = TIERS[tier], cap = Math.min(1, Math.sqrt(q.maxPx / (Wd * Hd))), k = scale * q.scale * cap; post.resize(Wd, Hd, k, q.samples); const [w, h] = post.size; refl.resize(w, h, q.refl || .05); }
   const gov = new Governor(R.getContext(), apply, G.mobile), inv = new THREE.Matrix4(), v = new THREE.Vector3(); G.events.on('settings', e => { if (e.key === 'quality') gov.set(G.settings.quality); });
   // the Hesitation: in within a tenth of a second, held, and out over half a second
