@@ -12,7 +12,7 @@ export class Bank {
   async _load() {
     const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!Off) throw new Error('no Web Audio');
     const list = async d => { const r = await fetch(this.base + d + 'manifest.json'); if (!r.ok) throw new Error('manifest ' + r.status); const m = await r.json(); for (const k in m.sheets) m.sheets[k].dir = d; return m; }, man = this.man = await list(this.dir), dec = new Off(1, 1, this.sr || man.sr);
-    if (man.share) { const m = await list(''); for (const k of man.share) man.sheets[k] = m.sheets[k]; } const ORD = man.order || ORDER; this.fold = man.fold ? new Set(man.fold) : FOLD; // a later chapter has a folder of its own and borrows the rest from chapter 1
+    if (man.share) { const m = await list(''); for (const k of man.share) man.sheets[k] = m.sheets[k]; } for (const d in man.also || {}) { const m = await list(d); for (const k of man.also[d]) man.sheets[k] = m.sheets[k]; } const ORD = man.order || ORDER; this.fold = man.fold ? new Set(man.fold) : FOLD; // a later chapter has a folder of its own and borrows the rest from chapter 1
     const here = Object.keys(man.sheets), names = ORD.filter(n => here.includes(n)).concat(here.filter(n => !ORD.includes(n))), url = e => this.base + e.dir + (this.sr === 24000 && e.lo || e.file);
     const files = names.map(n => fetch(url(man.sheets[n])).then(q => q.ok ? q.arrayBuffer() : Promise.reject(new Error(String(q.status)))).catch(e => e));  // download in parallel, decode in priority order
     for (let i = 0; i < names.length; i++) {
