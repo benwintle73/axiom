@@ -27,7 +27,17 @@ const AO = /* glsl */`#include <aomap_fragment>
 #if defined( USE_COLOR_ALPHA )
   reflectedLight.indirectDiffuse *= vColor.a; reflectedLight.indirectSpecular *= vColor.a; reflectedLight.directDiffuse *= .62 + .38 * vColor.a; reflectedLight.directSpecular *= .45 + .55 * vColor.a;
 #endif`;
-export const tintHook = (m, bare = false, mean = 0) => hook(m, `t${+bare}${mean}`, sh => { sh.fragmentShader = swap(swap(sh.fragmentShader, '#include <color_fragment>', TINT(bare, mean)), '#include <aomap_fragment>', AO); });
+// RELIEF, desktop only: the photo-scanned sets carry height in the blue of the ORM map. The view ray is walked down into it, so joints, cracks and stones have real depth. `deep` is in texture units.
+const relief = (sh, deep) => { if (!deep) return; let f = sh.fragmentShader;
+  f = swap(f, '#include <map_fragment>', /* glsl */`vec2 cyUp = vMapUv; { float cyD = length( vViewPosition ), cyK = ${deep.toFixed(5)} * smoothstep( 16., 7., cyD ); if ( cyK > 1e-5 ) {
+    vec2 gx = dFdx( vMapUv ), gy = dFdy( vMapUv ); mat3 tb = getTangentFrame( - vViewPosition, normalize( vNormal ) * ( gl_FrontFacing ? 1. : - 1. ), vMapUv ); vec3 v = vViewPosition / cyD, q = vec3( dot( tb[0], v ), dot( tb[1], v ), max( dot( tb[2], v ), .22 ) );
+    float n = mix( 22., 9., q.z ), h = 0., h0 = 0., t = 0., t0 = 0.; vec2 w = - q.xy / q.z * cyK; for ( float i = 0.; i <= n; i ++ ) { t = i / n; h = 1. - textureGrad( roughnessMap, vMapUv + w * t, gx, gy ).b; if ( h <= t ) break; t0 = t; h0 = h; }
+    float a = h0 - t0, b = t - h; cyUp += w * mix( t0, t, a / max( a + b, 1e-4 ) ); } }
+#define vMapUv cyUp
+#define vRoughnessMapUv cyUp
+#include <map_fragment>`); // the tangent frame keeps the flat uv, everything read from a texture takes the moved one
+  f = swap(f, '#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#define vNormalMapUv cyUp'); sh.fragmentShader = f; };
+export const tintHook = (m, bare = false, mean = 0, deep = 0) => hook(m, `t${+bare}${mean}${deep}`, sh => { relief(sh, deep); sh.fragmentShader = swap(swap(sh.fragmentShader, '#include <color_fragment>', TINT(bare, mean)), '#include <aomap_fragment>', AO); });
 const WORLDV = ['#include <common>\nvarying vec3 cyP, cyN;', '#include <project_vertex>\ncyP = ( modelMatrix * vec4( transformed, 1. ) ).xyz; cyN = normalize( mat3( modelMatrix ) * objectNormal );'];
 const world = sh => { sh.vertexShader = swap(swap(sh.vertexShader, '#include <common>', WORLDV[0]), '#include <project_vertex>', WORLDV[1]); };
 
@@ -65,12 +75,14 @@ function windows(m, T) {
 }
 export async function createMaterials(G, M = {}, tick = () => {}) {
   const L = new THREE.TextureLoader(), base = G.assetBase + 'textures/city_', an = Math.min(8, G.renderer.capabilities.getMaxAnisotropy());
-  const tex = (n, srgb, o = {}) => L.loadAsync(base + n + '.webp').then(t => { t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.anisotropy = o.an ?? an; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (o.flip === false) t.flipY = false; tick(); return t; });
+  // desktop: photo-scanned sets where there is one (tools/hd_textures.py). depth of each in metres
+  const HD = G.mobile || G.settings.quality === 'low' ? {} : { stone: .008, paving: .012, asphalt: .014, concrete: .022, wood: .010, tile: .005, fabric: 0 }, hd = n => n in HD, deep = n => (HD[n] || 0) / TILE[n];
+  const tex = (n, srgb, o = {}) => L.loadAsync((o.hd ? G.assetBase + 'hd/textures/city_' : base) + n + '.webp').then(t => { t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.anisotropy = o.an ?? an; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (o.flip === false) t.flipY = false; tick(); return t; });
   const jobs = { signs: tex('signs', true, { clamp: 1 }), decals: tex('decals', true, { clamp: 1 }), leaves: tex('leaves', true, { clamp: 1 }), rooms: tex('rooms', true, { clamp: 1, an: 2 }), shatter: tex('shatter', false, { clamp: 1 }), noise: tex('noise', false, { an: 1 }), ground: tex('ground', false, { clamp: 1, flip: false }), ao: tex('ao', false, { clamp: 1, flip: false, an: 1 }) };
-  for (const n in TILE) { jobs[n + 'A'] = tex(n + '_a', true); jobs[n + 'N'] = tex(n + '_n'); jobs[n + 'O'] = tex(n + '_o'); }
+  for (const n in TILE) { const o = { hd: hd(n), ...(hd(n) && { an: Math.min(16, G.renderer.capabilities.getMaxAnisotropy()) }) }; jobs[n + 'A'] = tex(n + '_a', true, o); jobs[n + 'N'] = tex(n + '_n', false, o); jobs[n + 'O'] = tex(n + '_o', false, o); }
   const T = Object.fromEntries(await Promise.all(Object.entries(jobs).map(async ([k, p]) => [k, await p]))), std = o => new THREE.MeshStandardMaterial(o);
   const mean = { stone: .53, paving: .118, asphalt: .012, concrete: .126, wood: .08, char: .026 }, gain = { stone: 1.05, paving: 1.35, asphalt: 1.5, concrete: 1.25, metal: 1.1, paint: 1.1, char: 1.2, wood: 1.35, fabric: 1.1, tile: 1.05 }, nrm = { stone: .8, metal: .5, paint: .4 };
-  for (const n in TILE) { const metal = n === 'metal' || n === 'char' || n === 'paint' ? 1 : 0; M[n] = tintHook(std({ map: T[n + 'A'], normalMap: T[n + 'N'], roughnessMap: T[n + 'O'], metalnessMap: T[n + 'O'], roughness: 1, metalness: metal, vertexColors: true }), true, mean[n] || 0); M[n].color.setScalar(gain[n]); M[n].normalScale.setScalar(nrm[n] ?? 1); }
+  for (const n in TILE) { const metal = n === 'metal' || n === 'char' || n === 'paint' ? 1 : 0; M[n] = tintHook(std({ map: T[n + 'A'], normalMap: T[n + 'N'], roughnessMap: T[n + 'O'], metalnessMap: hd(n) ? null : T[n + 'O'], roughness: 1, metalness: metal, vertexColors: true }), true, mean[n] || 0, deep(n)); M[n].color.setScalar(gain[n]); M[n].normalScale.setScalar(nrm[n] ?? 1); }
   M.rubber = tintHook(std({ color: 0x1b1b1d, roughness: .86, metalness: 0, vertexColors: true })); M.chrome = tintHook(std({ color: 0xb9bdc0, roughness: .16, metalness: 1, vertexColors: true }));
   M.dglass = tintHook(std({ color: 0x1a2226, roughness: .06, metalness: .55, vertexColors: true })); M.glass = std({ color: 0x9fb8bb, roughness: .05, metalness: .1, transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide });
   const em = (i, o = {}) => std({ color: 0x050505, roughness: .35, metalness: 0, emissive: 0xffffff, emissiveMap: T.signs, emissiveIntensity: i, ...o }); M.sign = em(2.6); M.lamp = em(8); M.blink = em(9); M.screen = em(2.7, { roughness: .12 });
@@ -84,7 +96,7 @@ export async function createMaterials(G, M = {}, tick = () => {}) {
   M.cglass = hook(std({ color: 0xb8cccd, roughness: .05, metalness: .1, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 'cglass', sh => { sh.uniforms.cyShat = { value: T.shatter }; sh.vertexShader = swap(swap(sh.vertexShader, '#include <common>', '#include <common>\nvarying vec2 cyUv;'), '#include <begin_vertex>', '#include <begin_vertex>\ncyUv = uv;');
     sh.fragmentShader = swap(swap(sh.fragmentShader, '#include <common>', '#include <common>\nvarying vec2 cyUv; uniform sampler2D cyShat;'), '#include <color_fragment>', 'vec3 cyS = texture2D( cyShat, cyUv ).rgb; if ( cyS.g < vColor.r - .02 ) discard; float cyE = max( cyS.r * smoothstep( vColor.r + .5, vColor.r, cyS.g ) * step( .01, vColor.r ), smoothstep( .03, 0., cyS.g - vColor.r ) * step( .01, vColor.r ) ); diffuseColor.a = .13 + cyE * .6 + smoothstep( .6, 1., cyS.b ) * .10;'); });
   // streets: uv = (x, -z) metres / 2.4. city_ground.webp adds paint or inlay (R), soot (G) and dust (B)
-  const street = (n, lane, mark) => { const m = std({ map: T[n + 'A'], normalMap: T[n + 'N'], roughnessMap: T[n + 'O'], roughness: 1, metalness: 0 }); m.color.setScalar(gain[n]); return hook(m, 'street' + n, sh => { sh.uniforms.cyGround = { value: T.ground };
+  const street = (n, lane, mark) => { const m = std({ map: T[n + 'A'], normalMap: T[n + 'N'], roughnessMap: T[n + 'O'], roughness: 1, metalness: 0 }); m.color.setScalar(gain[n]); return hook(m, 'street' + n + deep(n), sh => { relief(sh, deep(n)); sh.uniforms.cyGround = { value: T.ground };
     sh.fragmentShader = swap(swap(sh.fragmentShader, '#include <common>', '#include <common>\nuniform sampler2D cyGround; float cySoot, cyDust;'), '#include <color_fragment>', /* glsl */`
   vec2 cyW = vec2( vMapUv.x, - vMapUv.y ) * 2.4; vec3 cyG = texture2D( cyGround, ( cyW + vec2( 22., 152. ) ) / vec2( 44., 182. ) ).rgb; float cyBig = texture2D( map, vMapUv * .137 + .4 ).g / ${mean[n].toFixed(3)}, cyMid = texture2D( map, vMapUv.yx * .43 ).g / ${mean[n].toFixed(3)};
   diffuseColor.rgb *= clamp( mix( 1., cyBig, .5 ), .7, 1.35 ); float cyM = smoothstep( .42, .56, cyG.r - ( cyMid - 1. ) * ${lane} ); cySoot = smoothstep( .1, .75, cyG.g + ( cyMid - 1. ) * .12 ); cyDust = smoothstep( .15, .8, cyG.b + ( cyMid - 1. ) * .15 );
