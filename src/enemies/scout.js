@@ -35,14 +35,19 @@ export class ScoutWreck { // one tumbling body
   }
 }
 // the searchlight: a cone of lit rain and a pool where it lands. Same two meshes for the life of the scout
+// the cone is a skin; what is seen is the air inside it. So it is brightest through its middle, thins out to nothing at its outline, and does not end in a wall in front of your face
+const airy = m => { m.onBeforeCompile = sh => {
+  sh.vertexShader = 'attribute vec3 aN; varying vec3 vBN, vBV;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvec3 bs = vec3( length( modelMatrix[ 0 ].xyz ), length( modelMatrix[ 1 ].xyz ), length( modelMatrix[ 2 ].xyz ) ); vBN = mat3( modelMatrix ) * ( aN / ( bs * bs ) ); vBV = cameraPosition - ( modelMatrix * vec4( transformed, 1. ) ).xyz;');
+  sh.fragmentShader = 'varying vec3 vBN, vBV;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat bd = length( vBV ), bf = abs( dot( normalize( vBN + 1e-6 ), vBV / max( bd, .01 ) ) ); diffuseColor.rgb *= bf * bf * ( 3. - 2. * bf ) * 1.45 * smoothstep( .4, 3.2, bd );');
+}; m.customProgramCacheKey = () => 'airy'; return m; };
 let coneG, poolG; const beamMat = () => new THREE.MeshBasicMaterial({ name: 'scout_beam', vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false });
 export class Beam {
   constructor(G) {
     if (!coneG) {
-      const n = 28, rings = 7, p = [], c = [], ix = []; for (let r = 0; r <= rings; r++) for (let i = 0; i < n; i++) { const u = r / rings, a = i / n * Math.PI * 2, k = Math.max(0, 1 - u) ** 1.6 * (r ? 1 : .9); p.push(Math.cos(a) * u, Math.sin(a) * u, -u); c.push(k, k, k); if (r < rings) { const q = r * n + i, w = r * n + (i + 1) % n; ix.push(q, w, q + n, w, w + n, q + n); } } coneG = new THREE.BufferGeometry(); coneG.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); coneG.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); coneG.setIndex(ix);
+      const n = 28, rings = 7, p = [], an = [], c = [], ix = []; for (let r = 0; r <= rings; r++) for (let i = 0; i < n; i++) { const u = r / rings, a = i / n * Math.PI * 2, k = Math.max(0, 1 - u) ** 1.6 * (r ? 1 : .9); p.push(Math.cos(a) * u, Math.sin(a) * u, -u); an.push(Math.cos(a), Math.sin(a), 1); c.push(k, k, k); if (r < rings) { const q = r * n + i, w = r * n + (i + 1) % n; ix.push(q, w, q + n, w, w + n, q + n); } } coneG = new THREE.BufferGeometry(); coneG.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); coneG.setAttribute('aN', new THREE.Float32BufferAttribute(an, 3)); coneG.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); coneG.setIndex(ix);
       poolG = new THREE.RingGeometry(0, 1, 28, 5); const q = poolG.attributes.position, cc = new Float32Array(q.count * 3); for (let i = 0; i < q.count; i++) { const l = Math.hypot(q.getX(i), q.getY(i)), k = Math.max(0, 1 - l * l) ** 1.5; cc[i * 3] = cc[i * 3 + 1] = cc[i * 3 + 2] = k; } poolG.setAttribute('color', new THREE.BufferAttribute(cc, 3));
     }
-    this.G = G; this.mc = beamMat(); this.mp = beamMat(); this.cone = new THREE.Mesh(coneG, this.mc); this.pool = new THREE.Mesh(poolG, this.mp); for (const o of [this.cone, this.pool]) { o.frustumCulled = false; o.visible = false; o.name = 'enemy_beam'; o.renderOrder = 6; G.scene.add(o); } this.L = 10; this.k = 0; this.n = V(0, 1, 0); this.at = V(); this.tick = 0;
+    this.G = G; this.mc = airy(beamMat()); this.mp = beamMat(); this.cone = new THREE.Mesh(coneG, this.mc); this.pool = new THREE.Mesh(poolG, this.mp); for (const o of [this.cone, this.pool]) { o.frustumCulled = false; o.visible = false; o.name = 'enemy_beam'; o.renderOrder = 6; G.scene.add(o); } this.L = 10; this.k = 0; this.n = V(0, 1, 0); this.at = V(); this.tick = 0;
   }
   hide() { this.k = 0; this.cone.visible = this.pool.visible = false; }
   set(o, d, want, r, g, b, dt, spread = .26) {
