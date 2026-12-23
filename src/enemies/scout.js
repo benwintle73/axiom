@@ -67,7 +67,7 @@ export class Scout extends Enemy {
   update(dt) {
     this.age += dt; this.stats.t += dt; const D = this.D, I = this.inp, P = D.player, pl = this.G.player, e = this.anim.eye, dx = P.x - this.pos.x, dz = P.z - this.pos.z, d = Math.hypot(dx, dz), ky = Math.atan2(-dx, -dz), sweep = this.mods.sweep || 0, inside = this.indoor(); I.power = 1; if (this.st === 'react' && (this.reactT -= dt) <= 0) this.st = 'open';
     // senses: a wide eye, but it has to look at you
-    if ((this.seeT -= dt) <= 0) { this.seeT = .1; const L = this.nav.los(e.x, e.y, e.z, P.x, P.eye - .1, P.z), cone = Math.abs(wrap(ky - this.anim.ey)); this.sees = pl.alive && L && d < SCOUT.see && (this.callT > 0 || this.called ? true : cone < (this.alerted ? 1.3 : .75)); }
+    if ((this.seeT -= dt) <= 0) { this.seeT = .1; const L = this.nav.los(e.x, e.y, e.z, P.x, P.eye - .1, P.z), cone = Math.abs(wrap(ky - this.anim.ey)); this.sees = pl.alive && L && d < Math.min(SCOUT.see, D.far1) && (this.callT > 0 || this.called ? true : cone < (this.alerted ? 1.3 : .75)); }
     this.seeK = clamp(this.seeK + (this.sees ? dt / (this.alerted ? .45 : .8) * (pl.crouch > .5 && !this.alerted ? .6 : 1) : -dt * .8), 0, 1.2); if (this.wait2 > 0) this.wait2 -= dt;
     let sp = 0, eyeP = -.5, eyeY = this.yaw, face = this.yaw; this.want.set(0, 0, 0); const calling = this.callT > 0;
     if (this.seeK >= 1 && !calling && this.wait2 <= 0) { this.callT = .001; this.lost = 0; if (!this.alerted) this.alertAt(P.x, P.z, .1, true); this.G.events.emit('scout:spot', { enemy: this, pos: t1.set(this.pos.x, this.alt, this.pos.z).clone(), dur: SCOUT.call }); }

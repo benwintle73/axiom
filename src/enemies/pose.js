@@ -74,7 +74,7 @@ export class Animator {
   update(i, dt) {
     const { P, Q } = this, S = this.S, pos = this.pos.copy(i.pos).divideScalar(S), V_ = t6.copy(i.vel).divideScalar(S), vx = V_.x, vz = V_.z; this.breath += dt; if (this.fresh > 0) this.fresh--;
     this.acc.set((vx - this.vel.x) / dt, 0, (vz - this.vel.z) / dt).clampLength(0, 22); this.vel.x = vx; this.vel.z = vz; const v = Math.hypot(vx, vz); this.spd = damp(this.spd, v, 14, dt);
-    this.yaw = i.yaw; this.crouch = damp(this.crouch, i.crouch, 7.5, dt); this.aimW = damp(this.aimW, i.aim, i.aim > this.aimW ? 11 : 7, dt); this.lean = damp(this.lean, i.lean, 9, dt); this.pitch = damp(this.pitch, i.aimPitch, 16, dt); this.highW = damp(this.highW, i.high || 0, 8, dt); this.slackW = damp(this.slackW, i.slack || 0, 10, dt); this.stumble = damp(this.stumble, i.stumble || 0, 9, dt);
+    this.yaw = i.yaw; this.crouch = damp(this.crouch, i.crouch, 7.5, dt); this.aimW = damp(this.aimW, i.aim, i.aim > this.aimW ? 11 : 7, dt); this.lean = damp(this.lean, i.lean, 9, dt); this.pitch = damp(this.pitch, i.aimPitch, 16, dt); this.highW = damp(this.highW, i.high || 0, 8, dt); this.slackW = damp(this.slackW, i.slack || 0, 10, dt); this.stumble = damp(this.stumble, i.stumble || 0, 9, dt); this.wade = i.wade || 0;
     const cr = this.crouch, mv = this.moveW = damp(this.moveW, v > .25 ? 1 : 0, 10, dt), run = ss(this.spd, 2.0, 4.2); this.runW = damp(this.runW, run * (1 - i.aim), 8, dt);
     this.stance = damp(this.stance, Math.max(i.aim, cr * .8), 8, dt); this.kneel = damp(this.kneel, cr > .72 && mv < .5 ? 1 : 0, 8, dt); const kn = this.kneel;
     // hips follow the direction of travel, shoulders follow the aim
@@ -127,7 +127,7 @@ export class Animator {
           f.to.set(pos.x + this.vel.x * lead + sd * lat * cs, 0, pos.z + this.vel.z * lead - sd * lat * sn); f.toYaw = py - sd * .06; const e = s * s * (3 - 2 * s) * .72 + s * .28;
           f.p.lerpVectors(f.from, f.to, e); f.yaw = f.fromYaw + wrap(f.toYaw - f.fromYaw) * e; const bk = this.back ? .45 : 1;
           f.h = Math.sin(Math.PI * Math.pow(s, .82)) * lerp(.075, .20, run * bk) + run * bk * .13 * Math.exp(-(((s - .33) / .22) ** 2));
-          f.pitch = this.back ? lerp(-.35, .12, s) * Math.sin(Math.PI * s) : lerp(-lerp(.62, 1.25, run), lerp(.30, .16, run), ss(s, .18, .88)) * Math.min(1, s * 7 + .75); f.t = 0;
+          if (this.wade) f.h += Math.sin(Math.PI * s) * .17 * this.wade; /* through water: every step clears the surface */ f.pitch = this.back ? lerp(-.35, .12, s) * Math.sin(Math.PI * s) : lerp(-lerp(.62, 1.25, run), lerp(.30, .16, run), ss(s, .18, .88)) * Math.min(1, s * 7 + .75); f.t = 0;
         } else { // stance: heel strike, flat, then roll over the ball of the foot
           const s = ph / duty; f.s = s; f.h = 0; f.pitch = this.back ? .0 : (lerp(.28, .10, run) * (1 - ss(s, 0, .16)) - lerp(.55, .85, run) * ss(s, .55, 1) ** 1.6);
         }

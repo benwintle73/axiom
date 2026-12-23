@@ -56,7 +56,7 @@ export class Hud {
     for (let i = 0; i < 72; i++) { const x = X(i * Math.PI / 36); if (!x) continue; const big = i % 9 === 0; c.globalAlpha = x[1] * (big ? .95 : .4); c.fillStyle = '#bdf3ff'; if (big) { c.font = '600 26px "Barlow Condensed",sans-serif'; c.fillText(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][i / 9], x[0], 30); } else c.fillRect(x[0] - 1, i % 3 ? 20 : 14, 2, i % 3 ? 8 : 14); }
     const b = (px, pz) => X(Math.atan2(px - P.pos.x, -(pz - P.pos.z)));
     for (const t of G.mission.target ? [G.mission.target] : G.mission.marks || []) { const x = b(t.p[0], t.p[2]); if (x) { c.globalAlpha = x[1]; c.fillStyle = '#ffab4d'; c.beginPath(); c.moveTo(x[0], 42); c.lineTo(x[0] + 10, 60); c.lineTo(x[0] - 10, 60); c.fill(); } }
-    for (const e of G.enemies.list) { const a = 1 - (G.time.t - (e.pingT ?? -9)) / 3; if (!e.alive || a <= 0) continue; const x = b(e.pos.x, e.pos.z); if (x) { c.globalAlpha = x[1] * a; c.fillStyle = '#ff4b33'; c.fillRect(x[0] - 4, 44, 8, 14); } }
+    for (const e of G.enemies.list) { const a = 1 - (G.time.t - (e.pingT ?? -9)) / 3; if (!e.alive || a <= 0 && !e.turned) continue; const x = b(e.pos.x, e.pos.z); if (x) { c.globalAlpha = x[1] * (e.turned ? 1 : a); c.fillStyle = e.turned ? '#ffc24d' : '#ff4b33'; c.fillRect(x[0] - 4, 44, 8, 14); } }
     c.globalAlpha = 1;
   }
 }

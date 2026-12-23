@@ -12,7 +12,7 @@ export default async ({ ev, shot }) => {
     window.__bot = (sec, skill = 1) => {
       const dt = 1 / 60; for (let n = Math.round(sec * 60); n-- > 0 && !G.mission.done;) {
         I.keys.clear(); if (P.alive) {
-          bd = 60; let best = null; for (const e of G.enemies.list) if (e.alive) { v.set(e.pos.x, e.pos.y + (e.aimY || 1.2), e.pos.z); const d = v.distanceTo(P.eyePos); if (d < bd && G.physics.clear(P.eyePos, v)) { bd = d; best = e; } }
+          bd = 60; let best = null; for (const e of G.enemies.list) if (e.alive && !e.turned) { v.set(e.pos.x, e.pos.y + (e.aimY || 1.2), e.pos.z); const d = v.distanceTo(P.eyePos) * (e.hold ? .4 : 1); if (d < bd && G.physics.clear(P.eyePos, v)) { bd = d; best = e; } }
           if (best !== tgt) { tgt = best; react = .28 / skill; err.x = (Math.random() - .5) * .12 / skill; err.y = (Math.random() - .5) * .06 / skill; } react -= dt; const H = G.weapons.hud(); let ty = P.yaw, tp = 0, mx = 0, mz = 0;
           if (tgt) { err.x = err.x * .97 + (Math.random() - .5) * .006 * (1 / skill - 1); err.y = err.y * .97 + (Math.random() - .5) * .004 * (1 / skill - 1); ty = Math.atan2(-(tgt.pos.x - P.eyePos.x), -(tgt.pos.z - P.eyePos.z)) + err.x + Math.sin(G.time.t * 3) * .006; tp = Math.atan2(tgt.pos.y + (tgt.aimY || 1.2) - P.eyePos.y, bd) + err.y - P.recoil.x * .8; if (bd > 7) I.keys.add('Mouse2'); }
           if ((sT -= dt) < 0) { strafe = -strafe; sT = .7 + Math.random(); } const m = G.mission; const hurtNow = P.health < (hiding ? 95 : 50); hiding = hurtNow && G.enemies.list.some(e => e.alive);

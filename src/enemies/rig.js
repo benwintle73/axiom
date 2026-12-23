@@ -59,12 +59,12 @@ export class Body { // one pooled machine: two detail levels, two or three draw 
       const mk = (s, m, lit) => { const o = new THREE.SkinnedMesh(s.geometry, m); o.bindMode = 'detached'; o.bind(this.skel, new THREE.Matrix4()); o.boundingSphere = this.sphere; o.matrixAutoUpdate = false; o.castShadow = o.receiveShadow = !!lit; o.visible = false; o.name = 'enemy'; scene.add(o); return o; };
       const set = [mk(L.body, i ? rig.far : rig.mat, true), mk(L.glow, this.glowMat)]; if (this.heatMat) set.push(mk(L.heat, this.heatMat)); this.lods.push(set);
     });
-    this.lod = -1; this.ember = 3; this.heat = 0; this.calm = 0;
+    this.lod = -1; this.ember = 3; this.heat = 0; this.calm = 0; this.hue = this.hueWas = null; // hue: another colour for its lights (a machine that changed sides)
   }
   show(l) { if (l === this.lod) return; this.lod = l; for (let i = 0; i < 2; i++) for (const m of this.lods[i]) m.visible = i === l; }
   glow(v) { this.ember = v; } // base brightness, scaled for distance by enemies.js
   // k: brightness for the distance. calm 0..1: from AXIOM's red to the soft white they were built with
-  boost(k, calm = 0) { this.glowMat.emissiveIntensity = this.ember * k * (1 - .45 * calm); if (this.heatMat) this.heatMat.emissiveIntensity = this.heat * k; if (calm !== this.calm) { this.calm = calm; this.glowMat.emissive.lerpColors(RED, CALM, calm); this.heatMat?.emissive.lerpColors(HEAT, CALM, calm); } }
+  boost(k, calm = 0) { this.glowMat.emissiveIntensity = this.ember * k * (1 - .45 * calm); if (this.heatMat) this.heatMat.emissiveIntensity = this.heat * k; if (calm !== this.calm || this.hue !== this.hueWas) { this.calm = calm; const h = this.hueWas = this.hue; this.glowMat.emissive.lerpColors(h || RED, CALM, calm); this.heatMat?.emissive.lerpColors(h || HEAT, CALM, calm); } }
   // write skin matrices from P/Q (model space), then place and scale the whole machine at the root
   commit(root, sink = 0) {
     this.root.copy(root); const a = this.skel.boneMatrices, bind = this.rig.bind, S = this.s, rx = root.x / S, ry = root.y / S, rz = root.z / S;

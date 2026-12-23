@@ -15,6 +15,7 @@ export class Director {
       const rx = -c.nz, rz = c.nx, s = c.peek === 'right' ? 1 : c.peek === 'left' ? -1 : 0; return { i, x: c.x, z: c.z, nx: c.nx, nz: c.nz, low: c.low, side: s, px: c.x + rx * s * .72 - (s ? c.nx * .12 : 0), pz: c.z + rz * s * .72 - (s ? c.nz * .12 : 0), owner: null, hot: 0, score: 0 };
     }).filter(c => nav.near(c.x, c.z) >= 0 && c.x > G.layout.bounds.x0 + .4 && c.x < G.layout.bounds.x1 - .4 && (!c.side || nav.ok(c.px, c.pz)));
     this.top = []; this.reset(); this.player = { x: 0, z: 0, eye: 1.6, speed: 0, seen: false, reload: false };
+    this.far0 = 34; this.far1 = 70; this.x = null; // how far they see, calm and alarmed; x: what only chapter 2's machines do (fallen.js)
     this.mercy = 1; let at = -1; G.events.on('player:death', () => this.mercy = Math.max(.34, this.mercy * .80)); G.events.on('mission:stage', e => { if (e.stage !== at) this.mercy = 1; at = e.stage; }); // each death in a stage makes them less accurate and slower to press there
     G.events.on('enemy:death', () => this.dragT = 0); G.events.on('weapon:fire', () => this.noise(48)); G.events.on('player:step', e => { if (!e.crouch) this.noise(e.sprint ? 10 : 5); });
     G.events.on('impact', e => { if (e.source === 'player') for (const q of this.list) if (q.alive) { const d = Math.hypot(e.point.x - q.pos.x, e.point.z - q.pos.z); if (d < 1.7 && e.point.y < 2.6) q.suppress = Math.min(3, q.suppress + (1.7 - d) * .42); } });
@@ -125,7 +126,7 @@ export class Enemy {
   toCover(c, speed, danger) { this.claim(c); this.st = 'move'; this.stepOut = 0; this.go(c.x, c.z, speed, danger); this.D.release(this); }
   seekCover(mode = 'hold', o) { if (this.screened) return false; const c = this.D.pick(this, mode, o); if (!c) return false; if (c === this.cover && this.st === 'cover') return true; this.toCover(c, TUNE.run, mode === 'retreat' ? 3 : 1.2); if (mode === 'hold') this.D.bark(this, 'cover', 3); return true; }
   startFlank(sx, sz) { const c = this.D.pick(this, 'flank', { sx, sz }); if (!c) return false; this.role = 'flank'; this.roleT = 0; this.stats.flank++; this.flankFrom = { x: sx, z: sz }; this.toCover(c, TUNE.run, 5.5); return true; }
-  tick(dt) { if (this.stunT > 0) this.slump(dt); else this.update(dt); }
+  tick(dt) { if (this.D.x?.tick(this, dt)) return; if (this.stunT > 0) this.slump(dt); else this.update(dt); }
   startPush() { const c = this.D.pick(this, 'push'); if (!c) return false; this.role = 'push'; this.roleT = 0; this.toCover(c, TUNE.creep + .9, .6); return true; }
   retreat() { if (this.screened) return; if (!this.seekCover('retreat')) this.seekCover('hold', { leave: true }) || this.open(); }
   open() { this.st = 'open'; this.thinkT = rr(.5, 1); this.strafeT = 0; this.goal = null; this.cancelPath(); }
@@ -133,7 +134,7 @@ export class Enemy {
 
   // ------------------------------------------------ senses
   sense(dt) {
-    const D = this.D, p = this.G.player, P = D.player; this.seeT -= dt; if (this.seeT > 0) return; const step = .13; this.seeT = step + R() * .03; this.sees = false; if (!p.alive) return; const e = this.eye, dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz), a = Math.abs(wrap(Math.atan2(-dx, -dz) - this.anim.lookYaw - this.anim.yaw)), far = this.alerted ? 70 : 34, cone = this.alerted ? 1.75 : d < 4 ? 1.5 : .95;
+    const D = this.D, p = this.G.player, P = D.player; this.seeT -= dt; if (this.seeT > 0) return; const step = .13; this.seeT = step + R() * .03; this.sees = false; if (!p.alive) return; const e = this.eye, dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz), a = Math.abs(wrap(Math.atan2(-dx, -dz) - this.anim.lookYaw - this.anim.yaw)), far = this.alerted ? D.far1 : D.far0, cone = this.alerted ? 1.75 : d < 4 ? 1.5 : .95;
     if (d < far && a < cone && (this.nav.los(e.x, e.y, e.z, P.x, P.eye - .08, P.z) || this.nav.los(e.x, e.y, e.z, P.x, P.eye - .62, P.z))) { if (this.alerted) { this.sees = true; if (this.sawAt < 0) this.sawAt = this.age; D.spotted(P.x, P.z); } else { this.seeAcc += step / lerp(.30, 1.5, clamp((d - 5) / 27, 0, 1)) * (p.crouch > .5 ? .55 : 1) * (a > .6 ? .5 : 1); if (this.seeAcc > .35) { this.hear = Math.max(this.hear, .5); this.hearYaw = Math.atan2(-dx, -dz); } if (this.seeAcc >= 1) { D.spotted(P.x, P.z); this.alertAt(P.x, P.z, rr(...TUNE.react)); } } } else this.seeAcc = Math.max(0, this.seeAcc - step * .4);
   }
   // can the rifle actually reach the player from where it is?

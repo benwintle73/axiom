@@ -29,7 +29,7 @@ export class People {
     const N = this.G.enemies.nav, dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz); let tx = dx, tz = dz; if (d > .5 && N && !(p.straight = (p.lineT = (p.lineT || 0) - dt) > 0 ? p.straight : (p.lineT = .2, N.line(p.pos.x, p.pos.z, x, z)))) { if ((p.askT -= dt) <= 0) { p.askT = .7; this.ask(p, x, z); } while (p.path.length > 2 && Math.hypot(p.path[0] - p.pos.x, p.path[1] - p.pos.z) < .55) p.path.splice(0, 2); if (p.path.length) { tx = p.path[0] - p.pos.x; tz = p.path[1] - p.pos.z; } else tx = tz = 0; } else p.path.length = 0;
     const l = Math.hypot(tx, tz) || 1; p.vel.x = damp(p.vel.x, tx / l * sp, 7, dt); p.vel.z = damp(p.vel.z, tz / l * sp, 7, dt); return d;
   }
-  threat(p) { const N = this.G.enemies.nav; for (const e of this.G.enemies.list) { if (!e.alive || e.turned || e.stunT > 0 || e.kind === 'scout') continue; const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z); if (d < (e.alerted ? 15 : 9) && (d < 5 || N.los(p.pos.x, 1.1, p.pos.z, e.pos.x, 1.1, e.pos.z))) return e; } return null; }
+  threat(p) { const N = this.G.enemies.nav; let best = null, bd = 99; for (const e of this.G.enemies.list) { if (!e.alive || e.turned || e.stunT > 0 || e.kind === 'scout') continue; const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z); if (d < bd && d < (e.alerted ? 15 : 9) && (d < 5 || N.los(p.pos.x, 1.1, p.pos.z, e.pos.x, 1.1, e.pos.z))) { best = e; bd = d; } } return best; }
   update(dt) {
     const G = this.G, P = G.player; if (this.carried && (G.input.fire || !P.alive)) this.putDown(); this.pinT = 0; let n = 0;
     for (const p of this.list) {

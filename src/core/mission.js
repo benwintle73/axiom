@@ -6,7 +6,7 @@ export class Mission {
   spawn(name) { const S = this.L.squads[name], mode = Object.keys(S)[0]; for (const [x, z, yaw, path, kind = 'sentinel'] of S[mode]) this.queue.push({ pos: [x, 0, z], yaw: yaw * T, squad: name, mode, path, kind }); this.flush(); }
   // Never more than 7 alive, and never pop in where the player can see: queued spawns wait their turn.
   flush() {
-    const G = this.G; for (let i = 0; i < this.queue.length && this.count() < 7; i++) {
+    const G = this.G; for (let i = 0; i < this.queue.length && G.enemies.list.reduce((n, e) => n + (e.alive ? 1 : 0), 0) < 7; i++) {
       const o = this.queue[i], v = new G.THREE.Vector3(o.pos[0], 1.3, o.pos[2]); if (this.st > .5 && v.distanceTo(G.player.eyePos) < 45 && G.physics.clear(G.player.eyePos, v) && (o.wait = (o.wait || 0) + 1) < 240) continue;
       this.queue.splice(i--, 1); G.enemies.spawn(this.shape ? this.shape(o) : o);
     }

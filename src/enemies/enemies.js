@@ -25,23 +25,23 @@ export async function createEnemies(G) {
     e.kitUp({ kit: { shield: 1, plate: 1, thrower: 1 } }); e.pos.set(-6 + (e.id % 9) * 1.4, 0, 30 - (e.id / 9 | 0) * 1.6); anim.reset(e.pos, 0); anim.update(e.inp, 1 / 60); body.commit(e.pos); body.show(i & 1); // parked in front of the start camera so that warm-up compiles every shader; hidden again on the first update
   } }
   const charges = new Charges(G); let warm = true, calm = 0, seq = 0; for (const o of charges.mesh) o.visible = true; for (const e of pool) { if (e.beam) e.beam.cone.visible = e.beam.pool.visible = true; if (e.line) { e.line.o.visible = true; } }
-  const warmDone = () => { if (!warm) return; warm = false; charges.clear(); for (const e of pool) { if (e.free) e.body.show(-1); e.beam?.hide(); e.line?.hide?.(); e.bolt?.hide(); } };
-  dir.list = list; const rm = e => { const i = list.indexOf(e); if (i >= 0) list.splice(i, 1); e.free = true; e.alive = false; e.leaveCover(); dir.shoot.delete(e); e.body.show(-1); e.goal = null; e.cancelPath(); e.req.dead = e.req.live; e.beam?.hide(); e.line?.hide?.(); e.bolt?.hide(); if (dir.pack) { if (dir.pack.leaper === e) dir.pack.leaper = null; if (dir.pack.bait === e) dir.pack.bait = null; } };
+  const warmDone = () => { if (!warm) return; warm = false; charges.clear(); dir.x?.warmDone(); for (const e of pool) { if (e.free) e.body.show(-1); e.beam?.hide(); e.line?.hide?.(); e.bolt?.hide(); } };
+  dir.list = list; const rm = e => { dir.x?.gone(e); const i = list.indexOf(e); if (i >= 0) list.splice(i, 1); e.free = true; e.alive = false; e.leaveCover(); dir.shoot.delete(e); e.body.show(-1); e.goal = null; e.cancelPath(); e.req.dead = e.req.live; e.beam?.hide(); e.line?.hide?.(); e.bolt?.hide(); if (dir.pack) { if (dir.pack.leaper === e) dir.pack.leaper = null; if (dir.pack.bait === e) dir.pack.bait = null; } };
   // The Hesitation. Every light goes back to the white it was built with, every trigger lets go; when it ends the red seeps back
   G.events.on('hesitate', () => { calm = 1; for (const e of list) if (e.alive) { e.burst = e.charge = 0; e.aimT = -.5; dir.release(e, .6); e.halt?.(); e.body.glow(4); e.body.boost(boostOf(e), 1); } });
   const boostOf = e => 1 + 4.5 * Math.min(1, Math.max(0, (cam.distanceTo(e.pos) - 9) / 20));
   // which of a squad carry what. Even spread, not dice: two in a row never both hide behind a screen at level 1
   const carry = m => { const n = ++seq, u = (n * .618034) % 1, w = (n * .754878 + .31) % 1, shield = u < KIT.shield.share[m.shield || 0]; return { shield, plate: w < KIT.plate.share[m.plate || 0], thrower: !shield && (n * .569840 + .1) % 1 < KIT.flush.share[m.flush || 0] * 1.3 }; };
-  const extra = new Set();
+  const extra = new Set(), X = G.chapter > 1 ? (await import('./fallen.js')).createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) : null; dir.x = X;
   const api = {
     list, dir, nav, rigs, rig: rigs.sentinel, pool, charges, perf: { ai: 0, anim: 0, doll: 0 },
     spawn(o) {
       warmDone(); const kind = o.kind || 'sentinel', which = kind === 'broken' ? 'sentinel' : KINDS[kind] ? kind : 'sentinel', own = pool.filter(q => q.pool === which); let e = own.find(q => q.free && !q.req.live) || own.find(q => q.free); if (!e) { e = list.filter(q => !q.alive && q.pool === which).sort((x, y) => y.bodyT - x.bodyT)[0] || list.find(q => q.pool === which); rm(e); }
-      const p = G.player.pos, mods = o.mods || {}; dir.player.x = p.x; dir.player.z = p.z; if (mods.spread !== undefined) dir.spreadL = mods.spread; e.init({ ...o, kind, kit: which === 'sentinel' && kind !== 'broken' ? o.kit || carry(mods) : {} }); e.calm = 0; e.wreckPos = null; list.push(e); e.anim.update(e.inp, 1 / 60); e.doll.anchors(e.prev); e.body.commit(e.pos); e.body.show(1); this.sweep(o, mods); return e;
+      const p = G.player.pos, mods = o.mods || {}; dir.player.x = p.x; dir.player.z = p.z; if (mods.spread !== undefined) dir.spreadL = mods.spread; e.init({ ...o, kind, kit: which === 'sentinel' && kind !== 'broken' ? o.kit || carry(mods) : {} }); e.calm = 0; e.wreckPos = null; X?.init(e, o); list.push(e); e.anim.update(e.inp, 1 / 60); e.doll.anchors(e.prev); e.body.commit(e.pos); e.body.show(1); this.sweep(o, mods); return e;
     },
     // AXIOM noticed that you hide indoors: a squad inside brings a lamp to look for you
     sweep(o, mods) { const z = o.pos.z ?? o.pos[2], x = o.pos.x ?? o.pos[0]; if (!mods.sweep || o.kind === 'scout' || o.kind === 'reaper' || extra.has(o.squad)) return; const Z = G.layout.zones.find(q => x >= q.x0 && x <= q.x1 && z >= q.z0 && z < q.z1); if (!Z?.indoor || Z.id === 'metro' || Z.id === 'platform' || Z.id === 'lobby') return; extra.add(o.squad); if (list.filter(e => e.alive).length < 7) this.spawn({ ...o, kind: 'scout', path: null, pos: [x, 0, z] }); },
-    clear() { warmDone(); for (let i = list.length - 1; i >= 0; i--) rm(list[i]); extra.clear(); charges.clear(); dir.reset(); if (dir.pack) { dir.pack.leaper = dir.pack.bait = null; dir.pack.t = 1.5; } },
+    clear() { warmDone(); for (let i = list.length - 1; i >= 0; i--) rm(list[i]); extra.clear(); charges.clear(); X?.clear(); dir.reset(); if (dir.pack) { dir.pack.leaper = dir.pack.bait = null; dir.pack.t = 1.5; } },
     // nearest living machine (or live charge) along a ray (d normalised)
     raycast(o, d, max = 200) {
       let best = max, hit = null, part = null;
@@ -60,10 +60,10 @@ export async function createEnemies(G) {
     },
     update(dt) {
       warmDone(); if (!(dt > 0)) return; const T = performance.now(), p = G.player; dir.update(dt); if (dir.pack && !dir.pack.leaper) dir.pack.t -= dt; if (dir.known || list.length) nav.see(p.pos.x, dir.player.eye, p.pos.z, 700); nav.update(420); let bodies = 0; calm = Math.max(0, calm - dt / .4);
-      for (let i = 0; i < list.length; i++) { const e = list[i]; if (e.alive) e.tick(dt); else bodies++; } charges.update(dt); const T1 = performance.now();
+      for (let i = 0; i < list.length; i++) { const e = list[i]; if (e.alive) e.tick(dt); else bodies++; } X?.update(dt); charges.update(dt); const T1 = performance.now();
       G.camera.getWorldPosition(cam); frustum.setFromProjectionMatrix(pm.multiplyMatrices(G.camera.projectionMatrix, G.camera.matrixWorldInverse)); const zoom = G.camera.fov / 78, F = G.weapons?.fx;
       for (let i = list.length - 1; i >= 0; i--) {
-        const e = list[i], d = cam.distanceTo(e.pos) * zoom, kh = e.kind === 'reaper' ? 2 : 1;
+        const e = list[i], d = cam.distanceTo(e.pos) * zoom, kh = e.kind === 'reaper' ? 2 : 1; if (e.off) { if (X.falling(e, dt)) rm(e); continue; }
         if (e.alive) { e.doll.anchors(e.prev); e.pdt = dt; e.anim.update(e.inp, dt); e.body.commit(e.pos); }
         else { // power down: the lights stutter out, sparks run over it, it falls, it sleeps; it sinks when there are too many or it is old and unseen
           e.bodyT += dt; const t = e.bodyT, g = t < .9 ? (Math.random() < .5 ? 6 * (1 - t) : .3) : t < 2.6 ? 1.1 * (1 - (t - .9) / 1.7) * (.7 + .3 * Math.sin(t * 40)) : 0; e.body.glow(g); e.body.heat = g * (kh > 1 ? 1.6 : .5); if (t < 1.6 * kh && F?.spark) e.shock(dt); const moving = !e.doll.asleep; if (moving) e.doll.step(dt, G.physics); else if (e.anim.plates.list.some(q => q.loose && q.rest < .5) && t < 9) { e.anim.plates.update(dt); e.body.commit(e.pos, e.sink); } const h = e.body.P[0], S = e.body.s; e.pos.set(h.x * S, 0, h.z * S); const w = e.body.P[e.pool === 'hunter' || e.pool === 'scout' ? 0 : B.chest]; (e.wreckPos ||= V()).set(w.x * S, Math.max(0, w.y * S - .35 * kh), w.z * S); // smoke follows the fall
@@ -73,7 +73,7 @@ export async function createEnemies(G) {
         e.body.boost(boostOf(e), Math.max(e.alive ? calm : 0, e.kind === 'broken' && e.alive ? e.calm || 0 : 0)); // far away a light is thinner than a pixel: keep it readable
         const near = (G.mobile ? 6 : LOD_NEAR) * (kh > 1 ? 1.6 : e.pool === 'scout' ? .8 : 1) + (e.body.lod === 0 ? 1.5 : 0); e.body.show(d < near ? 0 : 1);
       }
-      api.perf.ai += (T1 - T - api.perf.ai) * .05; api.perf.anim += (performance.now() - T1 - api.perf.anim) * .05;
+      X?.draw(dt, zoom); api.perf.ai += (T1 - T - api.perf.ai) * .05; api.perf.anim += (performance.now() - T1 - api.perf.anim) * .05;
     },
   };
   // ray vs tapered capsule (radius interpolated at the closest axis point). leaves hp = hit point, b = axis point
