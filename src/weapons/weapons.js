@@ -79,7 +79,7 @@ export async function createWeapons(G) {
     else if (st.equipT < DRAW) { st.equipT += dt; view.equip = clamp(st.equipT / DRAW); } else view.equip = 1;
     const drawn = !st.swap && st.equipT > DRAW * .72;
     // ---- reload, with cancels: a fresh sprint press or a shot before the magazine leaves the gun; anything once the new one is seated
-    const busy = view.throwT < .5; if (alive && (I.reload || (st.again && !busy)) && drawn && !busy) { st.again = false; startReload(); }
+    const busy = view.throwT < .5; if (I.reload && busy) st.again = true; if (alive && (I.reload || (st.again && !busy)) && drawn && !busy) { st.again = false; startReload(); }
     const shift = I.has('ShiftLeft'), R = st.reload; if (R && alive) {
       if (R.kind === 'shells') { if (s.mag > 0 && !R.quit && (st.buffer > 0 || (shift && !st.shiftWas) || (R.st > .1 && I.ads && !R.adsWas))) R.quit = true; }
       else if (st.buffer > 0 && s.mag > 0 && ((!R.done && R.t < R.def.ev[0][0]) || R.t > R.def.fireFrom)) { cancelReload(); s.open = false; view.lock = 0; } else if (shift && !st.shiftWas && (!R.done || R.t > R.def.fireFrom)) { if (R.done) { s.open = false; } cancelReload(); }

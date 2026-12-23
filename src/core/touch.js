@@ -34,5 +34,5 @@ export class Touch {
     const p = this.pt.get(e.pointerId); if (!p) return; this.pt.delete(e.pointerId); p.b?.classList.remove('dn'); const I = this.I;
     if (p.stick) { I.axis.x = I.axis.y = 0; I.up('ShiftLeft'); this.stick.classList.remove('on', 'run'); } const K = { fire: 'Mouse0', reload: 'KeyR', swap: 'Swap', dodge: 'KeyQ', emp: 'KeyG', crouch: 'KeyC', jump: 'Space', use: 'KeyE' }[p.k]; if (K) I.up(K);
   }
-  update() { const have = !!this.G.emp?.have; if (have !== this._e) { this._e = have; this.root.classList.toggle('noemp', !have); } const can = !!this.G.mission.prompt?.startsWith('Hold') && !this.G.pad.on; if (can !== this._u) { this._u = can; this.use.classList.toggle('on', can); if (!can) this.I.up('KeyE'); } }
+  update() { const have = !!this.G.emp?.have; if (have !== this._e) { this._e = have; this.root.classList.toggle('noemp', !have); } const n = this.G.emp?.count ?? 0; if (n !== this._n) { this._n = n; this.root.querySelector('.emp').dataset.n = n; } const can = !!this.G.mission.prompt?.startsWith('Hold') && !this.G.pad.on; if (can !== this._u) { this._u = can; this.use.classList.toggle('on', can); if (!can) this.I.up('KeyE'); } }
 }
