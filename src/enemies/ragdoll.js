@@ -1,4 +1,4 @@
-// Death: a PBD particle body started from the live pose and its velocities, launched by the bullet, colliding with floor and boxes.
+// Power gone, on two legs: a PBD particle body started from the live pose and its velocities, launched by the bullet, colliding with floor and boxes.
 import * as THREE from 'three';
 import { B, basis } from './rig.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Qn = () => new THREE.Quaternion(), { clamp } = THREE.MathUtils;
@@ -10,7 +10,7 @@ export class Ragdoll {
   constructor(rig, anim) {
     this.rig = rig; this.an = anim; const b = rig.bind; this.x = Array.from({ length: NP }, V); this.o = Array.from({ length: NP }, V); this.c0 = new Uint8Array(NP); const C = rig.spec.doll || {}; this.S = rig.s; this.r = K.map(k => C.rad?.[k] ?? RAD[k]); this.w = K.map(k => 1 / MASS[k]); this.active = false; this.asleep = false;
     // particle anchors: bone + bind-space point
-    const at = (bone, p) => ({ bone, o: V().subVectors(p, b[bone]) }); const g = b[B.gun], bp = {}; const L = { HL: ['hips', b[B.thighL]], HR: ['hips', b[B.thighR]], SP: ['spine', V(0, 1.17, .012)], SL: ['chest', b[B.uarmL]], SR: ['chest', b[B.uarmR]], NK: ['chest', b[B.neck]], HD: ['head', V(0, 1.745, -.02)], PK: ['chest', V(0, 1.33, .19)], EL: ['farmL', b[B.farmL]], ER: ['farmR', b[B.farmR]], WL: ['handL', b[B.handL]], WR: ['handR', b[B.handR]], KL: ['shinL', b[B.shinL]], KR: ['shinR', b[B.shinR]], AL: ['footL', b[B.footL]], AR: ['footR', b[B.footR]], TL: ['footL', V(-.15, .035, -.16)], TR: ['footR', V(.15, .035, -.16)], G0: ['gun', V(g.x, g.y + .01, g.z + .31)], G1: ['gun', V(g.x, g.y + .033, g.z - .49)], G2: ['gun', V(g.x, g.y - .15, g.z - .06)], FL: ['handL', null], FR: ['handR', null] };
+    const at = (bone, p) => ({ bone, o: V().subVectors(p, b[bone]) }); const g = b[B.gun], bp = {}; const L = { HL: ['hips', b[B.thighL]], HR: ['hips', b[B.thighR]], SP: ['spine', V(0, 1.17, .018)], SL: ['chest', b[B.uarmL]], SR: ['chest', b[B.uarmR]], NK: ['chest', b[B.neck]], HD: ['head', V(0, 1.72, 0)], PK: ['chest', V(0, 1.36, .15)], EL: ['farmL', b[B.farmL]], ER: ['farmR', b[B.farmR]], WL: ['handL', b[B.handL]], WR: ['handR', b[B.handR]], KL: ['shinL', b[B.shinL]], KR: ['shinR', b[B.shinR]], AL: ['footL', b[B.footL]], AR: ['footR', b[B.footR]], TL: ['footL', V(-.15, .035, -.16)], TR: ['footR', V(.15, .035, -.16)], G0: ['gun', V(g.x, g.y + .01, g.z + .31)], G1: ['gun', V(g.x, g.y + .033, g.z - .49)], G2: ['gun', V(g.x, g.y - .15, g.z - .06)], FL: ['handL', null], FR: ['handR', null] };
     for (const k of ['HD', 'PK', 'TL', 'TR']) if (C[k]) L[k][1] = V(...C[k]);
     for (const s of ['L', 'R']) L['F' + s][1] = V().subVectors(b[B['hand' + s]], b[B['farm' + s]]).normalize().multiplyScalar(.11).add(b[B['hand' + s]]);
     this.at = K.map(k => at(B[L[k][0]], L[k][1])); this.bp = K.map(k => L[k][1].clone()); const d = (a, c) => this.bp[I[a]].distanceTo(this.bp[I[c]]);
@@ -34,7 +34,7 @@ export class Ragdoll {
     ['armL', 'armR', 'legL', 'legR'].forEach((k, i) => this.hinge[i].copy(this.an[k].hinge)); for (let i = 0; i < Q.length; i++) { this.Q0[i].copy(Q[i]); this.P0[i].copy(P[i]); }
   }
   step(dt, ph) {
-    if (!this.active) return; this.t += dt; if (this.asleep) return; this.acc = Math.min(this.acc + dt, 1 / 20); const h = 1 / 120; let mv = 0, n = 0; while (this.acc >= h) { this.acc -= h; mv = Math.max(mv, this.sub(h, ph)); n++; }
+    if (!this.active) return; this.lastDt = dt; this.t += dt; if (this.asleep) return; this.acc = Math.min(this.acc + dt, 1 / 20); const h = 1 / 120; let mv = 0, n = 0; while (this.acc >= h) { this.acc -= h; mv = Math.max(mv, this.sub(h, ph)); n++; }
     if (n) { this.still = mv < .0011 ? this.still + dt : 0; if ((this.still > .45 && this.t > 1) || this.t > 7) this.asleep = true; } this.pose();
   }
   sub(h, ph) {
@@ -69,8 +69,8 @@ export class Ragdoll {
     }
     t4.subVectors(x[I.G1], x[I.G0]).normalize(); t3.subVectors(x[I.G0], x[I.G2]).normalize(); frame(Q[B.gun], t4, t3).multiply(this.fGun); P[B.gun].copy(this.gun0).applyQuaternion(Q[B.gun]).add(x[I.G0]); Q[B.mag].copy(Q[B.gun]); P[B.mag].copy(this.an.magOff).applyQuaternion(Q[B.gun]).add(P[B.gun]);
     // ease out of the live pose so the hand-over never pops
-    const k = 1 - THREE.MathUtils.smoothstep(this.t, 0, .16); if (k > 0) for (let i = 0; i < Q.length; i++) if (i < B.coatFL || i >= B.gun) Q[i].slerp(this.Q0[i], k * k);
-    this.an.coat(1 / 60, 0); this.an.plates?.update(1 / 60);
+    const k = 1 - THREE.MathUtils.smoothstep(this.t, 0, .16); if (k > 0) for (let i = 0; i < Q.length; i++) if (i <= B.mag) Q[i].slerp(this.Q0[i], k * k);
+    this.an.plates?.update(this.lastDt || 1 / 60);
   }
   hingeOf(i, a, m, c, pole) { // stable bend axis: from the actual bend when folded, from the body when straight
     const h = this.hinge[i], d = t3.subVectors(c, a); d.normalize(); t4.subVectors(m, a); t4.addScaledVector(d, -t4.dot(d)); const l = t4.length(), k = clamp((l - .02) / .06, 0, 1); t4.normalize().multiplyScalar(k); t5.copy(pole).addScaledVector(d, -pole.dot(d)).normalize(); t4.addScaledVector(t5, (1 - k) * .7 + .001); t5.crossVectors(t4, d); if (t5.lengthSq() > 1e-5) h.lerp(t5.normalize(), .5).normalize(); return h;

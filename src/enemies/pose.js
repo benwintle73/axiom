@@ -1,5 +1,5 @@
 // Procedural animator. Feet are planted in the world and stepped (never slid), everything else is layered on top:
-// pelvis -> spine -> rifle (follows the aim) -> arm IK to the rifle -> leg IK to the feet -> coat tails -> hit springs.
+// pelvis -> spine -> rifle (follows the aim) -> arm IK to the rifle (or free arms, or a screen in the left hand) -> leg IK to the feet -> hit springs.
 // Body frame: faces -Z at yaw 0, right = +X. Positive yaw turns left. Positive pitch looks up.
 import * as THREE from 'three';
 import { B, basis } from './rig.js';
@@ -11,15 +11,16 @@ const t1 = V(), t2 = V(), t3 = V(), t4 = V(), t5 = V(), t6 = V(), q1 = Qn(), q2 
 // rifle poses: position of the rifle origin in the chest-heading frame (relative to the chest joint) + direction
 const GUN = { ready: { p: V(.115, -.055, -.27), y: 38, x: -36, r: 8 }, carry: { p: V(.10, .02, -.29), y: 52, x: 14, r: -4 }, high: { p: V(.13, .06, -.27), y: 14, x: 46, r: 0 }, slack: { p: V(.12, -.20, -.25), y: 24, x: -52, r: 12 } };
 for (const k in GUN) { const g = GUN[k]; g.q = qe(Qn(), g.y * D, g.x * D, g.r * D); }
-const guns = c => c ? Object.fromEntries(Object.entries(c).map(([k, a]) => [k, { p: V(a[0], a[1], a[2]), q: qe(Qn(), a[3] * D, a[4] * D, a[5] * D) }])) : GUN;
+const guns = c => Object.fromEntries(Object.entries(c).map(([k, a]) => [k, { p: V(a[0], a[1], a[2]), q: qe(Qn(), a[3] * D, a[4] * D, a[5] * D) }])), GUN_S = guns({ ready: [.31, -.20, -.16, 2, -22, 4], carry: [.31, -.20, -.12, 2, 8, 0], high: [.32, -.06, -.16, 0, 44, 0], slack: [.28, -.34, -.14, 8, -50, 12] }), HIP_S = [.31, -.12, -.20];
 const BUTT = V(0, .0, .322), GRIP_R = { f: V(-.06, .10, -1).normalize(), u: V(.02, 1, .17).normalize() }, GRIP_L = { f: V(.80, -.20, -.52).normalize(), u: V(-.30, .45, -.82).normalize() };
 const orth = (f, u) => { u.addScaledVector(f, -u.dot(f)).normalize(); }; orth(GRIP_R.f, GRIP_R.u); orth(GRIP_L.f, GRIP_L.u);
 const qGripR = Qn().setFromRotationMatrix(basis(GRIP_R.f, GRIP_R.u)), qGripL = Qn().setFromRotationMatrix(basis(GRIP_L.f, GRIP_L.u));
 // palm centre in hand space (f, u, n): where a held cylinder's axis passes. n = f x u for the left hand and -(f x u) for the right
-const PALM_R = V(.082, -.002, -.031), PALM_L = V(.080, 0, .043), AT_R = V(-.004, -.052, .012), AT_L = V(0, .026, -.235), AT_MAG = V(0, -.115, -.112);
+const PALM_R = V(.082, -.002, -.031), PALM_L = V(.082, -.002, .034), AT_R = V(-.004, -.052, .012), AT_L = V(0, .026, -.235), AT_MAG = V(0, -.115, -.112);
 const wristOn = (qh, at, palm) => V().copy(palm).applyQuaternion(qh).negate().add(at);
 const W_R = wristOn(qGripR, AT_R, PALM_R), W_L = wristOn(qGripL, AT_L, PALM_L);
-const qMagL = Qn().setFromRotationMatrix(basis(V(.25, .35, -.9).normalize(), (() => { const u = V(.1, .93, .36); orth(V(.25, .35, -.9).normalize(), u); return u; })())), W_MAG = wristOn(qMagL, AT_MAG, V(.080, 0, .036));
+const qBarL = Qn().setFromRotationMatrix(basis(V(0, .5, -.86).normalize(), V(1, 0, 0))), W_BAR = wristOn(qBarL, V(-.03, 0, .06), PALM_L); // the screen's handle
+const qMagL = Qn().setFromRotationMatrix(basis(V(.25, .35, -.9).normalize(), (() => { const u = V(.1, .93, .36); orth(V(.25, .35, -.9).normalize(), u); return u; })())), W_MAG = wristOn(qMagL, AT_MAG, V(.082, 0, .034));
 
 class Spring { constructor(k, c) { this.k = k; this.c = c; this.x = V(); this.v = V(); } reset() { this.x.set(0, 0, 0); this.v.set(0, 0, 0); } step(dt) { const n = Math.ceil(dt / .009), h = dt / n; for (let i = 0; i < n; i++) { this.v.addScaledVector(this.x, -this.k * h).multiplyScalar(Math.max(0, 1 - this.c * h)); this.x.addScaledVector(this.v, h); } } }
 class Limb { // two-bone IK working on bind-delta rotations
@@ -38,18 +39,20 @@ class Limb { // two-bone IK working on bind-delta rotations
 }
 export class Animator {
   constructor(rig, body) {
-    this.rig = rig; this.S = rig.s; this.C = rig.spec; this.gun = guns(rig.spec.gun); this.pos = V(); this.gunW = V(); this.toe = V(); this.body = body; this.P = body.P; this.Q = body.Q; const b = rig.bind; this.off = (i, j) => V().subVectors(b[i], b[j]);
+    this.rig = rig; this.S = rig.s; this.C = rig.spec; this.pos = V(); this.gunW = V(); this.toe = V(); this.body = body; this.P = body.P; this.Q = body.Q; const b = rig.bind; this.off = (i, j) => V().subVectors(b[i], b[j]);
     this.armL = new Limb(rig, B.uarmL, B.farmL, B.handL); this.armR = new Limb(rig, B.uarmR, B.farmR, B.handR); this.legL = new Limb(rig, B.thighL, B.shinL, B.footL, V(-1, 0, 0)); this.legR = new Limb(rig, B.thighR, B.shinR, B.footR, V(-1, 0, 0));
-    this.links = [[B.spine, B.hips], [B.chest, B.spine], [B.neck, B.chest], [B.head, B.neck], [B.clavL, B.chest], [B.clavR, B.chest], [B.uarmL, B.clavL], [B.uarmR, B.clavR], [B.thighL, B.hips], [B.thighR, B.hips], [B.coatFL, B.hips], [B.coatFR, B.hips], [B.coatBL, B.hips], [B.coatBR, B.hips]].map(([c, p]) => ({ c, p, o: this.off(c, p) })); this.link = {}; for (const l of this.links) this.link[l.c] = l;
+    this.links = [[B.spine, B.hips], [B.chest, B.spine], [B.neck, B.chest], [B.head, B.neck], [B.clavL, B.chest], [B.clavR, B.chest], [B.uarmL, B.clavL], [B.uarmR, B.clavR], [B.thighL, B.hips], [B.thighR, B.hips]].map(([c, p]) => ({ c, p, o: this.off(c, p) })); this.link = {}; for (const l of this.links) this.link[l.c] = l;
     this.hipH = b[B.hips].y; this.ankle = b[B.footL].y; this.magOff = this.off(B.mag, B.gun);
     this.foot = [0, 1].map(i => ({ i, p: V(), from: V(), to: V(), yaw: 0, fromYaw: 0, planted: true, t: 1, dur: .3, h: 0, pitch: 0, roll: 0, s: 0, s0: 0, toYaw: 0, idle: false }));
-    this.tail = [B.coatFL, B.coatFR, B.coatBL, B.coatBR].map((bone, k) => { const hang = V((k & 1 ? .16 : -.16), -1, k < 2 ? -.10 : .12).normalize(); return { bone, front: k < 2, side: k & 1, hang, p: V(), v: V(), d: V(), c: V(0, -1, 0) }; });
-    this.hitBody = new Spring(150, 13); this.hitHead = new Spring(190, 14); this.hitPos = new Spring(120, 13); this.recoil = new Spring(420, 26); this.hitArm = new Spring(170, 13); this.muzzle = V(); this.muzzleDir = V(0, 0, -1); this.eye = V(); this.gunQ = Qn(); this.gunP = V(); this.leftW = 1; this.onStep = null; this.reset(V(), 0);
+    this.limp = new Spring(26, 2.2); this.arms2 = [0, 1].map(() => ({ w: 0, p: V() })); // free arms: where a hand should be, in arm lengths from the shoulder, and how much it is
+    this.hitBody = new Spring(150, 13); this.hitHead = new Spring(190, 14); this.hitPos = new Spring(120, 13); this.recoil = new Spring(420, 26); this.hitArm = new Spring(170, 13); this.muzzle = V(); this.muzzleDir = V(0, 0, -1); this.eye = V(); this.gunQ = Qn(); this.gunP = V(); this.onStep = null; this.setup(); this.reset(V(), 0);
   }
+  // free: no rifle, the arms swing or go where arms2 says. screen: a plate held in the left hand. limp: the left arm hangs dead. limps: drags the right leg
+  setup(o = {}) { this.free = !!o.free; this.screen = o.screen || null; this.limpArm = !!o.limp; this.limps = o.limps || 0; this.gun = this.screen ? GUN_S : GUN; this.hip = this.screen ? HIP_S : null; this.muz = o.muzzle || this.C.muzzle; }
   reset(at, yaw) {
     const pos = this.pos.copy(at).divideScalar(this.S);
-    Object.assign(this, { phase: Math.random(), yaw, pelYaw: yaw, crouch: 0, aimW: 0, runW: 0, highW: 0, slackW: 0, lean: 0, pitch: 0, moveW: 0, drop: .04, lookYaw: 0, lookPitch: 0, leanF: 0, leanS: 0, reload: -1, breath: Math.random() * 9, spd: 0, fresh: 3, stance: 0, stumble: 0, seed: Math.random() * 100, kneel: 0 });
-    this.vel = this.vel || V(); this.vel.set(0, 0, 0); this.acc = this.acc || V(); this.acc.set(0, 0, 0); for (const s of [this.hitBody, this.hitHead, this.hitPos, this.recoil, this.hitArm]) s.reset();
+    Object.assign(this, { phase: Math.random(), yaw, pelYaw: yaw, crouch: 0, aimW: 0, runW: 0, highW: 0, slackW: 0, lean: 0, pitch: 0, moveW: 0, drop: .04, lookYaw: 0, lookPitch: 0, leanF: 0, leanS: 0, reload: -1, breath: Math.random() * 9, spd: 0, fresh: 3, lookHold: 0, lookAtY: 0, lookAtP: 0, stance: 0, stumble: 0, seed: Math.random() * 100, kneel: 0 });
+    this.vel = this.vel || V(); this.vel.set(0, 0, 0); this.acc = this.acc || V(); this.acc.set(0, 0, 0); for (const s of [this.hitBody, this.hitHead, this.hitPos, this.recoil, this.hitArm, this.limp]) s.reset(); for (const a of this.arms2) a.w = 0;
     for (const f of this.foot) { this.home(f, pos, yaw, f.p); f.to.copy(f.p); f.from.copy(f.p); f.yaw = yaw; f.planted = true; f.h = f.pitch = 0; f.t = 1; }
   }
   // resting spot for a foot. st 0 = relaxed, 1 = bladed shooting stance, 2 = kneeling
@@ -79,17 +82,17 @@ export class Animator {
     this.pelYaw += clamp(wrap(hy - this.pelYaw), -9 * dt, 9 * dt); if (Math.abs(wrap(hy - this.pelYaw)) > 1.6) this.pelYaw = hy + 1.6 * Math.sign(wrap(this.pelYaw - hy));
     this.legs(pos, v, run, dt);
     // --- pelvis
-    const duty = this.duty, ph = this.phase, mid = Math.cos(TAU * 2 * (ph - duty / 2)), sw = Math.cos(TAU * (ph - duty / 2)), bobA = lerp(.017, -.040, run) * mv, br = Math.sin(this.breath * 1.7) * .0045 * (1 - mv);
+    const duty = this.duty, ph = this.phase, mid = Math.cos(TAU * 2 * (ph - duty / 2)), sw = Math.cos(TAU * (ph - duty / 2)), bobA = lerp(.017, -.040, run) * mv, br = Math.sin(this.breath * 1.7) * .0012 * (1 - mv);
     const drop = lerp(lerp(.022, .075, this.stance), .30, ss(cr, 0, .6)) + ss(cr, .5, 1) * .245 + run * mv * .055 + mv * .02 + this.stumble * .20; this.drop = damp(this.drop, drop, 14, dt);
-    const psn = Math.sin(this.pelYaw), pcs = Math.cos(this.pelYaw), sway = -sw * lerp(.022, .010, run) * mv + Math.sin(this.breath * .55 + this.seed) * .010 * (1 - mv) * (1 - this.aimW * .7), hipBack = .035 * this.stance + ss(cr, .2, 1) * .02 + kn * .02;
-    const hp = P[B.hips].set(pos.x + sway * pcs + hipBack * psn, pos.y + this.hipH - this.drop + bobA * mid + br, pos.z - sway * psn + hipBack * pcs).add(this.hitPos.x);
+    const psn = Math.sin(this.pelYaw), pcs = Math.cos(this.pelYaw), sway = -sw * lerp(.022, .010, run) * mv + Math.sin(this.breath * .55 + this.seed) * .004 * (1 - mv) * (1 - this.aimW * .7), hipBack = .035 * this.stance + ss(cr, .2, 1) * .02 + kn * .02;
+    const hp = P[B.hips].set(pos.x + (sway - this.limps * .045 * (1 + .6 * sw * mv)) * pcs + hipBack * psn, pos.y + this.hipH - this.drop + bobA * mid + br - this.limps * (.05 + .055 * Math.max(0, sw) * mv), pos.z - sway * psn + hipBack * pcs).add(this.hitPos.x);
     // lateral lean shifts the hips over the peeking foot
     const isn = Math.sin(i.yaw), ics = Math.cos(i.yaw), ln = this.lean; hp.x += ln * .10 * ics; hp.z -= ln * .10 * isn;
     // leaning into acceleration and speed (body frame)
     const fw = -(this.acc.x * isn + this.acc.z * ics), rt = this.acc.x * ics - this.acc.z * isn, vf = -(vx * isn + vz * ics), vr = vx * ics - vz * isn;
     this.leanF = damp(this.leanF, clamp(fw * .012, -.17, .17) + clamp(vf * .030, -.07, .20) * (.5 + .5 * run), 7, dt); this.leanS = damp(this.leanS, clamp(rt * .011, -.14, .14) + vr * .012, 7, dt);
     const pYaw = this.pelYaw + Math.cos(TAU * ph) * lerp(.10, .17, run) * -1 * mv * (this.back ? -1 : 1), aimS = this.aimW;
-    qe(Q[B.hips], pYaw, -(.04 + this.leanF * .55 + ss(cr, .1, .8) * .22 + run * mv * .05) + kn * .16 + this.stumble * -.25, sw * lerp(.055, .035, run) * mv - this.leanS * .5 - ln * .10);
+    qe(Q[B.hips], pYaw, -(.04 + this.leanF * .55 + ss(cr, .1, .8) * .22 + run * mv * .05) + kn * .16 + this.stumble * -.25, sw * lerp(.055, .035, run) * mv - this.leanS * .5 - ln * .10 + this.limps * .10);
     // lower the hips until both planted feet are in reach
     const reach = this.legL.l1 + this.legL.l2 - .006; let need = 0; for (const f of this.foot) { const l = this.link[f.i ? B.thighR : B.thighL], h = t1.copy(l.o).applyQuaternion(Q[B.hips]).add(hp), dx = f.a.x - h.x, dz = f.a.z - h.z, dh = Math.sqrt(Math.max(.02, reach * reach - dx * dx - dz * dz)); if (f.planted) need = Math.max(need, h.y - f.a.y - dh); } this.pull = damp(this.pull || 0, clamp(need, 0, .22), need > (this.pull || 0) ? 40 : 10, dt); hp.y -= this.pull;
     this.child(B.spine);
@@ -98,14 +101,14 @@ export class Animator {
     const cPitch = -(.03 + this.leanF * 1.05 + ss(cr, .15, 1) * lerp(.42, .16, aimS) + aimS * .085 + this.runW * .10) + up * .55 + hb.x + br * 2.4 - this.stumble * .42, cRoll = -this.leanS - ln * .30 + hb.z + sw * .02 * mv;
     qe(Q[B.chest], cy, cPitch, cRoll); Q[B.spine].slerpQuaternions(Q[B.hips], Q[B.chest], .52); this.child(B.chest); this.child(B.neck);
     // --- head
-    const hh = this.hitHead.x, ly = i.look ? wrap(i.look.yaw - cy) : 0, lp = i.look ? i.look.pitch : 0; this.lookYaw = damp(this.lookYaw, clamp(ly, -1.15, 1.15), 9, dt); this.lookPitch = damp(this.lookPitch, clamp(lp, -.6, .6), 9, dt);
-    qe(Q[B.head], cy + this.lookYaw + hh.y, this.lookPitch - .05 - aimS * .10 + hh.x - this.stumble * .25, hh.z - aimS * .13 + ln * .10 + cRoll * .35); Q[B.neck].slerpQuaternions(Q[B.chest], Q[B.head], .5); this.child(B.head); this.eye.set(0, .115, -.09).applyQuaternion(Q[B.head]).add(P[B.head]).multiplyScalar(S);
+    const hh = this.hitHead.x, ly = i.look ? wrap(i.look.yaw - cy) : 0, lp = i.look ? i.look.pitch : 0; this.lookHold -= dt; if (this.lookHold <= 0 && (Math.abs(ly - this.lookAtY) > .10 || Math.abs(lp - this.lookAtP) > .06)) { this.lookAtY = clamp(ly, -1.15, 1.15); this.lookAtP = clamp(lp, -.6, .6); this.lookHold = .10 + Math.random() * .16; } this.lookYaw = damp(this.lookYaw, this.lookAtY, 24, dt); this.lookPitch = damp(this.lookPitch, this.lookAtP, 24, dt);
+    qe(Q[B.head], cy + this.lookYaw + hh.y, this.lookPitch - .05 - aimS * .10 + hh.x - this.stumble * .55 - this.limps * .10, hh.z + this.limps * .16 - aimS * .13 + ln * .10 + cRoll * .35); Q[B.neck].slerpQuaternions(Q[B.chest], Q[B.head], .5); this.child(B.head); this.eye.set(0, .115, -.09).applyQuaternion(Q[B.head]).add(P[B.head]).multiplyScalar(S);
     // --- rifle
     this.rifle(i, cy, aimS, dt, run, mv, sw);
     this.arms(i, dt);
     // --- legs
     for (const f of this.foot) { const L = f.i ? this.legR : this.legL, th = f.i ? B.thighR : B.thighL, fb = f.i ? B.footR : B.footL, sd = f.i ? 1 : -1; this.child(th); const o = sd * (.12 + kn * (f.i ? .10 : .05) + cr * .22), fy = f.yawNow, sn = Math.sin(fy), cs = Math.cos(fy); t5.set(-sn + o * cs, .12 - kn * (f.i ? .55 : 0), -cs - o * sn).normalize(); L.solve(P, Q, f.a, t5); qe(Q[fb], fy - sd * .0, f.pitchNow, 0); }
-    this.coat(dt, run); this.plates?.update(dt); for (const s of [this.hitBody, this.hitHead, this.hitPos, this.recoil, this.hitArm]) s.step(dt);
+    this.plates?.update(dt); for (const s of [this.hitBody, this.hitHead, this.hitPos, this.recoil, this.hitArm, this.limp]) s.step(dt);
   }
   step(p, v) { this.onStep?.(this.toe.copy(p).multiplyScalar(this.S), v * this.S); }
   child(c) { const l = this.link[c]; this.P[c].copy(l.o).applyQuaternion(this.Q[l.p]).add(this.P[l.p]); }
@@ -136,6 +139,7 @@ export class Animator {
       // ankle from the sole: pivot over the toe when pitched down, over the heel when pitched up
       const kr = f.i ? this.kneel * (moving ? 0 : 1) : 0, pt = lerp(f.pitch, -1.02, kr), a = f.a || (f.a = V()), piv = pt < 0 ? -.135 : .055, cy = Math.cos(pt), sy = Math.sin(pt); f.pitchNow = pt; f.yawNow = f.yaw;
       const zz = piv + (-piv) * cy + this.ankle * sy, yy = this.ankle * cy + piv * sy; a.set(f.p.x + zz * Math.sin(f.yaw), pos.y + f.h + Math.max(yy, .05), f.p.z + zz * Math.cos(f.yaw));
+      const l = f.l || (f.l = V()); if (this.fresh <= 0) { t1.subVectors(a, l); const d = t1.length(), m = 15 * dt; if (d > m) a.copy(l).addScaledVector(t1, m / d); } l.copy(a); // a foot catches up quickly, it never jumps
     }
   }
   rifle(i, cy, aimS, dt, run, mv, sw) {
@@ -145,24 +149,26 @@ export class Animator {
     t1.x += sw * .018 * mv; t1.y += Math.abs(sw) * .016 * mv * (1 + run); t1.applyQuaternion(qc).add(P[B.chest]); q2.premultiply(qc);
     // shouldered: butt in the pocket, barrel on the aim line
     qe(q3, i.aimYaw + rc.y * .3 + ha.x * .3, this.pitch + rc.x * .35 + ha.y * .5, -this.lean * .16 - .03); t2.set(-.052, .035, -.135).add(t3.copy(this.link[B.uarmR].o)).add(this.link[B.clavR].o).applyQuaternion(Q[B.chest]).add(P[B.chest]); t3.copy(BUTT).applyQuaternion(q3); t2.sub(t3); t3.set(0, 0, 1).applyQuaternion(q3); t2.addScaledVector(t3, Math.max(-.01, rc.z * .9));
-    if (this.C.hip) { const h = this.C.hip; qe(q3, i.aimYaw + rc.y * .3 + ha.x * .3, this.pitch + rc.x * .22 + ha.y * .5, -.03); t4.set(h[0], h[1], h[2] + Math.max(-.01, rc.z * .9)); t2.copy(P[B.chest]).add(t4.applyAxisAngle(Y, i.aimYaw)); t2.y += this.pitch * .1; } // too heavy to shoulder: fired from the hip
+    if (this.hip) { const h = this.hip; qe(q3, i.aimYaw + rc.y * .3 + ha.x * .3, this.pitch + rc.x * .22 + ha.y * .5, -.03); t4.set(h[0], h[1], h[2] + Math.max(-.01, rc.z * .9)); t2.copy(P[B.chest]).add(t4.applyAxisAngle(Y, i.aimYaw)); t2.y += this.pitch * .1; } // one hand only: fired from the hip
     const k = ss(aimS, .08, .96); this.gunP.lerpVectors(t1, t2, k); this.gunP.y -= Math.sin(k * Math.PI) * .03; this.gunQ.slerpQuaternions(q2, q3, k); this.gunP.addScaledVector(ha, .05);
     // reload: tip the rifle up and in
     const r = i.reload; this.rl = r >= 0 ? ss(r, 0, .12) * (1 - ss(r, .86, 1)) : damp(this.rl || 0, 0, 12, dt); if (this.rl > .001) { q2.setFromEuler(eul.set(.42, .28, -.38)); q3.copy(this.gunQ).multiply(q2); this.gunQ.slerp(q3, this.rl); t1.set(-.02, .03, .05).applyQuaternion(qc); this.gunP.addScaledVector(t1, this.rl); }
-    P[B.gun].copy(this.gunP); Q[B.gun].copy(this.gunQ); this.muzzle.fromArray(this.C.muzzle).applyQuaternion(this.gunQ).add(this.gunP).multiplyScalar(this.S); this.gunW.copy(this.gunP).multiplyScalar(this.S); this.muzzleDir.set(0, 0, -1).applyQuaternion(this.gunQ);
+    P[B.gun].copy(this.gunP); Q[B.gun].copy(this.gunQ); this.muzzle.fromArray(this.muz).applyQuaternion(this.gunQ).add(this.gunP).multiplyScalar(this.S); this.gunW.copy(this.gunP).multiplyScalar(this.S); this.muzzleDir.set(0, 0, -1).applyQuaternion(this.gunQ);
   }
   arms(i, dt) {
-    const { P, Q } = this, qg = this.gunQ, r = i.reload;
+    if (this.free) return this.loose(i, dt); const { P, Q } = this, qg = this.gunQ, r = i.reload;
     // targets
     const wr = t5.copy(W_R).applyQuaternion(qg).add(this.gunP); // right wrist
     q2.copy(qg).multiply(qGripR).multiply(this.rig.handR); this.arm(this.armR, B.clavR, B.uarmR, B.farmR, B.handR, wr, q2, 1);
     const wl = t5.copy(W_L).applyQuaternion(qg).add(this.gunP); q2.copy(qg).multiply(qGripL).multiply(this.rig.handL);
+    if (this.screen) { // held square to where it faces, low edge just off the ground
+      const p = this.screen, ps = P[p.bone], qs = Q[p.bone]; qe(qs, i.yaw + this.hitArm.x.x * .4, this.crouch * -.06 + this.hitArm.x.y * .3 - this.stumble * .5, -this.lean * .1); ps.set(-.10, 0, -.50).applyAxisAngle(Y, i.yaw).add(P[B.chest]); ps.y = Math.max(ps.y - .12 - this.runW * .05, pos_y(this) + .50) + this.hitArm.x.z * .1; wl.copy(W_BAR).applyQuaternion(qs).add(ps); q2.copy(qs).multiply(qBarL).multiply(this.rig.handL);
+    }
     // magazine rides with the left hand between "out" and "in"
     const mq = Q[B.mag].copy(qg), mp = P[B.mag].copy(this.magOff).applyQuaternion(qg).add(this.gunP);
-    if (r >= 0) {
+    if (r >= 0 && !this.screen) {
       const onMag = ss(r, .10, .22) * (1 - ss(r, .74, .88)), away = ss(r, .26, .42) * (1 - ss(r, .54, .68)); t6.copy(W_MAG).applyQuaternion(qg).add(this.gunP); q3.copy(qg).multiply(qMagL).multiply(this.rig.handL); wl.lerp(t6, onMag); q2.slerp(q3, onMag);
       if (away > 0) { t6.set(-.17, .02, -.21).applyQuaternion(Q[B.hips]).add(P[B.hips]); t4.copy(t6).sub(wl).multiplyScalar(away); wl.add(t4); mp.add(t4); } // down to the belt pouch and back
-      if (r > .44 && r < .50) mp.y -= 0; 
     }
     this.arm(this.armL, B.clavL, B.uarmL, B.farmL, B.handL, wl, q2, -1);
   }
@@ -174,21 +180,16 @@ export class Animator {
     // share wrist twist with the forearm so the sleeve does not candy-wrap
     q3.copy(Q[fa]).invert().multiply(qh); const a = L.ax, dt = q3.x * a.x + q3.y * a.y + q3.z * a.z; let ang = 2 * Math.atan2(dt, q3.w); ang = wrap(ang); q3.setFromAxisAngle(a, clamp(ang * .5, -1.1, 1.1)); Q[fa].multiply(q3);
   }
-  coat(dt, run) {
-    const { P, Q } = this, qh = Q[B.hips], L = .34, up = P[B.chest];
-    for (const t of this.tail) {
-      this.child(t.bone); const o = P[t.bone], th = t.side ? B.thighR : B.thighL, d = t.d.copy(t.hang).applyQuaternion(qh); d.lerp(t1.set(0, -1, 0), .45).normalize();
-      // the thigh carries its panel
-      const leg = t2.subVectors(P[t.side ? B.shinR : B.shinL], P[th]).normalize(), fwd = t3.set(0, 0, -1).applyQuaternion(qh); fwd.y = 0; fwd.normalize(); const lf = leg.dot(fwd), push = t.front ? Math.max(0, lf + .10) : Math.max(0, -lf + .10); if (push > 0) d.lerp(t4.copy(leg).addScaledVector(fwd, t.front ? .16 : -.16).normalize(), clamp(push * 2.6, 0, .92)).normalize(); if (push > 0) d.addScaledVector(t4.set(t.side ? 1 : -1, 0, 0).applyQuaternion(qh), Math.min(.22, push * .4)).normalize(); // and is spread by it
-      // front and back panels are one sheet at the side seam: they may only open so far
-      if (!t.front) { const f = this.tail[t.side], gap = f.c.dot(fwd) - .55 - d.dot(fwd); if (gap > 0) d.addScaledVector(fwd, gap).normalize(); }
-      if (this.fresh > 0) { t.p.copy(o).addScaledVector(d, L); t.v.set(0, 0, 0); }
-      const n = Math.max(1, Math.ceil(dt / .012)), h = dt / n; t4.copy(o).addScaledVector(d, L); for (let k = 0; k < n; k++) { t.v.x += ((t4.x - t.p.x) * 120 - t.v.x * 9) * h; t.v.y += ((t4.y - t.p.y) * 120 - t.v.y * 9) * h; t.v.z += ((t4.z - t.p.z) * 120 - t.v.z * 9) * h; t.p.addScaledVector(t.v, h); }
-      const c = t5.subVectors(t.p, o).normalize(); const pen = t.front ? leg.dot(fwd) * .97 - c.dot(fwd) : c.dot(fwd) - leg.dot(fwd) * .97; if (pen > 0) c.addScaledVector(fwd, t.front ? pen : -pen).normalize(); // never through the leg
-      const out = t1.set(t.side ? 1 : -1, 0, 0).applyQuaternion(qh), lat = leg.dot(out) + .15 - c.dot(out); if (lat > 0) c.addScaledVector(out, lat).normalize(); // nor beside it
-      if (o.y + c.y * .42 < .05 + P[B.hips].y * 0) { c.y = Math.max(c.y, (.05 - o.y) / .42); c.normalize(); } t.c.copy(c); t.p.copy(o).addScaledVector(c, L);
-      t1.copy(t.hang).applyQuaternion(qh); q1.setFromUnitVectors(t1, c); Q[t.bone].copy(qh).premultiply(q1);
+  // arms without a rifle: they swing against the legs, reach, or hang
+  loose(i, dt) {
+    const { P, Q } = this, qc = Q[B.chest], mv = this.moveW, run = this.runW, ys = Math.sin(i.yaw), yc = Math.cos(i.yaw), fwd = -(this.acc.x * ys + this.acc.z * yc), side = this.acc.x * yc - this.acc.z * ys; this.limp.v.x -= fwd * dt * .9; this.limp.v.z -= side * dt * .9; this.limp.v.x += Math.cos(TAU * this.phase) * mv * dt * 5;
+    for (let k = 0; k < 2; k++) {
+      const sd = k ? 1 : -1, L = k ? this.armR : this.armL, cl = k ? B.clavR : B.clavL, l = L.l1 + L.l2, a = this.arms2[k]; Q[cl].copy(qc); this.child(cl); this.child(L.a); const sw = sd * Math.cos(TAU * this.phase) * mv;
+      if (!k && this.limpArm) { t5.set(-.06 + this.limp.x.z, -.985, -this.limp.x.x); t6.set(0, 0, 1); } else { t5.set(sd * (.10 + .04 * mv), -.93 + run * .10, -.10 - sw * lerp(.20, .42, run) - this.crouch * .2); if (a.w > 0) t5.lerp(a.p, a.w); t6.set(sd * .55, -.35, .8); }
+      t5.multiplyScalar(l).applyAxisAngle(Y, i.yaw).add(P[L.a]); t6.applyAxisAngle(Y, i.yaw).normalize(); L.solve(P, Q, t5, t6); Q[L.c].copy(Q[L.b]);
     }
+    P[B.gun].copy(P[B.chest]); Q[B.gun].copy(qc); P[B.mag].copy(P[B.chest]); Q[B.mag].copy(qc);
   }
 }
+const pos_y = a => a.pos.y;
 export { Limb };
