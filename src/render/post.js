@@ -1,15 +1,17 @@
 import * as THREE from 'three';
 import { drawFS, fsMat } from './fs.js';
 import { NF, TAB, cellGLSL } from './shader.js';
+import { GRADE, VOLUME } from './dawn.js';
 const HF = THREE.HalfFloatType, V2 = () => ({ value: new THREE.Vector2() }), T = () => ({ value: null });
 const DEP = `uniform highp sampler2D tDepth; uniform vec2 uNF; float lin(float z){ return uNF.x * uNF.y / (uNF.y - z * (uNF.y - uNF.x)); }`;
-export function createPost(G, U, grids) {
+const edit = (src, list, on) => { if (on) for (const [a, b] of list) { if (!src.includes(a)) console.warn('render: dawn pass missing', a.slice(0, 60)); src = src.replace(a, () => b); } return src; };
+export function createPost(G, U, grids, dawn) {
   const { GRID } = grids;
   const R = G.renderer, rt = (o = {}) => new THREE.WebGLRenderTarget(4, 4, { type: HF, depthBuffer: false, ...o });
   const depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); const world = rt({ depthBuffer: true, depthTexture, samples: 4 }), view = rt({ depthBuffer: true, samples: 4 }), vol = [rt(), rt()], ao = [rt({ type: THREE.UnsignedByteType }), rt({ type: THREE.UnsignedByteType })], NB = 6, dn = Array.from({ length: NB }, () => rt()), up = Array.from({ length: NB - 1 }, () => rt()), ana = [rt(), rt()];
   const uNF = { value: new THREE.Vector2(.05, 400) }, uP = { value: new THREE.Vector4() }, uRot = { value: new THREE.Matrix4() }, pick = {}; for (const k of ['uTab', 'uSplit', 'uRoomC', 'uDynW', 'uFP', 'uFC', 'uGrid', 'uShadow', 'uNoise', 'uTime']) pick[k] = U[k];
   // ---- volumetric in-scattering: smoke and dust lit by the real lights through the real shadow maps ----
-  const mVol = fsMat(/* glsl */`${DEP} uniform vec4 uP; uniform mat4 uRot; ${TAB} uniform vec4 uFP[${NF}], uFC[${NF}], uRoomC[2]; uniform float uSplit; uniform vec3 uDynW; uniform sampler2D uGrid, uNoise; uniform highp sampler2DShadow uShadow; uniform float uTime, uSteps; varying vec2 vUv;
+  const mVol = fsMat(edit(/* glsl */`${DEP} uniform vec4 uP; uniform mat4 uRot; ${TAB} uniform vec4 uFP[${NF}], uFC[${NF}], uRoomC[2]; uniform float uSplit; uniform vec3 uDynW; uniform sampler2D uGrid, uNoise; uniform highp sampler2DShadow uShadow; uniform float uTime, uSteps; varying vec2 vUv;
     float tile(int t, vec3 p){ vec4 q = swTM(t) * vec4(p, 1.), r = TR(t); q.xyz /= q.w; if (q.w <= 0. || any(greaterThan(abs(q.xy - .5), vec2(.498)))) return 1.; return textureLod(uShadow, vec3(q.xy * r.z + r.xy, q.z - .0002), 0.); }
     void main(){ float z = lin(textureLod(tDepth, vUv, 0.).r); vec3 vd = vec3((vUv.x * 2. - 1.) * uP.x, (vUv.y * 2. - 1.) * uP.y, -1.); float il = length(vd); vec3 rd = normalize(mat3(uRot) * vd), ro = uRot[3].xyz; float D = min(z * il, 62.);
       float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715)))); vec3 S = vec3(0.); float n = uSteps, prev = 0., tr = 1.;
@@ -20,7 +22,7 @@ export function createPost(G, U, grids) {
           float c = dot(rd, tl), ph = .034 + .07 * pow(max(c, 0.), 3.) + .17 * pow(max(c, 0.), 14.); if (ld.w > .99) ph = .05; /* a searchlight aimed at the player must not burn out the street */ L += lc.rgb * ls.z * s * w * w * sh * ph / (d2 + (ld.w > .99 ? 2400. : 1.6)); }
         for (int k = 0; k < ${NF}; k++) if (uFC[k].w > 0.) { vec3 tl = uFP[k].xyz - p; L += uFC[k].rgb * .07 / (dot(tl, tl) + .8); }
         S += L * dens * dt * tr; tr *= exp(-dens * dt); }
-      gl_FragColor = vec4(min(S, vec3(12.)), z); }`, { ...pick, tDepth: { value: depthTexture }, uNF, uP, uRot, uSteps: { value: 14 } });
+      gl_FragColor = vec4(min(S, vec3(12.)), z); }`, VOLUME, dawn), { ...pick, tDepth: { value: depthTexture }, uNF, uP, uRot, uSteps: { value: 14 } });
   const mVolB = fsMat(`uniform sampler2D tD; uniform vec2 uS; varying vec2 vUv; void main(){ vec4 c = textureLod(tD, vUv, 0.); vec3 s = c.rgb * .3; float w = .3; for (int i = -3; i <= 3; i++) { if (i == 0) continue; vec4 q = textureLod(tD, vUv + uS * float(i), 0.); float g = exp(-float(i * i) * .16) * .3 * exp(-abs(q.a - c.a) / (.08 * c.a + .12)); s += q.rgb * g; w += g; } gl_FragColor = vec4(s / w, c.a); }`, { tD: T(), uS: V2() });
   // ---- SSAO, half res: spiral obscurance with normals from depth ----
   const mAO = fsMat(/* glsl */`${DEP} uniform vec4 uP; uniform vec2 uPx; uniform float uN; varying vec2 vUv; vec3 pos(vec2 uv){ float z = lin(textureLod(tDepth, uv, 0.).r); return vec3((uv * 2. - 1.) * uP.xy, -1.) * z; }
@@ -46,7 +48,7 @@ export function createPost(G, U, grids) {
   const mUp = fsMat(`uniform sampler2D tD, tE; uniform vec2 uPx; uniform float uK; varying vec2 vUv; void main(){ vec3 a = texture2D(tD, vUv).rgb * .25; a += (texture2D(tD, vUv + uPx * vec2(1.,0.)).rgb + texture2D(tD, vUv - uPx * vec2(1.,0.)).rgb + texture2D(tD, vUv + uPx * vec2(0.,1.)).rgb + texture2D(tD, vUv - uPx * vec2(0.,1.)).rgb) * .125; a += (texture2D(tD, vUv + uPx).rgb + texture2D(tD, vUv - uPx).rgb + texture2D(tD, vUv + uPx * vec2(1.,-1.)).rgb + texture2D(tD, vUv + uPx * vec2(-1.,1.)).rgb) * .0625; gl_FragColor = vec4(mix(texture2D(tE, vUv).rgb, a, uK), 1.); }`, { tD: T(), tE: T(), uPx: V2(), uK: { value: .62 } });
   const mAna = fsMat(`uniform sampler2D tD; uniform float uS, uTh; varying vec2 vUv; void main(){ vec3 c = vec3(0.); float w = 0.; for (int i = -7; i <= 7; i++) { float x = float(i), g = exp(-abs(x) * .33); c += max(texture2D(tD, vUv + vec2(x * uS, 0.)).rgb - uTh, 0.) * g; w += g; } gl_FragColor = vec4(c / w, 1.); }`, { tD: T(), uS: { value: 0 }, uTh: { value: 0 } });
   // ---- final: heat shimmer, chromatic aberration, the Hesitation, pulse flash, bloom, filmic curve, grade, vignette, grain, sRGB ----
-  const mFin = fsMat(/* glsl */`#define SW_FINE
+  const mFin = fsMat(edit(/* glsl */`#define SW_FINE
 ${COMP} uniform sampler2D tB, tA, uNoise; uniform vec2 uRes, uSrc; uniform float uTime, uExp, uHurt, uSharp, uHes; uniform vec4 uHeat[3]; uniform vec3 uWash; uniform sampler2D tS; varying vec2 vUv;
     vec3 curve(vec3 x){ x = max(x, 0.); return (x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14); }
     void main(){ vec2 uv = vUv, c = uv - .5; for (int i = 0; i < 3; i++) if (uHeat[i].z > 0.) { vec4 h = uHeat[i]; vec2 q = (uv - h.xy) * vec2(uAsp, 1.) / h.z; if (abs(q.x) < 1. && q.y > -.2 && q.y < 3.2 && lin(textureLod(tDepth, uv, 0.).r) > h.w) { float w = smoothstep(1., .2, abs(q.x)) * smoothstep(-.2, .5, q.y) * smoothstep(3.2, .8, q.y) * (1. - texture2D(tV, uv).a); uv += (texture2D(uNoise, q * vec2(.13, .07) + vec2(0., -uTime * .16)).rg - .5) * h.z * .055 * w; } } /* hot air over fires */
@@ -61,7 +63,7 @@ ${COMP} uniform sampler2D tB, tA, uNoise; uniform vec2 uRes, uSrc; uniform float
       // grade: pull highlights amber, shadows navy/teal, keep a readable floor
       vec3 t = curve(col * .92); t = mix(t, t * t * (3. - 2. * t), .22); float l = dot(t, vec3(.2126,.7152,.0722)); t = mix(vec3(l), t, 1.12); t *= mix(vec3(.90,1.01,1.07), vec3(1.05,1.,.93), smoothstep(.05, .62, l)); t = max(t, 0.); t += vec3(.0030,.0072,.0100) * (1. - smoothstep(0., .22, l));
       t = mix(t, t * vec3(1.25,.42,.36) + vec3(.05,0.,0.) * r2, uHurt * smoothstep(.05, .5, r2));
-      t = mix(t * 12.92, 1.055 * pow(max(t, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, t)); vec2 np = gl_FragCoord.xy / 256. + fract(uTime * vec2(7.13, 3.71)) * 3.; float g = texture2D(uNoise, np).a - .5; t += g * (.030 - .018 * l) ; gl_FragColor = vec4(t, 1.); }`,
+      t = mix(t * 12.92, 1.055 * pow(max(t, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, t)); vec2 np = gl_FragCoord.xy / 256. + fract(uTime * vec2(7.13, 3.71)) * 3.; float g = texture2D(uNoise, np).a - .5; t += g * (.030 - .018 * l) ; gl_FragColor = vec4(t, 1.); }`, GRADE, dawn),
     { ...cu, tDepth: { value: depthTexture }, uNF, tB: { value: up[0].texture }, tA: { value: ana[1].texture }, uNoise: U.uNoise, uRes: V2(), uSrc: V2(), uTime: U.uTime, uExp: { value: 1.42 }, uHurt: { value: 0 }, uSharp: { value: 0 }, uHes: { value: 0 }, uWash: { value: new THREE.Vector3() }, uHeat: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, tS: { value: dn[1].texture } });
   const cfg = { ao: 9, vol: 14, volRes: .25 }; let W = 4, H = 4, hurt = 0; const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
   const px = (m, k, r) => m.uniforms[k].value.set(1 / r.width, 1 / r.height);

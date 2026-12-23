@@ -3,7 +3,8 @@ import { DEFS, KIT, PUMP, SHELLS } from './defs.js'; import { loadAssets } from 
 // Weapon logic: input -> fire / reload / switch / aim. Timing runs on accumulators so rates hold at any frame rate. Looks live in view.js, effects in fx.js.
 const HOLSTER = .20, DRAW = .34;
 export async function createWeapons(G) {
-  const defs = DEFS, assets = await loadAssets(G), view = new View(G, assets, defs), fx = createFx(G, view, assets), { player: P, input: I, events: E, combat: C } = G;
+  const two = G.chapter === 2 ? Object.assign({}, ...await Promise.all([import('./clicker.js'), import('./flood.js'), import('./mist.js')])) : null; // the clicker, the flood and the fog
+  const defs = DEFS, assets = await loadAssets(G), view = new View(G, assets, defs); if (two) two.clicker = view.clicker = two.createClicker(G, view); const fx = createFx(G, view, assets, two), { player: P, input: I, events: E, combat: C } = G;
   const slots = defs.map((d, i) => ({ def: d, own: i < 1, mag: d.magSize, reserve: d.reserveMax, open: false, needPump: false }));
   const st = { slot: 0, cd: 0, bloom: 0, shotN: 0, sinceShot: 9, adsT: 0, ads: false, reload: null, pumpT: -1, swap: null, equipT: DRAW, buffer: 0, dry: 0, autoR: 0, shiftWas: false, sprintOut: 0, climb: 0 };
   const cur = () => slots[st.slot], S = { ads: 0, reload: null, busy: false, trigger: false, mag: 0, reserve: 0, pumpT: -1 };
@@ -63,14 +64,16 @@ export async function createWeapons(G) {
   function drop(id) { const n = slots.findIndex(s => s.def.id === id); if (n < 1 || !slots[n].own) return; slots[n].own = false; fill(slots[n]); if (st.swap?.to === n) st.swap = null; if (st.slot === n) { cancelReload(); st.slot = 0; st.equipT = 0; view.select(0); view.lock = slots[0].open ? 1 : 0; emit('weapon:switch'); } E.emit('weapon:own', { id, own: false }); }
   // chapter 1 opens with empty hands; the shotgun waits in the arcade
   E.on('mission:stage', e => { if (e.stage < 2 || (e.stage === 2 && G.mission?.jump)) drop('shotgun'); });
-  let armed = true; function setArmed(v, raise) { // false: empty hands, nothing drawn. raise: the first time, held up and turned to the light
-    if (v === armed) return; armed = api.armed = v; view.root.visible = v; cancelReload(); st.swap = null; st.pumpT = -1; view.pump = 0; if (!v) { st.adsT = P.ads = 0; view.dropMag.visible = false; } st.equipT = v && raise ? 0 : DRAW; view.equip = v && raise ? 0 : 1; if (v && raise) { view.show(); emit('weapon:switch'); } }
+  let armed = true, away = false; function setArmed(v, raise) { // false: empty hands, nothing drawn. raise: the first time, held up and turned to the light
+    if (v === armed) return; if (two && (v ? raise && away : G.people?.carried)) return carry(!v); away = false; armed = api.armed = v; view.root.visible = v; cancelReload(); st.swap = null; st.pumpT = -1; view.pump = 0; if (!v) { st.adsT = P.ads = 0; view.dropMag.visible = false; } st.equipT = v && raise ? 0 : DRAW; view.equip = v && raise ? 0 : 1; if (v && raise) { view.show(); emit('weapon:switch'); } }
+  // chapter 2, somebody in your arms: the gun is swung down out of sight and swung up again from wherever it had got to. No flourish: you put them down because you need it
+  function carry(on) { armed = api.armed = !on; away = on; cancelReload(); st.swap = null; st.pumpT = -1; view.pump = 0; view.throwT = view.showT = 9; view.dropMag.visible = false; if (on) { st.adsT = P.ads = 0; st.equipT = DRAW; } else { view.root.visible = true; st.equipT = view.equip * DRAW; view.hit(0, .3, 0, 1, -.3, .2); emit('weapon:switch'); } }
   // throwing takes the left hand: a reload that has not seated its magazine starts again afterwards
   E.on('emp:throw', () => { const R = st.reload; if (R && !R.done) { cancelReload(); st.again = true; } view.throwing(); });
   function swapTo(n) { if (st.swap || n === st.slot || !slots[n]?.own || !P.alive) return; cancelReload(); st.pumpT = -1; view.pump = 0; st.swap = { to: n, t: 0 }; st.buffer = 0; }
 
   function update(dt) {
-    const s0 = cur(); let s = s0, d = s.def; const alive = P.alive && !P.frozen && armed; if (!dt) { S.ads = P.ads; return; } pickups.update(dt); if (!armed) { st.buffer = 0; P.ads = 0; fx.update(dt); return; }
+    const s0 = cur(); let s = s0, d = s.def; const alive = P.alive && !P.frozen && armed; if (!dt) { S.ads = P.ads; return; } pickups.update(dt); if (!armed) { st.buffer = 0; P.ads = 0; if (away) { view.equip = Math.max(0, view.equip - dt / .19); view.root.visible = view.equip > 0; if (view.root.visible) { S.ads = 0; S.reload = null; S.trigger = false; S.pumpT = -1; view.update(dt, S); } } fx.update(dt); return; }
     st.sinceShot += dt; st.cd -= dt; st.dry -= dt; st.buffer -= dt; if (I.firePressed && alive) st.buffer = .16;
     if (!P.alive && (st.reload || st.pumpT >= 0 || st.swap)) { cancelReload(); st.pumpT = -1; view.pump = 0; st.swap = null; st.equipT = DRAW; }
     // ---- switching

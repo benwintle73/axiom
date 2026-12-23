@@ -1,7 +1,8 @@
-"""Checks the files the game actually ships (decoded from mp3/wav, cut like bank.js does): peaks, DC, attack, loop seams, category balance."""
+"""Checks the files the game actually ships (decoded from mp3/wav, cut like bank.js does): peaks, DC, attack, loop seams, category balance.
+usage: python audit.py [c2]"""
 import json, subprocess, os, sys
 from dsp import *
-D = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../assets/audio')) + '/'; man = json.load(open(D + 'manifest.json')); bad = []; X = N(man['xf'])
+D = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../assets/audio', *sys.argv[1:2])) + '/'; man = json.load(open(D + 'manifest.json')); bad = []; X = N(man['xf'])
 print(f"{'sound':15s} n  peak*g  loud*g  attack   centroid  crest")
 for sn, sh in man['sheets'].items():
     y = np.frombuffer(subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', D + sh['file'], '-f', 'f32le', '-ar', '48000', '-'], capture_output=True, check=True).stdout, '<f4').reshape(-1, sh['ch']).astype(float); off = 0

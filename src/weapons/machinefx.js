@@ -6,7 +6,7 @@ import { rnd } from './util.js';
 const V = () => new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 export function createMachineFx(G, K) {
   const { events: E, camera, physics } = G, { spark, puff, arc, disc, glow, amb, basis, cone, few, light, flare } = K, P = V(), Nn = V(), R = V(), A = V(), B = V(), Z = V();
-  const floorAt = p => physics.groundHeight(p.x, p.z, p.y + .05, .02), kindOf = e => e?.role0 || e?.kind || 'sentinel', far = p => p.distanceToSquared(camera.position) > 4900;
+  const wet = p => !!K.flood?.wet(p.x, p.z), floorAt = p => K.ground(p.x, p.z, p.y + .05, .02), kindOf = e => e?.role0 || e?.kind || 'sentinel', far = p => p.distanceToSquared(camera.position) > 4900;
   // building blocks. basis(n) has to be called before any of them
   const sparksAt = (p, n, c, s0, s1, spread, life, h, fl) => { for (let i = 0; i < c * few; i++) { const k = Math.random(); spark(p, cone(n, spread, rnd(s0, s1)), rnd(life * .35, life), .0052, rnd(.014, .036), h[0] * (.7 + k * .6), h[1] * (.6 + k * .8), h[2] * (.5 + k), 10.5, 1.3, fl); } };
   const chips = (p, n, c, sp, sz, L, fl, tint = 1) => { for (let i = 0; i < c * few; i++) { const k = rnd(.55, 1.05) * L; puff(p, cone(n, .95, rnd(sp * .3, sp)), rnd(.7, 1.5), rnd(sz * .8, sz * 1.7), sz * .8, .78 * k * tint, .79 * k * tint, .77 * k * tint, 1, 2, 9.8, .5, 15, fl); } };
@@ -57,9 +57,9 @@ export function createMachineFx(G, K) {
   let ch = null, chT = 0, chD = 1; E.on('reaper:charge', e => { ch = e.enemy; chT = 0; chD = e.t || 1.2; });
   E.on('reaper:fire', e => { ch = null; const p = at(e); if (p) { flare(p, 1.1, .09, 7); glow(p, 2.4, .2, 14, 3, 1, 1); light(p, '#ff5a30', 22, .16); } });
   E.on('scout:spot', e => { const p = at(e); if (p) glow(p, .9, .3, 12, 1.2, .5, 1); });
-  E.on('hunter:leap', e => { const n = e.enemy?.pos; if (!n || far(n)) return; P.set(n.x, n.y + .05, n.z); basis(UP); const L = amb(P); for (let i = 0; i < 6 * few; i++) puff(P, cone(UP, 1.6, rnd(.8, 2.4)), rnd(.5, .9), .08, rnd(.3, .5), .42 * L, .40 * L, .37 * L, .45, 0, 0, 3.4); sparksAt(P, UP, 6, 2, 6, 1.5, .3, HOT, n.y); });
+  E.on('hunter:leap', e => { const n = e.enemy?.pos; if (!n || far(n)) return; P.set(n.x, n.y + .05, n.z); basis(UP); if (wet(P)) return; const L = amb(P); for (let i = 0; i < 6 * few; i++) puff(P, cone(UP, 1.6, rnd(.8, 2.4)), rnd(.5, .9), .08, rnd(.3, .5), .42 * L, .40 * L, .37 * L, .45, 0, 0, 3.4); sparksAt(P, UP, 6, 2, 6, 1.5, .3, HOT, n.y); });
   E.on('flush:drop', e => { const p = at(e); if (p) glow(p, .5, .25, 12, 2, .6, .5); });
-  E.on('flush:burst', e => { const p = at(e); if (!p) return; p.y = Math.max(p.y, .15); const L = amb(p); burst(p, 1.5, L, 0); disc(Z.set(p.x, .05, p.z), UP, e.r || 4, .5, 1, 2.2, .45, .06); for (let i = 0; i < 10 * few; i++) puff(p, cone(UP, 2, rnd(2, 6)), rnd(.9, 1.8), .2, rnd(.8, 1.5), .4 * L, .38 * L, .35 * L, .5, 0, -.1, 2.6); });
+  E.on('flush:burst', e => { const p = at(e); if (!p) return; p.y = Math.max(p.y, .15); const L = amb(p); burst(p, 1.5, L, 0); if (wet(p)) return; disc(Z.set(p.x, .05, p.z), UP, e.r || 4, .5, 1, 2.2, .45, .06); for (let i = 0; i < 10 * few; i++) puff(p, cone(UP, 2, rnd(2, 6)), rnd(.9, 1.8), .2, rnd(.8, 1.5), .4 * L, .38 * L, .35 * L, .5, 0, -.1, 2.6); });
   // the lift jerks: dust sifts out of the ceiling, a few sparks run down the wall
   const jolt = n => { const c = camera.position, L = amb(c) * .6 + .1; basis(UP); for (let i = 0; i < n * few; i++) { P.set(c.x + rnd(1.3), c.y + 1.1, c.z + rnd(1.5)); puff(P, A.set(rnd(.1), -.2, rnd(.1)), rnd(1.4, 2.6), .05, rnd(.2, .4), .5 * L, .49 * L, .46 * L, .22, 0, .25, 1.5); } P.set(c.x + (Math.random() < .5 ? 1.5 : -1.5), c.y + .8, c.z + rnd(1)); sparksAt(P, UP, 7, .5, 2.5, 1.2, .8, HOT, 0); };
   E.on('ride:start', () => jolt(12)); E.on('ride:stop', () => jolt(16));

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { NTAB } from './lightdefs.js';
+import { DAWN_PARS, DAWN_SURF, DAWN_PUDDLE, DAWN_FOG } from './dawn.js';
 // Shared uniforms (live objects: every hooked material points at the same values) and the GLSL that replaces three's light loop.
 export const NF = 4; // pooled flash lights
 export function createUniforms() {
@@ -142,6 +143,7 @@ const INDIRECT = ({ GRID }) => /* glsl */`
   if (uVM < .5) { float k = clamp(swLitD / swLitS, 0., 1.); k = mix(1., k, smoothstep(.03, .25, swLitS)); irradiance *= mix(.35, 1., k); radiance *= mix(.3, 1., k); }
 }
 `;
+const DAWN_PUDDLE_BLOCK = `#ifdef SW_GROUND\n  ${DAWN_PUDDLE}\n  #endif\n`;
 const FOG = /* glsl */`
 gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(40.));
 #ifdef STANDARD
@@ -162,8 +164,11 @@ if (uVM < .5) { float f = swFogAmt(swEye, swP);
 #endif
 if (any(isnan(gl_FragColor.rgb))) gl_FragColor.rgb = swRoom.rgb; // one bad pixel would spread through bloom and reflections
 `;
-export function installHook(U, grids) {
-  const pars = PARS(grids), lights = LIGHTS(grids), indirect = INDIRECT(grids);
+// `haze` and `layout` are given for a dawn chapter: the same hook with other fog, wet surfaces and puddles. Without them every string stays as it is for the night
+export function installHook(U, grids, haze, layout) {
+  let pars = PARS(grids), indirect = INDIRECT(grids), surf = SURF, fog = FOG; const lights = LIGHTS(grids);
+  if (haze) { const cut = (s, a, b) => { if (!s.includes(a)) console.warn('render: dawn hook missing', a.slice(0, 60)); return s.replace(a, () => b); }; pars = cut(cut(pars, HAZE, haze), pars.match(/float swFogAmt\(.*/)[0], DAWN_PARS(layout)); surf += DAWN_SURF;
+    indirect = cut(indirect, '  // a body between lamp', DAWN_PUDDLE_BLOCK + '  // a body between lamp'); fog = FOG.slice(0, FOG.indexOf('if (uVM < .5) { float f = swFogAmt')) + DAWN_FOG + FOG.slice(FOG.indexOf('#endif\nif (any(isnan')); }
   THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG\n float fogFactor = 1. - exp(-fogDensity * vFogDepth); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);\n#endif`; // unlit sprites: plain exponential
   const clear = m => m.name === 'in_craze' ? 2 : m.transparent && /glass/i.test(m.name) ? 1 : 0; // 1 window panes, 2 crazed safety glass that glows with the fire outside
   const patch = (sh, m) => {
@@ -171,7 +176,7 @@ export function installHook(U, grids) {
     for (const k in U) sh.uniforms[k] = U[k]; const def = (m.userData.swKind === 'ground' ? '#define SW_GROUND\n' : '') + (m.userData.swStatic ? '#define SW_STATIC\n' : '') + (clear(m) ? `#define SW_GLASS vec2(${clear(m) > 1 ? '.45, .62' : '.3, .45'})\n` : '');
     const rep = (a, b) => { if (!sh.fragmentShader.includes(a)) console.warn('render hook: missing', a, m.name); sh.fragmentShader = sh.fragmentShader.replace(a, () => b); };
     sh.fragmentShader = def + sh.fragmentShader; rep('#include <lights_pars_begin>', '#include <lights_pars_begin>\n' + pars);
-    rep('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SURF); rep('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + lights); rep('#include <lights_fragment_maps>', indirect); rep('#include <fog_fragment>', FOG);
+    rep('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + surf); rep('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + lights); rep('#include <lights_fragment_maps>', indirect); rep('#include <fog_fragment>', fog);
     // metalness is needed by the surface block, so it must be declared earlier than three does it: order is already roughness, metalness, normal
   };
   const key = m => 'sw' + (m.userData.swKind || '') + (m.userData.swStatic ? 's' : '') + (clear(m) ? 'g' + clear(m) : '');

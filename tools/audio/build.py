@@ -43,7 +43,7 @@ def write_wav(p, x):
 def build(names):
     mp = OUT + '/manifest.json'; man = json.load(open(mp)) if os.path.exists(mp) else {'sr': SR, 'mark': MARK, 'xf': .02, 'sheets': {}}; rep = {}
     for name in names:
-        ch, kbps, low, snds = SHEETS[name]; parts = [np.zeros((N(LEAD), ch) if ch == 2 else N(LEAD))]; at = LEAD; i = N(MARK); m = np.array([.25, .5, .75, 1, .75, .5, .25]) * .9; parts[0][i - 3:i + 4] = m if ch == 1 else st(m); ent = {}
+        ch, kbps, low, snds, *hz = SHEETS[name]; parts = [np.zeros((N(LEAD), ch) if ch == 2 else N(LEAD))]; at = LEAD; i = N(MARK); m = np.array([.25, .5, .75, 1, .75, .5, .25]) * .9; parts[0][i - 3:i + 4] = m if ch == 1 else st(m); ent = {}
         for key, (target, fn) in snds.items():
             loop = key.endswith('~'); k = key.rstrip('~'); ent[k] = []
             for j, x in enumerate(fn()):
@@ -54,15 +54,15 @@ def build(names):
                 if loop: assert len(x) % 160 == 0, k; x = np.concatenate([x[-N(PRE):], x, x[:N(POST)]])
                 ent[k].append([round(at + (PRE if loop else 0), 6), round((len(x) - (N(PRE + POST) if loop else 0)) / SR, 6), round(float(g), 4)]); parts += [x, np.zeros((N(GAP), ch) if ch == 2 else N(GAP))]; at = sum(len(p) for p in parts) / SR
         y = np.concatenate(parts); w = f'{TMP}/{name}.wav'; write_wav(w, y)
-        for f, extra in ((f'{name}.mp3', ['-b:a', f'{kbps}k']), (f'{name}_24.mp3', ['-ar', '24000', '-b:a', f'{low}k'])): subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', w, '-c:a', 'libmp3lame', *extra, '-compression_level', '0', '-map_metadata', '-1', f'{OUT}/{f}'], check=True)
+        for f, extra in ((f'{name}.mp3', [*(['-ar', str(hz[0])] if hz else []), '-b:a', f'{kbps}k']), (f'{name}_24.mp3', ['-ar', '24000', '-b:a', f'{low}k'])): subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', w, '-c:a', 'libmp3lame', *extra, '-compression_level', '0', '-map_metadata', '-1', f'{OUT}/{f}'], check=True)
         man['sheets'][name] = {'file': f'{name}.mp3', 'lo': f'{name}_24.mp3', 'ch': ch, 'loop': any(k.endswith('~') for k in snds), 's': ent}; print(f'{name:10s} {len(y) / SR:6.1f}s', os.path.getsize(f'{OUT}/{name}.mp3') // 1024, 'KB, phone', os.path.getsize(f'{OUT}/{name}_24.mp3') // 1024, 'KB', flush=True)
         man['sheets'] = {k: man['sheets'][k] for k in SHEETS if k in man['sheets']}; json.dump(man, open(mp, 'w'), separators=(',', ':'))
     keep = {'manifest.json'} | {q for e in man['sheets'].values() for q in (e['file'], e.get('lo'))}
-    if set(man['sheets']) == set(SHEETS): [os.remove(f'{OUT}/{q}') for q in os.listdir(OUT) if q not in keep]
-    size = lambda lo: sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT) if ('_24' in f) == lo) // 1024; print('total KB: PC', size(False), 'phone', size(True)); return rep
+    if set(man['sheets']) == set(SHEETS): [os.remove(f'{OUT}/{q}') for q in os.listdir(OUT) if q not in keep and os.path.isfile(f'{OUT}/{q}')]
+    size = lambda lo: sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT) if f.endswith('.mp3') and ('_24' in f) == lo) // 1024; print('total KB: PC', size(False), 'phone', size(True)); return rep
 def encode():
     """new bit rates only: encodes the last renders again"""
-    for name, (ch, kbps, low, _) in SHEETS.items():
-        for f, extra in ((f'{name}.mp3', ['-b:a', f'{kbps}k']), (f'{name}_24.mp3', ['-ar', '24000', '-b:a', f'{low}k'])): subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', f'{TMP}/{name}.wav', '-c:a', 'libmp3lame', *extra, '-compression_level', '0', '-map_metadata', '-1', f'{OUT}/{f}'], check=True)
+    for name, (ch, kbps, low, *_) in SHEETS.items():
+        for f, extra in ((f'{name}.mp3', [*(['-ar', str(_[1])] if len(_) > 1 else []), '-b:a', f'{kbps}k']), (f'{name}_24.mp3', ['-ar', '24000', '-b:a', f'{low}k'])): subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', f'{TMP}/{name}.wav', '-c:a', 'libmp3lame', *extra, '-compression_level', '0', '-map_metadata', '-1', f'{OUT}/{f}'], check=True)
     size = lambda lo: sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT) if ('_24' in f) == lo) // 1024; print('total KB: PC', size(False), 'phone', size(True))
 if __name__ == '__main__': encode() if sys.argv[1:] == ['-e'] else build(sys.argv[1:] or list(SHEETS))

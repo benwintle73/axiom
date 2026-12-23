@@ -54,8 +54,12 @@ export function gridsOf(layout) {
 }
 // direction towards the burning end of the city, and how wide it is (radians). Probes store how much of it they see.
 export const KEY = { az: 0, el: .2, wide: .75, high: .2 };
-export const keyDir = () => { const c = Math.cos(KEY.el); return [Math.sin(KEY.az) * c, Math.sin(KEY.el), -Math.cos(KEY.az) * c]; }; // azimuth from north (-Z), east positive
+export const keyDir = (K = KEY) => { const c = Math.cos(K.el); return [Math.sin(K.az) * c, Math.sin(K.el), -Math.cos(K.az) * c]; }; // azimuth from north (-Z), east positive
+// Chapter 2 is a pale dawn in fog: its bright side is the sun, low in the east. dawnOf(layout) is null for the night of chapter 1
+const DAWN = { key: { az: 1.78, el: .38, wide: .7, high: .25 }, bake: 1 };
+export const dawnOf = L => L.id === 2 ? DAWN : null;
+export const keyOf = L => dawnOf(L)?.key || KEY;
 export const MOON = [.456, .743, -.489]; // towards the moon: north-east, high enough to reach half of the road
 export const giFile = L => `textures/render_gi${L.id > 1 ? L.id : ''}.bin`;
 // hashes the inputs only (no trig results), so node and every browser agree
-export function lightHash(layout) { let h = 2166136261; const s = JSON.stringify([layout.boxes.map(b => [b.kind, b.x, b.y, b.z, b.hx, b.hy, b.hz, b.yaw, !!b.see]), layout.lights, layout.doors ? Object.values(layout.doors).map(d => [d.id, d.x, d.z]) : 0, T, gridsOf(layout), KEY, 8]); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
+export function lightHash(layout) { let h = 2166136261; const s = JSON.stringify([layout.boxes.map(b => [b.kind, b.x, b.y, b.z, b.hx, b.hy, b.hz, b.yaw, !!b.see]), layout.lights, layout.doors ? Object.values(layout.doors).map(d => [d.id, d.x, d.z]) : 0, T, gridsOf(layout), keyOf(layout), 8]); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }

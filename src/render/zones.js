@@ -1,17 +1,18 @@
 import * as THREE from 'three';
-import { LOOKS, SKIES, POOL, mixLook } from './looks.js';
+import { dawnOf } from './lightdefs.js';
+import { LOOKS, LOWFOG, SKIES, POOL, mixLook } from './looks.js';
 // Decides, every frame, which zones are drawn and how they look. Reads the camera, not G.zone, so menus and test poses work too.
 // Zones joined by a doorway are loaded together (side A / side B in the shader), so walking through changes nothing but a gentle exposure drift.
 // Moving to another group happens in a closed cab: shadow maps are redrawn over the next frames and the looks blend while it hums.
 const smooth = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 export function createZones(G, U, { set, sky }) {
-  const { layout } = G, groups = set.groups, objs = {}, outdoor = id => !layout.zones.find(z => z.id === id).indoor;
+  const { layout } = G, dawn = dawnOf(layout), wv = x => .5 + .5 * Math.sin(x), puff = [0, 0, 0, 0], inside = p => layout.dry.some(d => p.x > d.x0 && p.x < d.x1 && p.z > d.z0 && p.z < d.z1), groups = set.groups, objs = {}, outdoor = id => !layout.zones.find(z => z.id === id).indoor;
   G.level.group.traverse(o => { const m = /^zone_([a-z]+)/.exec(o.name); if (m) (objs[m[1]] ||= []).push(o); });
   const two = ['uSkyC', 'uAmbC', 'uMixC', 'uRoomC', 'uFogC'].map(k => U[k].value), fr = new THREE.Frustum(), m4 = new THREE.Matrix4(), box = new THREE.Box3(), clone = l => mixLook(l, l, 0);
   let cur = -1, soft = false, fade = 1; const old = [clone(LOOKS[layout.zones[0].id]), clone(LOOKS[layout.zones[0].id])], eye = clone(LOOKS[layout.zones[0].id]), tA = {}, tB = {}, key = [0, 0, 0];
   G.events.on('ride:move', () => { soft = true; });
   const zoneOf = p => layout.zones.find(q => p.x >= q.x0 - 30 && p.x <= q.x1 + 30 && p.z >= q.z0 && p.z < q.z1) || layout.zones[0];
-  const write = (l, i) => { const o = i * 4, [S, M, X, F, D] = two; for (let k = 0; k < 3; k++) { S[o + k] = l.sky[k]; M[o + k] = l.amb[k]; F[o + k] = l.room[k]; } M[o + 3] = l.env; F[o + 3] = l.vol; X[o] = l.out; X[o + 1] = l.gloss; D.set(l.fog, o); };
+  const write = (l, i) => { const o = i * 4, [S, M, X, F, D] = two; for (let k = 0; k < 3; k++) { S[o + k] = l.sky[k]; M[o + k] = l.amb[k]; F[o + k] = l.room[k]; } M[o + 3] = l.env; F[o + 3] = l.vol; X[o] = l.out; X[o + 1] = l.gloss; if (dawn) { const t = U.uTime.value, k = wv(t * .047) * .6 + wv(t * .019 + 2) * .4; puff[0] = l.fog[0] * (.90 + .20 * k); puff[1] = l.fog[1] * (.70 + .60 * k); puff[2] = l.fog[2]; puff[3] = l.fog[3]; D.set(puff, o); } else D.set(l.fog, o); };
   function palette(g) {
     const p = SKIES[g.zones[1]] || SKIES[g.zones[0]] || SKIES.avenue, H = U.uHz.value; H.set(p.z, 0); H.set(p.h, 3); H.set(p.g, 6); H.set(p.r, 9); U.uHzK.value.z = p.k[0]; U.uHzK.value.w = p.k[1];
     sky.own.uDark.value.fromArray(p.dark); sky.own.uLit.value.fromArray(p.lit);
@@ -33,8 +34,11 @@ export function createZones(G, U, { set, sky }) {
       if (!api.lock) {
         let other = !!B; if (g.door) { const D = g.door, d = D.id && layout.doors[D.id]; if (Math.abs(p.z - g.split) > 1.2) { fr.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const hx = D.hx || D.x, cx = D.hx ? D.x : 0; box.min.set(cx - hx - .1, -.1, g.split - .4); box.max.set(cx + hx + .1, D.h + .1, g.split + .4); other = (!d || (d.open ?? 0) > 0) && fr.intersectsBox(box); } }
         for (const id in objs) show(id, id === z.id || (other && g.zones.includes(id)));
-        sky.mesh.visible = !z.indoor || (other && g.zones.some(outdoor)); api.mirror = eye.gloss > .02 && !!z.indoor;
+        sky.mesh.visible = !z.indoor || (other && g.zones.some(outdoor)); api.mirror = dawn ? z.id !== 'roof' : eye.gloss > .02 && !!z.indoor;
       }
+      if (dawn) { // height of the water and of the fog here, is the camera under cover, are there puddles on the ground
+        const S = U.uSea.value, roof = z.id === 'roof', ins = !z.indoor && inside(p) ? 1 : 0; S.x = roof ? -99 : layout.water; S.y = first ? ins : S.y + (ins - S.y) * (1 - Math.exp(-4 * dt)); S.z = z.id === 'suburb' ? 0 : 1; U.uFogY.value = roof ? LOWFOG : 0;
+        const F = G.scene.fog, H = eye.out; F.color.setRGB(eye.room[0] * (1 - H) + SKIES.suburb.h[0] * H, eye.room[1] * (1 - H) + SKIES.suburb.h[1] * H, eye.room[2] * (1 - H) + SKIES.suburb.h[2] * H); F.density = .012 + .026 * H; }
       return cut;
     },
   };

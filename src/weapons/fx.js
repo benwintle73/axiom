@@ -47,9 +47,11 @@ const FLASH_FRAG = `
     return e * mix(vec3(1., .30, .06), vec3(1., .80, .48), clamp(e * .75, 0., 1.)) * 11.;
   }`;
 
-export function createFx(G, view, assets) {
+export function createFx(G, view, assets, two = null) { // two: what only chapter 2 has ({ createFlood, createMist, createClickerFx, clicker }), loaded there and nowhere else
   const { events: E, scene, viewScene, camera, physics } = G, nz = noiseTex(), U = { uT: { value: 0 }, uN: { value: nz } }, now = () => U.uT.value, T1 = V(), T2 = V(), N = V(), Ref = V(), col = new THREE.Color(), out = {};
-  const mat = (o, v, f) => new THREE.ShaderMaterial({ ...o, uniforms: { ...U, ...(o.uniforms || {}) }, vertexShader: 'uniform float uT;' + v, fragmentShader: 'uniform sampler2D uN; uniform float uT;' + f });
+  // chapter 2: thick fog swallows effects like everything else. Every shader gets a last line that fades it with depth (clear: this one carries, like the clicker's line)
+  const FV = 'varying float vFg; uniform vec4 uFogC[2]; void main(){ main0(); float d = max(gl_Position.w - .6, 0.), t = d * (uFogC[1].x + uFogC[1].y * .32); vFg = exp(-t * sqrt(t) * .9); }', fogged = (o, v, f) => [v.replace('void main()', 'void main0()') + FV, 'varying float vFg;' + f.replace('void main()', 'void main0()') + `void main(){ main0(); gl_FragColor${o.blending === THREE.NormalBlending ? '.a' : ''} *= vFg; }`];
+  const mat = (o, v, f, clear) => { let u = { ...U, ...(o.uniforms || {}) }; if (two && !clear) { [v, f] = fogged(o, v, f); u.uFogC = G.lighting.U.uFogC; } return new THREE.ShaderMaterial({ ...o, uniforms: u, vertexShader: 'uniform float uT;' + v, fragmentShader: 'uniform sampler2D uN; uniform float uT;' + f }); };
   const amb = p => clamp((G.lighting.ambientAt?.(p) ?? .5) * 1.1 + .10, .08, 1);
 
   // ---- streaks: sparks with drag, gravity and one floor bounce, stretched along their velocity
@@ -114,14 +116,15 @@ export function createFx(G, view, assets) {
   { const n = hullG.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.set(hullG.attributes.position.getY(i) < -.0139 ? [.62, .42, .16] : [.30, .035, .022], i * 3); hullG.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
   const shells = [[brassG, 28, new THREE.MeshStandardMaterial({ name: 'casing', color: new THREE.Color(.86, .58, .22), metalness: .7, roughness: .36 }), .020], [hullG, 10, new THREE.MeshStandardMaterial({ name: 'hull', vertexColors: true, metalness: .35, roughness: .38 }), .030]].map(([g, n, m, half]) => { m.userData.noWet = true; const o = new THREE.InstancedMesh(g, m, n); o.frustumCulled = false; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); M4.makeScale(0, 0, 0); for (let i = 0; i < n; i++) o.setMatrixAt(i, M4); scene.add(o); return { o, i: 0, n, half, b: Array.from({ length: n }, () => ({ on: false, p: V(), v: V(), q: new THREE.Quaternion(), w: V(), rung: 0, floor: 0, s: 1, t: 0 })) }; });
   function shell(p, type) {
-    const S = shells[type === 1 ? 1 : 0], b = S.b[S.i]; S.i = (S.i + 1) % S.n; const e = camera.matrixWorld.elements, big = type; b.id = type ? 'shotgun' : 'carbine'; b.on = true; b.p.copy(p); b.rung = 0; b.t = 0; b.s = 1.15; const r = rnd(1.5, 2.3) * (big ? .8 : 1), u = rnd(1.1, 1.9), f = rnd(-.2, .55); // right, up, slightly back
+    const S = shells[type === 1 ? 1 : 0], b = S.b[S.i]; S.i = (S.i + 1) % S.n; const e = camera.matrixWorld.elements, big = type; b.id = type ? 'shotgun' : 'carbine'; b.on = true; b.sunk = false; b.p.copy(p); b.rung = 0; b.t = 0; b.s = 1.15; const r = rnd(1.5, 2.3) * (big ? .8 : 1), u = rnd(1.1, 1.9), f = rnd(-.2, .55); // right, up, slightly back
     b.v.set(e[0] * r + e[4] * u + e[8] * f, e[1] * r + e[5] * u + e[9] * f, e[2] * r + e[6] * u + e[10] * f).add(G.player.vel); b.q.setFromRotationMatrix(camera.matrixWorld).multiply(Q.setFromAxisAngle(T1.set(1, 0, 0), -1.57)); b.w.set(rnd(9), rnd(26), rnd(14)); b.floor = physics.groundHeight(p.x, p.z, p.y + .1, .02);
   }
   function stepShells(dt) {
     for (const S of shells) {
       let dirty = false; for (let i = 0; i < S.n; i++) {
-        const b = S.b[i]; if (!b.on) continue; dirty = true; b.t += dt; b.v.y -= 9.8 * dt; const ox = b.p.x, oz = b.p.z; b.p.addScaledVector(b.v, dt); const near = physics.near(b.p.x, b.p.z);
+        const b = S.b[i]; if (!b.on) continue; dirty = true; b.t += dt; b.v.y -= (b.sunk ? 3 : 9.8) * dt; const ox = b.p.x, oz = b.p.z; b.p.addScaledVector(b.v, dt); const near = physics.near(b.p.x, b.p.z);
         for (let j = 0; j < near.length; j++) { const x = near[j]; if (b.p.y < x.y + x.hy - .02 && b.p.y > x.y - x.hy && physics.overlap(x, b.p.x, b.p.z, .01)) { b.p.x = ox; b.p.z = oz; b.v.x *= -.4; b.v.z *= -.4; b.w.multiplyScalar(-.6); break; } } // wall
+        if (flood && !b.sunk && b.p.y < flood.W && b.v.y < 0 && flood.wet(b.p.x, b.p.z)) { b.sunk = true; b.rung = 2; flood.plop(b.p.x, b.p.z, S === shells[1] ? .55 : .25); b.v.multiplyScalar(.22); b.w.multiplyScalar(.3); E.emit('weapon:shell', { pos: b.p.clone().setY(.1), surface: 'wet', id: b.id }); } // it goes in with a small sound and sinks
         b.floor = physics.groundHeight(b.p.x, b.p.z, b.p.y + .08, .01); const rad = S === shells[1] ? .0098 : .0040 * b.s, w = b.w.length(); if (w > .01) b.q.premultiply(Q.setFromAxisAngle(T1.copy(b.w).divideScalar(w), w * dt));
         if (b.p.y < b.floor + rad) { b.p.y = b.floor + rad; const vy = -b.v.y; if (b.rung === 0 || (b.rung === 1 && vy > .8)) { const s = physics.surfaceAt(b.p.x, b.p.z, b.p.y); if (b.rung === 0) E.emit('weapon:shell', { pos: b.p.clone(), surface: s === 'wet' ? 'concrete' : s, id: b.id }); b.rung++; }
           b.v.y = vy > .35 ? vy * rnd(.28, .46) : 0; b.v.x *= .62; b.v.z *= .62; b.w.multiplyScalar(.55); T1.set(0, 1, 0).applyQuaternion(b.q); T2.set(T1.x, 0, T1.z).normalize(); if (T2.lengthSq() < .1) T2.set(1, 0, 0); Q.setFromUnitVectors(T1, T2); Q2.identity().slerp(Q, vy > .35 ? .45 : 1); b.q.premultiply(Q2); // topple flat
@@ -133,8 +136,9 @@ export function createFx(G, view, assets) {
 
   // ---- impacts
   const tmp = V(), basis = n => { T1.set(Math.abs(n.y) > .9 ? 1 : 0, Math.abs(n.y) > .9 ? 0 : 1, 0); T2.crossVectors(n, T1).normalize(); T1.crossVectors(T2, n); }, cone = (n, spread, sp) => { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * spread; return tmp.copy(n).addScaledVector(T1, Math.cos(a) * r).addScaledVector(T2, Math.sin(a) * r).normalize().multiplyScalar(sp); };
-  function impact({ point: p, normal: n, surface, dir, source, power = 1 }) {
-    if (p.distanceToSquared(camera.position) > 3600) return; const near = source === 'player', A = amb(p), few = near ? 1 : .6; basis(n); Ref.copy(dir).addScaledVector(n, -2 * dir.dot(n)).lerp(n, .45).normalize(); const fl = physics.groundHeight(p.x, p.z, p.y + .05, .02), q = Pt.copy(p).addScaledVector(n, .02); const at = V0.copy(q);
+  function impact(I) {
+    if (flood?.hit(I)) return; const { point: p, normal: n, surface, dir, source, power = 1 } = I;
+    if (p.distanceToSquared(camera.position) > 3600) return; const near = source === 'player', A = amb(p), few = near ? 1 : .6; basis(n); Ref.copy(dir).addScaledVector(n, -2 * dir.dot(n)).lerp(n, .45).normalize(); const fl = ground(p.x, p.z, p.y + .05, .02), q = Pt.copy(p).addScaledVector(n, .02); const at = V0.copy(q);
     if (surface === 'metal') {
       for (let i = 0, c = 20 * few * Math.min(power, 1.2); i < c; i++) { const h = Math.random(); spark(at, cone(Ref, .75, rnd(2.5, 9.5)), rnd(.18, .62), .0032, rnd(.012, .030), 9 + h * 5, 4.2 + h * 3.6, .9 + h * 1.6, 11, 1.4, fl); } spark(at, cone(n, .1, .2), .06, .05, .01, 14, 8.5, 4, 0, 1, -9);
       puff(at, cone(n, .4, .7), rnd(.35, .6), .03, rnd(.14, .22), .36 * A, .38 * A, .40 * A, .34); hole('metal', p, n, rnd(.075, .095)); if (near && i5()) G.lighting.flash?.({ pos: at, color: '#ffb060', intensity: 2.2, dur: .05 });
@@ -185,7 +189,9 @@ export function createFx(G, view, assets) {
   function arc(a, b, w = .03, life = .07, R = 2.2, Gc = 5.2, B = 9) { const L = a.distanceTo(b), n = 6; A0.copy(a); for (let i = 1; i <= n; i++) { A1.lerpVectors(a, b, i / n); if (i < n) { A1.x += rnd(L * .11); A1.y += rnd(L * .11); A1.z += rnd(L * .11); } const k = arcs.next(); arcs.set('aA', k, A0.x, A0.y, A0.z, now()); arcs.set('aB', k, A1.x, A1.y, A1.z, life); arcs.set('aC', k, R, Gc, B, w); A0.copy(A1); } }
 
   const pools = [sparks, puffs, tracers, flashes, discs, glows, vp, arcs];
-  U.uT.value = 1; const kit = { U, few, scene, camera, spark, puff, arc, disc, glow, amb, mat, addv, HDR, OUTF, basis, cone, hole, flare: (p, size, life = .06, spikes = 6) => { const i = flashes.next(); flashes.set('aP', i, p.x, p.y, p.z, size); flashes.set('aT', i, now(), life, Math.random(), spikes); }, light: (p, color, intensity, dur) => G.lighting.flash?.({ pos: p, color, intensity, dur }) };
-  const machine = createMachineFx(G, kit), pulse = createPulseFx(G, kit, view, assets), air = createAir(G, kit); let hs = 1;
-  return { machine, pulse, air, arc, spark, puff, disc, glow, muzzle, shell, impact, tracer, get flow() { return hs; }, update(dt) { const hold = G.hesT > 0; hs += ((hold ? .015 : 1) - hs) * (1 - Math.exp(-(hold ? 45 : 11) * dt)); const w = dt * hs; U.uT.value += w; stepShells(w); stepView(dt); machine.update(w); pulse.update(dt, w); air.update(dt); for (const p of pools) p.flush(); } };
+  let flood = null, clicker = null; const ground = (x, z, y, r) => { const g = physics.groundHeight(x, z, y, r); return flood && g < flood.W && flood.wet(x, z) ? flood.W : g; }; // where a spark or a chip comes to rest: the road, or the water over it
+  U.uT.value = 1; const kit = { U, few, Pool, pools, ground, scene, camera, spark, puff, arc, disc, glow, amb, mat, addv, HDR, OUTF, basis, cone, hole, flare: (p, size, life = .06, spikes = 6) => { const i = flashes.next(); flashes.set('aP', i, p.x, p.y, p.z, size); flashes.set('aT', i, now(), life, Math.random(), spikes); }, light: (p, color, intensity, dur) => G.lighting.flash?.({ pos: p, color, intensity, dur }) };
+  if (two) { flood = kit.flood = two.createFlood(G, kit); clicker = two.createClickerFx(G, kit, view, two.clicker); }
+  const machine = createMachineFx(G, kit), pulse = createPulseFx(G, kit, view, assets), air = two ? two.createMist(G, kit) : createAir(G, kit); let hs = 1;
+  return { machine, pulse, air, flood, clicker, arc, spark, puff, disc, glow, muzzle, shell, impact, tracer, get flow() { return hs; }, update(dt) { const hold = G.hesT > 0; hs += ((hold ? .015 : 1) - hs) * (1 - Math.exp(-(hold ? 45 : 11) * dt)); const w = dt * hs; U.uT.value += w; stepShells(w); stepView(dt); machine.update(w); pulse.update(dt, w); air.update(dt); if (two) { flood.update(w); clicker.update(dt); } for (const p of pools) p.flush(); } };
 }

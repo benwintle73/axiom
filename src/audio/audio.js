@@ -3,7 +3,7 @@
 //   warnings (Reaper charging, a Scout's call) skip the health lowpass and the ducking, and duck everything else
 //   sends  -> one convolver per kind of room, blended by where the player stands
 //   the Hesitation closes every bus but `ui`: one breath and one note are all that is left
-// What the chapter sounds like (rooms, beds, machines, small life, score, cinematics) lives in city.js.
+// What a chapter sounds like (rooms, beds, machines, small life, score, cinematics) lives in its scape: city.js for chapter 1, suburb.js for chapter 2. A scape may also answer `foot land shell hit tread bark voice` (true = handled there) and set `air hear thin` (how far treble carries, m; how far away a source is still placed by ear, m; how much a wall takes, 0..1).
 // Mix levels live in tools/audio/build.py (loudness table); numbers here are only context: distance, state, variation.
 import { Bank } from './bank.js'; import { clamp, lerp, smooth, rnd } from './util.js'; import { city } from './city.js';
 const BUSES = ['weapons', 'enemies', 'world', 'ambience', 'music', 'ui', 'voice', 'warn'];
@@ -12,8 +12,8 @@ const SURF = { metal: 'metal', concrete: 'concrete', wood: 'wood', glass: 'glass
 const BEAT = .64, CARRY = new Set(['ui', 'voice', 'warn', 'music']), SIGNAL = { spot: 'spot', flank: 'flank', cover: 'flank', reload: 'reload', hurt: 'hurt', mandown: 'down', lost: 'lost' };
 
 class AudioEngine {
-  constructor(G) {
-    this.G = G; this.scape = city; this.bank = new Bank(G.assetBase + 'audio/', G.mobile ? 24000 : 0); this.ctx = null; this.on = false; this.voices = []; this.last = new Map(); this.count = {}; this.heard = {}; /* asked for / actually started: read by tools/dev/audio */ this.loops = new Map(); this.occ = new WeakMap();
+  constructor(G, scape = city) {
+    this.G = G; this.scape = scape; this.air = scape.air || 42; this.hear = scape.hear || 45; this.thin = scape.thin ?? 1; this.bank = new Bank(G.assetBase + 'audio/', G.mobile ? 24000 : 0, scape.bank); this.ctx = null; this.on = false; this.voices = []; this.last = new Map(); this.count = {}; this.heard = {}; /* asked for / actually started: read by tools/dev/audio */ this.loops = new Map(); this.occ = new WeakMap();
     this.rooms = this.scape.rooms; this.room = {}; this.want = {}; for (const r of this.rooms) this.room[r] = this.want[r] = r === this.scape.start ? 1 : 0; this.timers = {}; this.duckWarn = 0; this.warnEnd = 0; this.callEnd = 0; this.out = 0; this.hush = 0; this.wake = false; this.story = ''; this.hesEnd = -9; this.hesD = 0; this.breath = new WeakMap(); this.calls = new WeakMap(); this.spots = [0, 1, 2, 3, 4].map(() => ({ x: 0, y: 0, z: 0 })); this.lateQ = []; this.heat = 0; this.calm = 9; this.layer = {}; this.duckGun = 0; this.duckRadio = 0; this.radioEnd = 0; this.t5 = 0; this.t10 = 0; this.rays = 0; this.impacts = 0; this.shots = 0; this.lastShot = -9; this.lastHit = -9; this.hitRank = 0; this.beatT = 0; this.pend = {}; this.done = false; this.dead = false; this.sigT = {};
     this.v = new G.THREE.Vector3(); this.bedKeys = new Set(this.scape.loops.filter(l => l[1] === 'ambience').map(l => l[0])); this.up = new G.THREE.Vector3(); this.fw = new G.THREE.Vector3(); this.tmp = new G.THREE.Vector3();
     const L = G.layout.lights || [], at = l => ({ x: l.p[0], y: l.p[1], z: l.p[2] }); this.lamps = L.filter(l => l.type === 'strip').map(at); this.fires = L.filter(l => l.type === 'fire').map(at); this.bind(); this.dom(); if (!G.TEST) this.bank.load().then(() => this.startLoops());
@@ -47,11 +47,11 @@ class AudioEngine {
     if (!this.ctx || this.loops.size) return; const x = this.ctx, t0 = this.t0 = x.currentTime + .12;
     for (const r of this.rooms) { const ir = this.bank.get('ir_' + r)?.[0]; if (!ir) continue; const c = x.createConvolver(), g = x.createGain(); c.normalize = false; c.buffer = this.atRate(ir.b); g.gain.value = ir.g; this.roomIn[r].connect(c).connect(g).connect(this.wet); this.conv[r] = c; }
     for (const [name, bus] of [...this.scape.loops, ['carrier', 'ui']]) this.loop(name, name, bus, t0);
-    for (const [key, name, bus] of this.scape.spatial) this.loop(key, name, bus, key === 'tube1' || key === 'fire1' ? t0 + 1.7 : t0, true); this.beds(1, true);
+    for (const [key, name, bus, ears] of this.scape.spatial) this.loop(key, name, bus, key === 'tube1' || key === 'fire1' ? t0 + 1.7 : t0, true, ears); this.beds(1, true);
   }
-  loop(key, name, bus, t, spatial) {
+  loop(key, name, bus, t, spatial, ears) {
     const s = this.bank.get(name)?.[0]; if (!s) return; const x = this.ctx, src = x.createBufferSource(), g = x.createGain(), lp = x.createBiquadFilter(); src.buffer = s.b; src.loop = true; g.gain.value = 0; lp.type = 'lowpass'; lp.frequency.value = 20000; lp.Q.value = .3; src.connect(lp).connect(g); let p = null;
-    if (spatial) { p = this.panner(0, 0, 0, false); g.connect(p).connect(this.bus[bus]); const w = x.createGain(); w.gain.value = .2; p.connect(w).connect(this.send); } else g.connect(this.bus[bus]); src.start(t); this.loops.set(key, { g, lp, p, k: s.g, v: 0, src, f: 20000 });
+    if (spatial) { p = this.panner(0, 0, 0, !!ears); g.connect(p).connect(this.bus[bus]); const w = x.createGain(); w.gain.value = .2; p.connect(w).connect(this.send); } else g.connect(this.bus[bus]); src.start(t); this.loops.set(key, { g, lp, p, k: s.g, v: 0, src, f: 20000 });
   }
   setLoop(key, v, tau = .25, at) { const l = this.loops.get(key); if (!l || Math.abs(l.v - v) < .003 && (v || !l.v)) return; l.v = v; l.g.gain.setTargetAtTime(v * l.k, at ?? this.ctx.currentTime, tau); }
   tone(key, f, tau = .15) { const l = this.loops.get(key); if (!l || Math.abs(l.f - f) < f * .02) return; l.f = f; l.lp.frequency.setTargetAtTime(Math.min(20000, f), this.ctx.currentTime, tau); }
@@ -70,18 +70,18 @@ class AudioEngine {
   /** o: {pos, bus, group, gain, rate, vary (pitch +-), ref, max, hrtf, send, key, delay, pan, lp, occ:false, from (start inside the sound), late:true (still loading? start as soon as it is there, at the right place)} */
   play(name, o = {}) {
     const n = this.count; n[name] = (n[name] || 0) + 1; if (!this.on || !this.ctx) return null; const set = this.bank.get(name); if (!set) { if (o.late) this.lateQ.push([name, { ...o, late: false }, this.ctx.currentTime]); return null; }
-    const x = this.ctx, G = this.G, group = o.group || 'misc'; let g = (o.gain ?? 1) * (o.flat ? 1 : 10 ** (rnd(-.7, .7) / 20)), fc = o.lp || 20000, d = 0, send = o.send ?? .12;
+    const x = this.ctx, G = this.G, group = o.group || 'misc'; let g = (o.gain ?? 1) * (o.flat ? 1 : 10 ** (rnd(-.7, .7) / 20)), fc = o.lp || 20000, d = 0, send = o.send ?? .12, pan = null;
     if (o.pos) {
       const c = G.camera.position; d = Math.hypot(o.pos.x - c.x, o.pos.y - c.y, o.pos.z - c.z); if (d > (o.max || 70)) return null; const ref = o.ref || 3; g *= ref / Math.max(ref, d) * (1 - smooth((o.max || 70) * .7, o.max || 70, d));
-      const k = o.occ === false ? 0 : this.occlusion(o.pos, o.key); fc = Math.min(fc, 20000 * Math.exp(-d / 42)) * lerp(1, .11, k); g *= lerp(1, .5, k); send *= 1 + Math.min(3, d / 10) + k; if (g < .0012) return null;
+      const k = o.occ === false ? 0 : this.occlusion(o.pos, o.key) * this.thin; fc = Math.min(fc, 20000 * Math.exp(-d / this.air)) * lerp(1, .11, k); g *= lerp(1, .5, k); send *= 1 + Math.min(3, d / 10) + k; if (g < .0012) return null;
     }
     let same = 0, old = null; for (const v of this.voices) if (v.group === group && !v.dying) { same++; if (!old) old = v; } if (same >= (LIMIT[group] || 6)) this.kill(old, .02);
     if (this.voices.length >= MAXV) { if (group === 'casing' || group === 'drip' || group === 'estep' || group === 'step') return null; const q = this.voices.find(v => !v.dying && v.group !== 'gun' && v.group !== 'feedback'); if (q) this.kill(q, .02); }
     const s = set[this.pick(name, set)], src = x.createBufferSource(), a = x.createGain(), nodes = [src, a], at = x.currentTime + (o.delay || 0); src.buffer = s.b; src.playbackRate.value = (o.rate || 1) * (1 + rnd(-1, 1) * (o.vary ?? .025)); a.gain.value = g * s.g; let tail = src;
     if (fc < 16000) { const f = x.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(220, fc); f.Q.value = .3; tail.connect(f); tail = f; nodes.push(f); } tail.connect(a); tail = a;
-    if (o.pos) { const p = this.panner(o.pos.x, o.pos.y, o.pos.z, o.hrtf && d < 45); tail.connect(p); tail = p; nodes.push(p); } else if (o.pan && x.createStereoPanner) { const p = x.createStereoPanner(); p.pan.value = o.pan; tail.connect(p); tail = p; nodes.push(p); }
+    if (o.pos) { const p = this.panner(o.pos.x, o.pos.y, o.pos.z, o.hrtf && d < this.hear); tail.connect(p); tail = p; nodes.push(p); pan = p; } else if (o.pan && x.createStereoPanner) { const p = x.createStereoPanner(); p.pan.value = o.pan; tail.connect(p); tail = p; nodes.push(p); }
     tail.connect(this.bus[o.bus || 'world']); if (send > .001) { const w = x.createGain(); w.gain.value = send; tail.connect(w).connect(this.send); nodes.push(w); }
-    const v = { src, g: a, group, key: o.key, end: at + (s.b.duration - (o.from || 0)) / src.playbackRate.value, dying: false }; src.onended = () => { for (const q of nodes) q.disconnect(); const i = this.voices.indexOf(v); if (i >= 0) this.voices.splice(i, 1); }; src.start(at, o.from || 0); this.voices.push(v); this.heard[name] = (this.heard[name] || 0) + 1; return v;
+    const v = { src, g: a, p: pan, group, key: o.key, end: at + (s.b.duration - (o.from || 0)) / src.playbackRate.value, dying: false }; src.onended = () => { for (const q of nodes) q.disconnect(); const i = this.voices.indexOf(v); if (i >= 0) this.voices.splice(i, 1); }; src.start(at, o.from || 0); this.voices.push(v); this.heard[name] = (this.heard[name] || 0) + 1; return v;
   }
   kill(v, tau = .02) { if (!v || v.dying) return; v.dying = true; const t = this.ctx.currentTime; v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, tau); try { v.src.stop(t + tau * 6); } catch { } }
   // ---------------------------------------------------------------- events
@@ -98,9 +98,9 @@ class AudioEngine {
     on('weapon:reload', p => { if (p.step === 'start' || p.step === 'end') this.play('rustle', { ...H, gain: 1.6, send: .06 }); else if (/^(magout|magdrop|magin|slap|bolt|boltfwd|shell|pump)$/.test(p.step)) this.play(p.step, { ...H, send: .06 }); });
     on('weapon:switch', p => this.play('switch', { ...H, rate: sg(p.id) ? .9 : 1.03 }));
     on('weapon:ads', p => this.play(p.on ? 'adson' : 'adsoff', { ...H, send: .02 }));
-    on('weapon:shell', p => this.play(sg(p.id) ? 'hull' : p.surface === 'metal' ? 'case_metal' : 'case_stone', { pos: p.pos, group: 'casing', ref: 1.6, max: 14, vary: .06, occ: false, send: .08 }));
+    on('weapon:shell', p => this.scape.shell?.(this, p) || this.play(sg(p.id) ? 'hull' : p.surface === 'metal' ? 'case_metal' : 'case_stone', { pos: p.pos, group: 'casing', ref: 1.6, max: 14, vary: .06, occ: false, send: .08 }));
     on('impact', p => {
-      if (this.impacts++ > 3) return; const s = this.scape.glass(this, p.point) ? 'glass' : SURF[p.surface] || 'concrete', own = p.source === 'player'; this.play('imp_' + s, { pos: p.point, group: 'impact', ref: 3.5, max: 60, vary: .07, gain: own ? .85 : 1.05, send: .16 }); // a shotgun blast lands 8 pellets in a frame: four are plenty
+      if (this.impacts++ > 3 || this.scape.hit?.(this, p)) return; const s = this.scape.glass(this, p.point) ? 'glass' : SURF[p.surface] || 'concrete', own = p.source === 'player'; this.play('imp_' + s, { pos: p.point, group: 'impact', ref: 3.5, max: 60, vary: .07, gain: own ? .85 : 1.05, send: .16 }); // a shotgun blast lands 8 pellets in a frame: four are plenty
       const g = p.dir && p.normal ? Math.abs(p.dir.x * p.normal.x + p.dir.y * p.normal.y + p.dir.z * p.normal.z) : 1; if (s !== 'wood' && Math.random() < (g < .45 ? .4 : .09)) this.play('ricochet', { pos: p.point, group: 'ricochet', ref: 4, max: 55, vary: .14, hrtf: true, send: .2, delay: .004 });
     });
     on('bullet:whiz', p => this.play('whiz', { pos: p.point, group: 'whiz', ref: 1.2, max: 8, gain: clamp(1.25 - p.dist * .35, .4, 1.1), vary: .09, hrtf: true, occ: false, send: .05 }));
@@ -121,11 +121,11 @@ class AudioEngine {
     on('reaper:fire', p => E.emit('enemy:fire', { enemy: p.enemy || this.one('reaper'), pos: p.pos || this.above(p.enemy || this.one('reaper'), 1.7), heavy: true }));
     // what the game calls a bark is a machine talking to other machines: chimes, clicks, a ratchet. Never a word
     on('enemy:bark', p => {
-      const t = now(), e = p.enemy, y = SIGNAL[p.type], k = this.kind(e); if (!y || !e?.pos || k === 'scout') return; const T = this.sigT; if (y !== 'hurt' && t - (T.any || -9) < .55 || t - (T[y] || -9) < (y === 'hurt' ? .35 : 1.3)) return; T.any = T[y] = t; if (y !== 'lost') this.stir(.1, .5);
+      const t = now(), e = p.enemy, y = SIGNAL[p.type], k = this.kind(e); if (!y || !e?.pos || k === 'scout' || this.scape.bark?.(this, p)) return; const T = this.sigT; if (y !== 'hurt' && t - (T.any || -9) < .55 || t - (T[y] || -9) < (y === 'hurt' ? .35 : 1.3)) return; T.any = T[y] = t; if (y !== 'lost') this.stir(.1, .5);
       const name = k === 'hunter' ? y === 'spot' || y === 'flank' ? 'hn_spot' : null : k === 'reaper' ? null : k === 'broken' ? 'bk_voice' : 'sn_' + y; if (name) this.play(name, { pos: this.above(e, k === 'hunter' ? .7 : 1.6), key: e, bus: 'enemies', group: 'signal', ref: 5, max: 65, vary: .015, hrtf: true, send: .2 });
     });
     on('enemy:step', p => {
-      const k = p.heavy ? 'reaper' : this.kind(p.enemy), q = p.pos || p.enemy?.pos; if (!q || k === 'scout') return; const o = { pos: q, bus: 'enemies', key: p.enemy };
+      const k = p.heavy ? 'reaper' : this.kind(p.enemy), q = p.pos || p.enemy?.pos; if (!q || k === 'scout' || this.scape.tread?.(this, p, k, q)) return; const o = { pos: q, bus: 'enemies', key: p.enemy };
       if (k === 'reaper') this.play('rp_step', { ...o, group: 'heavy', ref: 6, max: 56, vary: .05, send: .22 }); else if (k === 'hunter') this.play('hn_claw', { ...o, group: 'claw', ref: 3, max: 32, vary: .1, hrtf: true, send: .2, gain: this.out > .5 ? .7 : 1 }); else this.play(k === 'broken' ? 'bk_step' : 'sn_step', { ...o, group: 'estep', ref: 2.6, max: 26, vary: .05 });
     });
     // Scout, Hunter
@@ -146,8 +146,8 @@ class AudioEngine {
     on('hesitate', p => this.hesitation(p.dur || .55));
     on('player:damage', p => { const f = p.from; if (f) for (const e of G.enemies.list) if (e.alive && this.kind(e) === 'hunter' && Math.hypot(e.pos.x - G.player.pos.x, e.pos.z - G.player.pos.z) < 3.4) { this.play('hn_bite', { ...E3(e, f, .8), ref: 4, max: 20, occ: false }); break; } this.play('hurt', { bus: 'ui', group: 'body', gain: clamp(.6 + (p.amount || 10) / 40, .6, 1.2), send: 0 }); this.duckGun = Math.max(this.duckGun, .7); this.stir(.25); });
     on('player:death', () => { this.dead = true; this.play('st_death', { bus: 'music', vary: 0, send: 0 }); this.play('bodyfall', { bus: 'world', group: 'body', delay: .35 }); for (const v of this.voices) if (v.group === 'call' || v.group === 'warn') this.kill(v, .1); });
-    on('player:step', p => this.play('step_' + (STEP[p.surface] || this.scape.floor(this)), { bus: 'world', group: 'step', gain: p.crouch ? .38 : p.sprint ? 1.5 : 1, rate: p.sprint ? .97 : 1, vary: .05, pan: p.foot ? .1 : -.1, send: .10 }));
-    on('player:land', p => this.play('land', { bus: 'world', group: 'step', gain: clamp((p.speed || 4) / 5, .4, 1.4), rate: p.surface === 'metal' ? .92 : 1 })); on('player:jump', () => this.play('jump', { bus: 'world', group: 'step' }));
+    on('player:step', p => this.scape.foot?.(this, p) || this.play('step_' + (STEP[p.surface] || this.scape.floor(this)), { bus: 'world', group: 'step', gain: p.crouch ? .38 : p.sprint ? 1.5 : 1, rate: p.sprint ? .97 : 1, vary: .05, pan: p.foot ? .1 : -.1, send: .10 }));
+    on('player:land', p => this.scape.land?.(this, p) || this.play('land', { bus: 'world', group: 'step', gain: clamp((p.speed || 4) / 5, .4, 1.4), rate: p.surface === 'metal' ? .92 : 1 })); on('player:jump', () => this.play('jump', { bus: 'world', group: 'step' }));
     on('mission:radio', p => this.radio(p)); on('mission:stage', p => { this.pend.stage = p.stage; this.dead = false; if (p.stage === 0) { this.done = false; this.heat = 0; } }); on('mission:objective', () => { this.pend.obj = true; }); on('mission:checkpoint', () => { this.pend.check = true; });
     on('mission:respawn', () => { this.dead = false; this.heat = 0; this.quiet = true; this.callEnd = this.warnEnd = 0; });
     on('story:start', p => { this.story = p.id || 'opening'; this.wake = false; this.hush = 0; if (this.lineV) this.kill(this.lineV, .05); this.scape.story.start(this, this.story); }); on('story:line', p => this.speak(p, true)); on('story:shot', p => this.scape.story.shot(this, p.n)); on('story:blackout', () => this.scape.story.blackout(this));
@@ -162,7 +162,7 @@ class AudioEngine {
     if (band) this.play('sq_in', { ...o, delay: dl }); else if (ax) this.play('ax_in', { ...o, delay: dl }); const v = this.speak(p, false, dl + (band ? .16 : ax ? .34 : 0)); if (!v || !band) return; const left = v.end - t; this.sqOut = this.play('sq_out', { ...o, delay: left + .03 }); this.carrier(1, left);
   }
   stopSq() { if (this.sqOut) { this.kill(this.sqOut); this.sqOut = null; this.carrier(0, 0); } }
-  speak(p, story, delay = 0) { if (!p.line) return null; if (this.lineV && !this.lineV.dying && story) this.kill(this.lineV, .06); const v = this.play('v_' + p.line, { bus: 'voice', group: 'voice', vary: 0, send: 0, delay, flat: true, late: story }); if (v) { this.lineV = v; this.radioEnd = v.end; } return v; }
+  speak(p, story, delay = 0) { if (!p.line) return null; if (this.lineV && !this.lineV.dying && story) this.kill(this.lineV, .06); const v = this.play('v_' + p.line, { bus: 'voice', group: 'voice', vary: 0, send: 0, delay, flat: true, late: story, ...this.scape.voice?.(this, p, delay) }); if (v) { this.lineV = v; this.radioEnd = v.end; } return v; }
   carrier(level, dur) { const c = this.loops.get('carrier'); if (!c) return; const t = this.ctx.currentTime, g = c.g.gain; g.cancelScheduledValues(t); g.setTargetAtTime(c.k * level, t + .05, .03); if (dur) g.setTargetAtTime(0, t + dur, .03); }
   // everything drops away; a breath, one note. The buses are shut at once and opened again on the frame the machines remember what they are
   hesitation(dur) {
@@ -197,16 +197,16 @@ class AudioEngine {
     let a = null, b = null, da = 1e9, db = 1e9; for (const l of this.lamps) { const d = (l.x - e.x) ** 2 + (l.y - e.y) ** 2 + (l.z - e.z) ** 2; if (d < da) { b = a; db = da; a = l; da = d; } else if (d < db) { b = l; db = d; } } this.emit('tube0', a, 1.6, 14, this.hush); this.emit('tube1', b, 1.6, 14, this.hush); L.machines(this);
   }
   late() { const t = this.ctx.currentTime; for (let i = this.lateQ.length - 1; i >= 0; i--) { const [n, o, t0] = this.lateQ[i], s = this.bank.get(n); if (!s && t - t0 < 6) continue; this.lateQ.splice(i, 1); if (s && t - t0 < s[0].b.duration - .5) { const v = this.play(n, { ...o, delay: 0, from: Math.max(0, t - t0 - (o.delay || 0)) }); if (n === 'st_dream') this.dreamV = v; else if (o.group === 'voice') { this.lineV = v; this.radioEnd = v?.end || 0; } } } }
-  emit(key, pos, ref, max, k = 1, open) { const l = this.loops.get(key); if (!l) return; if (!pos) return this.setLoop(key, 0, .5); const e = this.G.camera.position, d = Math.hypot(pos.x - e.x, pos.y - e.y, pos.z - e.z); if (d > max) return this.setLoop(key, 0, .4); const o = open ? 0 : this.occlusion(pos, pos), t = this.ctx.currentTime; this.place(l.p, pos.x, pos.y, pos.z); this.setLoop(key, k * ref / Math.max(ref, d) * (1 - smooth(max * .6, max, d)) * lerp(1, .5, o), .18); l.lp.frequency.setTargetAtTime(18000 * Math.exp(-d / 40) * lerp(1, .12, o) + 250, t, .15); }
+  emit(key, pos, ref, max, k = 1, open) { const l = this.loops.get(key); if (!l) return; if (!pos) return this.setLoop(key, 0, .5); const e = this.G.camera.position, d = Math.hypot(pos.x - e.x, pos.y - e.y, pos.z - e.z); if (d > max) return this.setLoop(key, 0, .4); const o = open ? 0 : this.occlusion(pos, pos) * this.thin, t = this.ctx.currentTime; this.place(l.p, pos.x, pos.y, pos.z); this.setLoop(key, k * ref / Math.max(ref, d) * (1 - smooth(max * .6, max, d)) * lerp(1, .5, o), .18); l.lp.frequency.setTargetAtTime(18000 * Math.exp(-d / (this.air - 2)) * lerp(1, .12, o) + 250, t, .15); }
   score(dt, M) { // threat -> music layers, entries land on the next beat
     this.calm += dt; let n = 0; const L = this.G.enemies.list || []; for (const e of L) if (e.alive) n++; this.live = n; if (this.calm > 2.5) this.heat = Math.max(0, this.heat - dt * (n ? .05 : .16)); let h = this.dead || this.done ? 0 : this.heat; if (M && !this.dead && !this.done) h = Math.max(h, this.scape.threat(this, M)); this.threat = h;
     const t = this.ctx.currentTime, b = this.t0 + Math.ceil((t - this.t0) / BEAT) * BEAT, lv = (k, v, q) => { const o = this.layer[k] || 0; if (Math.abs(o - v) < .04 && (v || !o)) return; this.layer[k] = v; this.setLoop(k, v, v > o ? q ? .5 : .22 : 1.6, Math.max(t, q ? this.t0 + Math.round((t - this.t0) / q) * q : b)); };
     this.scape.score(this, h, lv, M);
   }
-  // ---- small helpers city.js uses
+  // ---- small helpers the scapes use
   every(key, dt, lo, hi) { const T = this.timers; if (T[key] === undefined) T[key] = rnd(.3, 1) * hi * .6; if ((T[key] -= dt) > 0) return false; T[key] = rnd(lo, hi); return true; }
   around(r0, r1, y) { const e = this.G.player.pos, a = rnd(6.283), r = rnd(r0, r1); return { x: e.x + Math.cos(a) * r, y, z: e.z + Math.sin(a) * r }; }
   at(p, dy = 0) { return p ? Array.isArray(p) ? { x: p[0], y: (p[1] || 0) + (dy || (p[1] ? 0 : 1.2)), z: p[2] } : p : { x: this.G.player.pos.x, y: 1.2, z: this.G.player.pos.z }; }
   spot(p, up) { const q = p.pos || p.enemy?.pos; return q ? { x: q.x, y: q.y < .6 ? q.y + up : q.y, z: q.z } : null; }
 }
-export async function createAudio(G) { try { return new AudioEngine(G); } catch (e) { console.warn('audio disabled:', e.message); return { update() { }, resume() { }, pause() { } }; } }
+export async function createAudio(G) { try { return new AudioEngine(G, G.chapter === 2 ? (await import('./suburb.js')).suburb : city); } catch (e) { console.warn('audio disabled:', e.message); return { update() { }, resume() { }, pause() { } }; } }

@@ -71,6 +71,7 @@ export class View {
       else { track(R.def.gun, rt, this.g, 6); add(1, ...this.g); track(R.def.mag, rt, this.m, 6); hand = R.def.hand; }
     }
     if (this.throwT < THROW.dur) { this.throwT += dt; const w = Math.sin(clamp(this.throwT / THROW.dur) * Math.PI); add(w * (1 - ads * .7), .022, -.030, .012, .05, -.10, -.09); }
+    if (this.clicker) this.clicker.pre(dt, S, add);
     const hv = this.heave.x; oy += hv[0]; oz += hv[1]; rx += hv[2]; const sway = this.sway.x, mv = this.move.x, rp = this.rp.x, rr = this.rr.x, bu = this.bump.x;
     p.set(px + ox + bx + sway[3] + mv[0] + rp[0] + bu[0] + b2 * .0011 * bs, py + oy + by + sway[4] + mv[1] + rp[1] + bu[1] + b1 * .0021 * bs + P.land * .10 * (hipK * .8 + .2), pz + oz + sway[5] + mv[2] + rp[2] + bu[2]);
     quatXYZ(root.quaternion, rx + bp + sway[0] + rr[0] + bu[3] + b1 * .0035 * bs + P.land * -.14 * hipK, ry + br * .7 + sway[1] + rr[1] + bu[4] + b2 * .0030 * bs, rz + br + sway[2] + rr[2] + bu[5] - vx * .008 * hipK * on);
@@ -89,7 +90,7 @@ export class View {
       if (R && R.kind === 'shells') this.shellHand(R, sh, dt); else if (S.pumpT > PUMP.back - .06 && S.pumpT < PUMP.back) sh.visible = false;
     }
     if (hand) this.handTrack(hand, R.t); else if (!(R && R.kind === 'shells')) { const f = this.anchor('fore', this.L.root.position, this.L.root.quaternion); this.L.fingers(f, f, 0); }
-    this.throwHand();
+    this.throwHand(); if (this.clicker) this.clicker.hand(dt);
     // firing hand stays home; elbows hang from fixed shoulders so the forearms swing naturally as the gun moves
     const gr = g.grip; this.R.root.position.copy(gr.p); this.R.root.quaternion.copy(gr.q); this.R.fingers(gr.f, gr.f, 0); this.R.apply(this.trig); this.L.apply(); this.qi.copy(root.quaternion).invert();
     this.vi.copy(ELBOW_L); this.vi.x += ox * .4; this.vi.y += oy * .3 - e * .1; this.L.elbow(this.vi.sub(p).applyQuaternion(this.qi)); this.vi.copy(ELBOW_R); this.vi.y -= e * .1; this.R.elbow(this.vi.sub(p).applyQuaternion(this.qi));
