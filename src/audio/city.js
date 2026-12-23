@@ -60,6 +60,7 @@ export const city = {
   },
   // the Scout's call: three seconds, always the same climb. Follows callT where the machine keeps one, so sound and danger end together; lost sight or a pulse breaks it off
   call(A, m, T, start) {
+    if (!A.ctx) return;
     let c = A.calls.get(m); const n = m.callT; if (start && !(c?.v)) { A.calls.set(m, c = { v: null, last: -1, t: T }); } if (!c) { if (!(n > 0) || m.called) return; A.calls.set(m, c = { v: null, last: -1, t: T }); }
     if (c.done) return; const moved = n === undefined ? T - c.t < 3 : n > c.last + 1e-4 || T - c.t < .3; if (n !== undefined && n > c.last) c.moveT = T; c.last = n ?? 0; const stop = m.stunT > 0 || !(moved || T - (c.moveT ?? T) < .35);
     if (m.called || n === undefined && T - c.t >= 3) { c.done = true; if (!m.called && c.v) A.kill(c.v, .03); return; } if (stop) { if (c.v) { A.kill(c.v, .03); A.play('sc_cut', { pos: A.above(m, 2.2), bus: 'enemies', group: 'signal', ref: 6, max: 60, gain: .5, occ: false }); c.v = null; } if (n === undefined) A.calls.delete(m); return; }
