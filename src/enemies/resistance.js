@@ -45,7 +45,7 @@ export function createResistance(G, { dir, nav, pool, list, rm, X }) {
   // true: dealt with here
   function home(e, dt) {
     if (e.over) { flying(e, dt); return true; } if (e.enter || e.off || e.turned || e.stunT > 0 || e.lured || e.duel || e.hold || e.take || e.act === 'leap' && e.mode3 === 'player') return false;
-    if ((e.lookT -= dt) <= 0) { e.lookT = rr(.4, .6); if (e.act !== 'leap' && e.act !== 'wind') { const m = look(e); if (m !== e.mode3) { if (e.pool === 'sentinel' && m === 'player' && !e.alerted) e.alertAt(P().pos.x, P().pos.z, .2, true); K.free(e); e.st = 'open'; e.thinkT = .2; e.mode3 = m; if (m === 'player') dir.spotted(P().pos.x, P().pos.z); } } }
+    if ((e.lookT -= dt) <= 0) { e.lookT = rr(.4, .6); if (e.act !== 'leap' && e.act !== 'wind') { const m = look(e); if (m !== e.mode3) { if (e.pool === 'sentinel' && m === 'player' && !e.alerted) e.alertAt(P().pos.x, P().pos.z, .2, true); K.free(e); e.st = 'open'; e.thinkT = .2; e.chkT = 0; e.shotOk = false; e.mode3 = m; if (m === 'player') dir.spotted(P().pos.x, P().pos.z); } } }
     if (e.mode3 === 'player') return false; const q = e.pool === 'hunter'; e.age += dt; e.tokT -= dt; e.dmgT = Math.max(0, e.dmgT - dt); e.sense(dt); e.alerted = true;
     if (e.mode3 === 'post' && e.mark) { const m = e.mark; if (!m.alive) { e.lookT = 0; e.mark = null; } else { face(e, m.pad, m.pos); q ? K.hound(e, m, dt, false) : K.engage(e, m, dt, false); if (!q) glow(e, dt); return true; } }
     // on, to the hall; and once there, there
