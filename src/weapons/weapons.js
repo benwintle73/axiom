@@ -64,10 +64,14 @@ export async function createWeapons(G) {
   function drop(id) { const n = slots.findIndex(s => s.def.id === id); if (n < 1 || !slots[n].own) return; slots[n].own = false; fill(slots[n]); if (st.swap?.to === n) st.swap = null; if (st.slot === n) { cancelReload(); st.slot = 0; st.equipT = 0; view.select(0); view.lock = slots[0].open ? 1 : 0; emit('weapon:switch'); } E.emit('weapon:own', { id, own: false }); }
   // chapter 1 opens with empty hands; the shotgun waits in the arcade
   E.on('mission:stage', e => { if (e.stage < 2 || (e.stage === 2 && G.mission?.jump)) drop('shotgun'); });
+  function select(n) { // slot n in hand at once: no holster, no draw, no flourish. Whatever was being reloaded, pumped or swapped to is dropped
+    if (!slots[n]?.own) return false; cancelReload(); st.swap = null; st.pumpT = -1; st.buffer = st.cd = st.bloom = st.shotN = 0; st.sinceShot = 9; st.equipT = DRAW; view.pump = 0; if (!away) view.equip = 1;
+    if (n !== st.slot) { st.slot = n; view.select(n); view.lock = slots[n].open ? 1 : 0; emit('weapon:switch'); } view.showT = 9; return true;
+  }
   let armed = true, away = false; function setArmed(v, raise) { // false: empty hands, nothing drawn. raise: the first time, held up and turned to the light
     if (v === armed) return; if (two && (v ? raise && away : G.people?.carried)) return carry(!v); away = false; armed = api.armed = v; view.root.visible = v; cancelReload(); st.swap = null; st.pumpT = -1; view.pump = 0; if (!v) { st.adsT = P.ads = 0; view.dropMag.visible = false; } st.equipT = v && raise ? 0 : DRAW; view.equip = v && raise ? 0 : 1; if (v && raise) { view.show(); emit('weapon:switch'); } }
   // chapter 2, somebody in your arms: the gun is swung down out of sight and swung up again from wherever it had got to. No flourish: you put them down because you need it
-  function carry(on) { armed = api.armed = !on; away = on; cancelReload(); st.swap = null; st.pumpT = -1; view.pump = 0; view.throwT = view.showT = 9; view.dropMag.visible = false; if (on) { st.adsT = P.ads = 0; st.equipT = DRAW; } else { view.root.visible = true; st.equipT = view.equip * DRAW; view.hit(0, .3, 0, 1, -.3, .2); emit('weapon:switch'); } }
+  function carry(on) { armed = api.armed = !on; away = on; cancelReload(); st.swap = null; st.pumpT = -1; view.pump = 0; view.throwT = view.showT = 9; view.dropMag.visible = false; if (on) { view.clicker.stow(); st.adsT = P.ads = 0; st.equipT = DRAW; } else { view.root.visible = true; st.equipT = view.equip * DRAW; view.hit(0, .3, 0, 1, -.3, .2); emit('weapon:switch'); } }
   // throwing takes the left hand: a reload that has not seated its magazine starts again afterwards
   E.on('emp:throw', () => { const R = st.reload; if (R && !R.done) { cancelReload(); st.again = true; } view.throwing(); });
   function swapTo(n) { if (st.swap || n === st.slot || !slots[n]?.own || !P.alive) return; cancelReload(); st.pumpT = -1; view.pump = 0; st.swap = { to: n, t: 0 }; st.buffer = 0; }
@@ -108,5 +112,5 @@ export async function createWeapons(G) {
   const info = { name: '', mag: 0, reserve: 0, magSize: 0, spread: 0, reloading: false, id: '' };
   function refill() { slots.forEach(fill); cancelReload(); st.pumpT = -1; st.swap = null; st.equipT = 0; st.bloom = st.shotN = 0; view.lock = 0; view.pump = 0; view.showT = 9; for (const q of ['sway', 'rp', 'rr', 'bump', 'move', 'heave']) view[q].zero(); }
   view.equip = 1; view.update(1 / 60, { ...S, mag: 30, reserve: 180 });
-  const pickups = createPickups(G, assets, fx, view); const api = { armed: true, pickups, setArmed, update, refill, give, has, drop, state: st, slots, view, fx, rig: view.root, hud() { const s = cur(); info.name = s.def.name; info.mag = s.mag; info.reserve = s.reserve; info.magSize = s.def.magSize; info.spread = spread(); info.reloading = !!st.reload; info.id = s.def.id; return info; } }; return api;
+  const pickups = createPickups(G, assets, fx, view); const api = { armed: true, pickups, setArmed, update, refill, give, has, drop, select, state: st, slots, view, fx, rig: view.root, hud() { const s = cur(); info.name = s.def.name; info.mag = s.mag; info.reserve = s.reserve; info.magSize = s.def.magSize; info.spread = spread(); info.reloading = !!st.reload; info.id = s.def.id; return info; } }; return api;
 }
