@@ -10,3 +10,6 @@ All spoken lines are synthetic. They were generated with the Piper voice "en_US-
 
 ## Sound effects and music
 Everything else that can be heard is computed from scratch by the scripts in `tools/audio`. No recordings, samples or existing melodies are used.
+
+## Lettering inside the buildings
+Signs, posters and labels in the lobby, arcade, metro and platform are drawn by `tools/blender/in_tex.py` with Inter (https://rsms.me/inter/) and JetBrains Mono (https://www.jetbrains.com/lp/mono/), both under the SIL Open Font License 1.1. Only the rendered pictures are shipped. All shop names, posters and models are original.

@@ -1,0 +1,22 @@
+// The opening picture: the city at peace across the river, then 03:17. Three renders from tools/blender/story_city.py are added together
+// (moonlit base + warm windows, or the same windows in red), so the lights can die street by street and come back all at once.
+const W = 1600, H = 900, ss = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }, NAMES = ['base', 'warm', 'red'];
+export class Cine {
+  constructor(host) { this.c = document.createElement('canvas'); this.c.width = 1280; this.c.height = 720; this.c.className = 'cityshot'; host.append(this.c); this.x = this.c.getContext('2d'); this.shot = null; this.t = this.st = 0; this.img = null; }
+  load() { return this.img ??= NAMES.map(n => { const i = new Image(); i.decoding = 'async'; i.src = new URL(`../../assets/textures/story_${n}.jpg`, import.meta.url).href; return i; }); }
+  show(n) { this.shot = ['city', 'red', 'zero'].includes(n) ? n : null; this.c.classList.toggle('on', !!this.shot); if (this.shot) this.load(); this.st = 0; if (n === 'city') this.t = 0; }
+  update(dt) {
+    if (!this.shot) return; this.t += dt; this.st += dt; const { x, t, st: s, img } = this, calm = this.shot === 'city', ok = i => i.complete && i.naturalWidth;
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.fillStyle = '#000'; x.fillRect(0, 0, 1280, 720); if (!ok(img[0])) return;
+    const z = .8 * (1.02 + t * .0042); x.setTransform(z, 0, 0, z, 640 - W / 2 * z, 330 - H * .46 * z); // one slow push towards the city
+    x.drawImage(img[0], 0, 0, W, H); x.globalCompositeOperation = 'lighter';
+    const part = (i, a, b, al) => { if (b - a < 1 || !ok(img[i])) return; const k = img[i].naturalWidth / W; x.globalAlpha = al; x.drawImage(img[i], a * k, 0, (b - a) * k, img[i].naturalHeight, a, 0, b - a, H); };
+    if (calm) part(1, 0, W, .96 + .04 * Math.sin(t * 1.3)); // asleep
+    else if (this.shot === 'red' && s < 5.2) { // the dark runs outward from the middle, one district after another, in under two seconds
+      const n = 20, w = W / n; for (let k = 0; k < n; k++) { const d = Math.abs(k + .5 - n / 2) / (n / 2), off = .15 + d * 1.5 + ((k * 7) % 5) * .05; if (s < off) part(1, k * w, (k + 1) * w, off - s < .12 ? .45 : 1); }
+    } else part(2, 0, W, .86 + .14 * Math.sin(t * 2.4)); // every window at once
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+    const g = x.createLinearGradient(0, 430, 0, 720); g.addColorStop(0, '#0000'); g.addColorStop(1, '#000c'); x.fillStyle = g; x.fillRect(0, 430, 1280, 290);
+    const dim = this.shot === 'zero' ? .5 * ss(s / .8) : calm ? 1 - ss(t / 1.8) : 0; if (dim) { x.fillStyle = `rgba(0,0,0,${dim})`; x.fillRect(0, 0, 1280, 720); }
+  }
+}

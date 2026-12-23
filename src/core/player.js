@@ -66,7 +66,7 @@ export class Player {
     this.trauma = Math.max(0, this.trauma - dt * 1.5); const T = this.trauma * this.trauma, q = time.t * 31;
     if (this.alive && time.t - this.lastHurt > 4.5 && this.health < 100) this.health = Math.min(100, this.health + 34 * dt);
     if (!this.alive) this.deadT = (this.deadT || 0) + dt;
-    const dead = this.alive ? 0 : Math.min(1, this.deadT * 1.7), de = 1 - (1 - dead) ** 3;
+    const dead = this.alive ? 0 : Math.min(1, this.deadT * 1.7), de = Math.max(1 - (1 - dead) ** 3, this.lie || 0);
     this.eye = 1.64 - this.crouch * 0.6 - de * 1.28; const bob = (1 - this.ads * 0.82) * sf * (this.sprinting ? 1.7 : 1) * (this.grounded ? 1 : 0);
     this.bob = damp(this.bob || 0, bob, 9, dt); const st = this.stride;
     this.roll = damp(this.roll, -fx * 0.014 * (1 - this.ads), 8, dt);
