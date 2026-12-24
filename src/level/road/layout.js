@@ -24,7 +24,7 @@ solid('bus', -.45, 32.06, 1.14, 3.86, 1.32); solid('bus', -.45, 32.06, 1.14, 3.8
 export const HATCH = [13.49, 17.5, 21.51], LADDERS = [[0, 11.14, 1], [0, 23.86, -1]], BRAKES = [[1.5, 26.9], [1.5, 31.6], [1.5, 36.4]], PIN = [0, 24.9];
 const amber = '#ff9a2e', warm = '#ffb468', L = [];
 // ---- lamps. They are the train's own, so they stand still. dark: the ones that go out when the driver says so
-const lamp = (id, zone, type, p, t, color, o = {}) => L.push({ id, zone, type, p, t, color, dark: true, ...o });
+const lamp = (id, zone, type, p, t, color, o = {}) => L.push({ id, zone, type, p, t, color, dark: true, ...(type === 'work' ? { hs: .55, rad: .07 } : {}), ...o }); // hs: small halos, you walk right under these
 for (const s of [1, -1]) lamp('head' + (s > 0 ? 'R' : 'L'), 'flat', 'flood', [s * .82, -.1, -45.4], [s * 2.2, ROADY, -72], '#fff0d8', { I: 2600, o: 27, i: 9, r: 95, sh: 0, vol: .5, key: true });
 lamp('bar', 'flat', 'flood', [0, 2.75, -45.0], [0, ROADY, -66], '#fff3df', { I: 1500, o: 44, i: 16, r: 80, sh: 0, vol: .25 });
 lamp('cabW', 'flat', 'flood', [0, 2.75, -35.2], [0, 0, -27.5], '#ffe2b4', { I: 150, o: 62, i: 26, r: 24, sh: 2, vol: .7, key: true });

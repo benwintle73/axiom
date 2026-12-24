@@ -11,6 +11,7 @@ It is being made one chapter at a time. Playable now:
 - **Chapter 2: The Fallen.** Six months later, a flooded suburb in the fog, and the first people you have seen alive.
 - **Chapter 3: Resistance.** The people under the city, and what it takes to keep them there.
 - **Chapter 4: Machine Country.** Out in the open for the first time, through a valley the machines have been rebuilding.
+- **Chapter 5: The Long Road.** One night, one storm, five trailers behind a tractor, and everything that wants to climb aboard.
 
 AXIOM studies how you fight and sends machines built to beat it.
 

@@ -23,6 +23,10 @@ export const VIEWS4 = {
   wood: [1, 0, -48, .1], bus: [1, -3, -58, -.7], woodN: [1, 5, -84, 0], yard: [2, 14, -92, .5], river: [2, 10, -98.5, 0, -.15], riverE: [2, 2, -99, -1.2, -.1], back: [3, 10, -116, 3.14, .02],
   plain: [3, 6, -126, -.5], plainN: [3, 0, -150, 0, .05], mast: [4, 9, -172, .55, .28], mastS: [4, 0, -184, 3.14, .02], road: [4, 2, -189, .5, .02],
 };
+export const VIEWS5 = {
+  front: [0, -.6, -23, 0, -.02], back: [0, .3, -26, 3.14], stock: [0, 0, -20, 3.14, -.03], stockN: [1, 0, -9, 0], clamp: [0, -.8, -4.6, 2.9, -.05], cars: [1, 1.35, 8.4, .1], side: [1, -1.3, 2, 1.45, -.1], tank: [1, 0, 9.4, 3.14, .02], walk: [2, 1.3, 12, 3.14, -.05],
+  tail: [1, 1.3, 27, 3.14, -.03], end: [2, .5, 38, 3.14, -.08], road: [2, -1.5, -30, .9, -.1], cab: [2, 1.4, -34, -.2, .1], dark: [3, .8, -24, 2.6], haul: [4, 1.2, 30, 3.14], dawn: [5, 0, -24, 2.9],
+};
 export const VIEWS3 = {
   landing: [0, 1.6, 111.6, 0], lineS: [0, -.6, 102, 0], train: [0, 0, 84, -.1], inTrain: [0, 3, 74, 0], lineN: [0, 0, 57, 0], room: [0, -5, 87.3, 1.5],
   works: [1, 0, 42, 0], turbine: [1, -2.6, 30, .9], worksUp: [1, 0, 12, 3.14, .25], worksLit: [2, 0, 42, 0, 0, 'works,line'], worksLit2: [2, 13, 12, 2.6, .1, 'works,line'], lineLit: [2, -.6, 102, 0, 0, 'works,line'],
@@ -30,7 +34,7 @@ export const VIEWS3 = {
   litA: [2, -21, -34, -.1, 0, 'A'], border: [2, -9, -40, .9, 0, 'A'], borderIn: [2, -20, -50, -1.3, 0, 'A'], litAB: [2, 0, -36, .4, .05, 'A,B'], litAll: [3, 0, -30, 0, .08], litC: [3, 19, -34, 0], hall: [3, 0, -31, 3.14, .05], hallW: [3, 8, -29, 1.2], clinic: [3, -24, -26, 0 + 3.14], vault: [3, -9, -38, .3, .7], bore: [3, 6.5, -62, 0], stairs: [3, 18, -48.5, -1.57],
 };
 export default async ({ ev, shot }) => {
-  const ch = await ev(() => __G.chapter), VW = [VIEWS0, VIEWS, VIEWS2, VIEWS3, VIEWS4][ch], only = process.env.ONLY?.split(',') || Object.keys(VW), pre = process.env.PRE || 'render_', all = [];
+  const ch = await ev(() => __G.chapter), VW = [VIEWS0, VIEWS, VIEWS2, VIEWS3, VIEWS4, VIEWS5][ch], only = process.env.ONLY?.split(',') || Object.keys(VW), pre = process.env.PRE || 'render_', all = [];
   for (const k of only) {
     const [st, x, z, y, pitch = 0, lit] = VW[k];
     await ev(([st, x, z, y, pitch, ng, extra, lit]) => {

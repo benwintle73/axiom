@@ -7,6 +7,6 @@ export const CHAPTERS = {
   4: { name: 'Machine Country', place: 'The valley', load: async () => ({ layout: (await import('./level/country/layout.js')).layout, createLevel: (await import('./level/country/level.js')).createLevel, Mission: (await import('./core/mission_country.js')).CountryMission }) },
   5: { name: 'The Long Road', place: 'The interstate', load: async () => ({ layout: (await import('./level/road/layout.js')).layout, createLevel: (await import('./level/road/level.js')).createLevel, Mission: (await import('./core/mission_road.js')).RoadMission }) },
 };
-export const LAST = 4;
+export const LAST = 5;
 const KEY = 'axiom.done';
 export const progress = { any() { try { return localStorage[KEY] !== undefined; } catch { return false; } }, get() { try { return +localStorage[KEY] || 0; } catch { return 0; } }, done(n) { try { localStorage[KEY] = Math.max(n, progress.get()); } catch { } } };
