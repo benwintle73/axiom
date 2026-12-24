@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { NTAB, NDYN, buildLights, packTiles, groupsOf, atten, lightHash, giFile, sweepAt, free, metroOf, HEAD } from './lightdefs.js';
+import { NTAB, NDYN, buildLights, packTiles, groupsOf, atten, lightHash, giFile, sweepAt, free, metroOf, dayOf, HEAD } from './lightdefs.js';
 import { NF } from './shader.js';
 const V = () => new THREE.Vector3();
 // Owns every light: definitions, the light table texture, baked light lists + GI volume, one shared shadow atlas, flicker and searchlights, pooled flashes, viewmodel light rig.
@@ -9,6 +9,7 @@ export async function createLightSet(G, U, grids, metro) { // metro: chapter 3, 
   const R = G.renderer, L = buildLights(G.layout), n = L.length, { GI, GRID } = grids, groups = groupsOf(G.layout), zoneLights = L.filter(l => l.type !== 'glow');
   const tab = new Float32Array(NTAB * 9 * 4), table = new THREE.DataTexture(tab, NTAB, 9, THREE.RGBAFormat, THREE.FloatType); table.minFilter = table.magFilter = THREE.NearestFilter; table.needsUpdate = true; U.uTab.value = table;
   const { uFP: { value: FP }, uFC: { value: FC }, uVD: { value: VD }, uVC: { value: VC } } = U, row = (r, i) => (r * NTAB + i) * 4;
+  if (dayOf(G.layout)) for (const l of L) if (l.id === 'sun') { l.sh = 0; l.virtual = true; } // still lights the gun, by the same rule as a lamp
   const cams = []; let tiles = [], group = -1;
   L.forEach((l, i) => {
     tab.set([...l.p, l.range], row(0, i)); tab.set([...l.dir, l.cosO], row(1, i)); tab.set([0, 0, 0, l.cosI], row(2, i)); tab.set([-1, -1, l.vol, 0], row(3, i)); l.pos = V().fromArray(l.p); l.k = 1; l.vis = 0; l.ready = !l.sh; l.seen = 0;
@@ -108,7 +109,7 @@ export async function createLightSet(G, U, grids, metro) { // metro: chapter 3, 
     dead = Math.max(0, dead - dt); glow = .86 + .28 * vn(t * .8, 91); for (let i = 0; i < n; i++) {
       const l = L[i], a = row(2, i); let k = l.flicker ? FLICK[l.flicker](t, i) : 1; if (l.sweep) { sweepAt(l, t, l.dir); tab.set(l.dir, row(1, i)); }
       if (dead > 0 && l.zone === 'metro' && l.type !== 'screen' && !l.id.startsWith('cab')) k *= dead > .9 ? 0 : h1(Math.floor(dead * 19) + i) > .55 ? .8 : .05;
-      if (!l.ready) k = 0; if (l.dim !== undefined) k *= l.dim; l.k = k; const I = l.I * k; tab[a] = l.color[0] * I; tab[a + 1] = l.color[1] * I; tab[a + 2] = l.color[2] * I;
+      if (!l.ready) k = 0; if (l.dim !== undefined) k *= l.dim; l.k = k; const I = l.virtual ? 0 : l.I * k; tab[a] = l.color[0] * I; tab[a + 1] = l.color[1] * I; tab[a + 2] = l.color[2] * I;
     }
     table.needsUpdate = true;
     wash.t = Math.max(0, wash.t - dt); fl.forEach((f, i) => { const k = f.t > 0 ? (f.t / f.d) : 0; f.t -= dt; const I = f.I * k; FP[i * 4] = f.pos.x; FP[i * 4 + 1] = f.pos.y; FP[i * 4 + 2] = f.pos.z; FP[i * 4 + 3] = f.r; FC[i * 4] = f.c.r * I; FC[i * 4 + 1] = f.c.g * I; FC[i * 4 + 2] = f.c.b * I; FC[i * 4 + 3] = k > 0 ? 1 : 0; });

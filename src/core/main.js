@@ -4,7 +4,7 @@ import { createLighting } from '../render/lighting.js'; import { createWeapons }
 const Q = new URLSearchParams(location.search), TEST = window.__TEST || Q.has('test'), $ = s => document.querySelector(s), kept = TEST ? null : saved.get(), N = CHAPTERS[Q.get('chapter')] ? +Q.get('chapter') : TEST ? 1 : kept && CHAPTERS[kept.ch] ? kept.ch : progress.any() ? Math.min(LAST, progress.get() + 1) : 0, CH = CHAPTERS[N];
 const { layout, createLevel, Mission } = await CH.load();
 const store = { get() { try { return JSON.parse(localStorage.axiom || '{}'); } catch { return {}; } }, set(v) { try { localStorage.axiom = JSON.stringify(v); } catch { } } };
-document.documentElement.classList.toggle('day', N === 2);
+document.documentElement.classList.toggle('day', N === 2 || N === 4);
 const G = window.__G = { THREE, chapter: N, TEST, events: new Events(), layout, time: { t: 0, dt: 0, raw: 0, scale: 1 }, settings: { sens: 1, fov: 78, volume: .8, invertY: false, quality: 'auto', showFps: false, stick: 1, padDead: .13, help: 1, shake: 1, rumble: true, ...store.get() }, assetBase: new URL('../../assets/', import.meta.url).href };
 THREE.DefaultLoadingManager.setURLModifier(stamp);
 // Phones get half-size textures, 24 kHz sound, smaller shadow maps and start on the low tier.

@@ -64,7 +64,10 @@ export const keyDir = (K = KEY) => { const c = Math.cos(K.el); return [Math.sin(
 // Chapter 2 is a pale dawn in fog: its bright side is the sun, low in the east. dawnOf(layout) is null for the night of chapter 1
 const DAWN = { key: { az: 1.78, el: .38, wide: .7, high: .25 }, bake: 1 };
 export const dawnOf = L => L.id === 2 ? DAWN : null;
-export const keyOf = L => dawnOf(L)?.key || KEY;
+// chapter 4: probes store how much of the sun itself they see; the sun is drawn by day.js and not from the light table
+export const DAY = { key: { az: 2.007, el: .44, wide: .05, high: .05 } };
+export const dayOf = L => L.id === 4 ? DAY : null;
+export const keyOf = L => dayOf(L)?.key || dawnOf(L)?.key || KEY;
 export const MOON = [.456, .743, -.489]; // towards the moon: north-east, high enough to reach half of the road
 export const giFile = L => `textures/render_gi${L.id === 1 ? '' : L.id}.bin`;
 // hashes the inputs only (no trig results), so node and every browser agree

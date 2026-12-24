@@ -23,7 +23,7 @@ export const LOOKS = {
   kitchen: look({ amb: [.15, .115, .09], fog: [.010, .010, .3, 1.2], room: [.07, .044, .026], vol: 2.2, exp: 1.6 }), plant: look({ amb: [.115, .125, .14], fog: [.005, .006, .3, 1.2], room: [.045, .04, .038], vol: 2, exp: 1.65 }),
   platform: look({ amb: [.12, .17, .205], gloss: .7, fog: [.006, .008, .3, 1.2], room: [.032, .046, .062], vol: 1.8, exp: 1.7, rim: [.4, .5, .6], fill: [.36, .44, .54] }),
   // chapter 4: a clear early morning
-  cutting: look({ amb: [.14, .18, .22], fog: [.004, .004, .3, 1.2], room: [.05, .07, .09], vol: 2, exp: 1.6 }), valley: look({ sky: [.6, .8, 1.1], amb: [.2, .25, .3], out: 1, fog: [.001, .001, .12, 1.2], vol: .4, exp: 1.1, rim: [1, .9, .7], fill: [.5, .6, .7] }),
+cutting: look({ sky: [.40, .55, .80], amb: [.030, .034, .040], out: 0, fog: [.002, .002, .3, 1.2], room: [.05, .055, .06], vol: 1, exp: 1.5, fill: [.5, .55, .6] }), valley: look({ sky: [.74, .96, 1.34], amb: [.05, .062, .08], out: 1, fog: [.00125, .0012, .10, 1.2], room: [.3, .4, .5], vol: 1, exp: 1.18, rim: [1.1, 1., .8], fill: [.62, .70, .80] }),
 };
 // chapter 3 with the lamps on: gold light, green shade. `sky` is the light a lit room gives to whatever sees it (per probe, so a dark platform next to it stays dark)
 export const LIT = {
@@ -39,6 +39,7 @@ export const SKIES = {
   avenue: { z: [.010, .024, .058], h: [.034, .066, .082], g: [.95, .30, .045], r: [.15, .068, .03], dark: [.012, .015, .024], lit: [.060, .085, .13], k: [3.2, 4.2] },
   plaza: { z: [.011, .026, .062], h: [.036, .070, .088], g: [.88, .28, .045], r: [.14, .066, .034], dark: [.012, .016, .026], lit: [.062, .090, .14], k: [2.8, 3.8] },
 };
+SKIES.valley = { z: [.10, .19, .36], h: [.29, .36, .45], g: [.34, .24, .10], r: [.42, .32, .18], dark: [1, 1, 1], lit: [1, 1, 1], k: [5, 14] };
 export const LOWFOG = -8; // chapter 2, roof: the fog layer lies on the streets eight metres below
 // a little standing water where a pipe has broken: x, z, radius, amount
 export const POOL = { metro: [-5.4, -182.4, 2.1, 1] };
