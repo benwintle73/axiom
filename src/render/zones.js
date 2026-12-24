@@ -28,7 +28,7 @@ export function createZones(G, U, { set, sky, metro }) {
       if (gi !== cur) { cut = !soft || first; if (!cut) { mixLook(eye, eye, 0, old[0]); mixLook(eye, eye, 0, old[1]); } fade = cut ? 1 : 0; cur = gi; U.uSplit.value = g.split; const w = POOL[A]; if (w) U.uPool.value.fromArray(w); else U.uPool.value.w = 0; set.setGroup(gi, cut, p); }
       soft = false; fade = Math.min(1, fade + dt / 2.4);
       const a = metro ? metro.look(A) : LOOKS[A], b = B ? metro ? metro.look(B) : LOOKS[B] : a, f = fade * fade * (3 - 2 * fade), la = f < 1 ? mixLook(old[0], a, f, tA) : a, lb = f < 1 ? mixLook(old[1], b, f, tB) : b; write(la, 0); write(lb, 1);
-      mixLook(la, lb, B ? smooth(2.2, -2.2, p.z - g.split) : 0, eye);
+      mixLook(la, lb, B ? g.inner ? g.inner(p) : smooth(2.2, -2.2, p.z - g.split) : 0, eye);
       const src = B && outdoor(B) ? lb : la, live = set.glow; for (let k = 0; k < 3; k++) key[k] = src.key[k] * live; U.uKeyC.value.set(key[0], key[1], key[2], eye.far); palette(g); set.setBase(z.indoor ? .32 : .4);
       // the other side of the doorway is drawn only when the door is open and its frame is in view
       if (!api.lock) {

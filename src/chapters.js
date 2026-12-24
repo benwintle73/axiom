@@ -7,6 +7,7 @@ export const CHAPTERS = {
   4: { name: 'Machine Country', place: 'The valley', load: async () => ({ layout: (await import('./level/country/layout.js')).layout, createLevel: (await import('./level/country/level.js')).createLevel, Mission: (await import('./core/mission_country.js')).CountryMission }) },
   5: { name: 'The Long Road', place: 'The interstate', load: async () => ({ layout: (await import('./level/road/layout.js')).layout, createLevel: (await import('./level/road/level.js')).createLevel, Mission: (await import('./core/mission_road.js')).RoadMission }) },
   6: { name: 'The Foundry', place: 'Regional Manufacturing', load: async () => ({ layout: (await import('./level/foundry/layout.js')).layout, createLevel: (await import('./level/foundry/level.js')).createLevel, Mission: (await import('./core/mission_foundry.js')).FoundryMission }) },
+  7: { name: 'Ghost Signal', place: 'Tarn Head', load: async () => ({ layout: (await import('./level/signal/layout.js')).layout, createLevel: (await import('./level/signal/level.js')).createLevel, Mission: (await import('./core/mission_signal.js')).SignalMission }) },
 };
 export const LAST = 6;
 const KEY = 'axiom.done';

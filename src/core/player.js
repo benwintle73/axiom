@@ -8,7 +8,7 @@ export class Player {
     this.recoil = new THREE.Vector2(); this.recoilVel = new THREE.Vector2(); this.kick = new THREE.Vector3(); this.kickVel = new THREE.Vector3(); this.roll = 0; this.land = 0; this.landVel = 0; this.lastHurt = -99; this.lookRate = new THREE.Vector2();
     this.eyePos = new THREE.Vector3(); this.forward = new THREE.Vector3(0, 0, -1); this.fov = 78; this.noise = 0;
   }
-  spawn(p, yaw) { this.pos.set(p[0], 0, p[2] ?? p[1]); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.health = this.maxHealth; this.alive = true; this.recoil.set(0, 0); this.deadT = 0; this.update(0); }
+  spawn(p, yaw) { const F = this.G.physics.land, sx = p[0], sz = p[2] ?? p[1]; this.pos.set(sx, F ? this.G.physics.groundHeight(sx, sz, this.radius, F.at(sx, sz) + 1.2) : 0, sz); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.health = this.maxHealth; this.alive = true; this.recoil.set(0, 0); this.deadT = 0; this.update(0); }
   // Aim climb (radians). Accumulates into a spring that partly recovers when you stop firing.
   addRecoil(pitch, yaw) { this.recoil.x += pitch; this.recoil.y += yaw; this.lastShot = this.G.time.t; }
   // Quick sidestep. For its first moments nothing can hurt you, and a machine that fires into it meets the Hesitation (main.js).

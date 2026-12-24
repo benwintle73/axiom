@@ -59,13 +59,21 @@ export class Physics {
   // the edge of a deck catches whoever is standing on it: over the side only by jumping
   keep(p, v) { let b = 1e9, X = 0, Z = 0; for (const d of this.decks) { const m = d.narrow ? .04 : .08, x = Math.min(d.x1 - m, Math.max(d.x0 + m, p.x)), z = Math.min(d.z1, Math.max(d.z0, p.z)), l = Math.abs(x - p.x) + Math.abs(z - p.z); if (l < b) { b = l; X = x; Z = z; if (!l) return; } } if (b > .6) return; if (X !== p.x) v.x = 0; if (Z !== p.z) v.z = 0; p.x = X; p.z = Z; }
   blockedAt(x, z, y, r, h, skip) { for (const b of this.near(x, z)) if (b !== skip && b.y + b.hy > y + 0.02 && b.y - b.hy < y + h && this.overlap(b, x, z, r)) return true; return false; }
-  groundHeight(x, z, maxY = 1e9, r = 0.2) { let g = this.floorY; for (const b of this.near(x, z)) { const t = b.y + b.hy; if (t > g && t <= maxY && this.overlap(b, x, z, r)) g = t; } return g; }
-  surfaceAt(x, z, y) { let g = this.floorY, s = 'wet'; for (const b of this.near(x, z)) { const t = b.y + b.hy; if (t > g && t <= y + 0.1 && this.overlap(b, x, z, 0.1)) { g = t; s = b.surface; } } return s; }
+  // A floor that is not flat. at(x, z) = the same triangles that are drawn (level/field.js), top = nothing of it is higher
+  ground0(x, z) { return this.land ? this.land.at(x, z) : this.floorY; }
+  landHit(o, d, max) { // walk along the ray, as far each time as the slope allows, then close in
+    const L = this.land; let t = 0, a = 0, y = o.y - L.at(o.x, o.z); if (y < 0) return -1; if (d.y >= 0 && o.y > L.top) return -1;
+    for (let n = 0; n < 160 && t < max; n++) { a = t; t += Math.max(.25, y * .6); const Y = o.y + d.y * t; if (d.y >= 0 && Y > L.top) return -1; y = Y - L.at(o.x + d.x * t, o.z + d.z * t); if (y < 0) { for (let k = 0; k < 12; k++) { const m = (a + t) / 2; if (o.y + d.y * m < L.at(o.x + d.x * m, o.z + d.z * m)) t = m; else a = m; } return t; } }
+    return -1;
+  }
+  groundHeight(x, z, maxY = 1e9, r = 0.2) { let g = this.ground0(x, z); for (const b of this.near(x, z)) { const t = b.y + b.hy; if (t > g && t <= maxY && this.overlap(b, x, z, r)) g = t; } return g; }
+  surfaceAt(x, z, y) { let g = this.ground0(x, z), s = this.land ? this.land.surface(x, z) : 'wet'; for (const b of this.near(x, z)) { const t = b.y + b.hy; if (t > g && t <= y + 0.1 && this.overlap(b, x, z, 0.1)) { g = t; s = b.surface; } } return s; }
   // Nearest hit against the world. dir must be normalised. Returns null or {point,normal,dist,surface,box}.
   raycast(o, d, max = 200, out = {}) {
     if (!this.grid) this.build();
     const id = ++this.stamp; let best = max, bb = null, nx = 0, ny = 0, nz = 0;
-    if (d.y < -1e-6) { const t = (this.floorY - o.y) / d.y; if (t > 0 && t < best) { best = t; bb = FLOOR; ny = 1; } }
+    if (this.land) { const t = this.landHit(o, d, Math.min(max, 200)); if (t > 0 && t < best) { best = t; bb = SNOW; this.land.normal(o.x + d.x * t, o.z + d.z * t, _n); nx = _n.x; ny = _n.y; nz = _n.z; } }
+    else if (d.y < -1e-6) { const t = (this.floorY - o.y) / d.y; if (t > 0 && t < best) { best = t; bb = FLOOR; ny = 1; } }
     // walk grid cells (2D DDA)
     const S = 4; let i = Math.floor(o.x / S), k = Math.floor(o.z / S);
     const si = d.x > 0 ? 1 : -1, sk = d.z > 0 ? 1 : -1, ix = 1 / (d.x || 1e-12), iz = 1 / (d.z || 1e-12), iy = 1 / (d.y || 1e-12);
@@ -94,4 +102,4 @@ export class Physics {
   // true when nothing solid lies between two points
   clear(a, b) { _d.subVectors(b, a); const l = _d.length(); if (l < 1e-3) return true; _d.divideScalar(l); const h = this.raycast(a, _d, l - 0.02, _o); return !h; }
 }
-const NONE = [], FLOOR = { surface: 'wet', floor: true }, _d = new THREE.Vector3(), _o = {};
+const NONE = [], FLOOR = { surface: 'wet', floor: true }, SNOW = { surface: 'snow', floor: true }, _n = new THREE.Vector3(), _d = new THREE.Vector3(), _o = {};
