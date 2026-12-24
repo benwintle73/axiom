@@ -26,6 +26,7 @@ export function createLife(G, { group, zones, H, props }) {
   const hot = U.mcHot.value; let clockAt = 2 + 31 / 60, stopped = false, tv = 1, ordersFast = 0;
   E.on('cold:dawn', () => { clockAt = 6 + 52 / 60; stopped = false; });
   E.on('cold:plug', e => { const q = plugs.find((q, i) => L.plugs[i].id === e.id); if (q) q.t = 0; ordersFast = 5; }); E.on('cold:crank', e => { crank.visible = true; turnTo += Math.PI * 2 * (1 + .35 * e.n); shake = .5; }); E.on('cold:prime', () => { pump = 0; }); E.on('cold:fuel', () => { tapTo = 1; crank.visible = true; }); E.on('cold:generator', () => { run = 1; }); E.on('cold:back', () => { clockAt = 3 + 15.6 / 60; stopped = false; }); E.on('cold:ask', () => { clockAt = 3 + 17 / 60; stopped = true; });
+  let wardFar = false, wardCast = null;
   const reset = () => { plugs.forEach((q, i) => { q.t = -1; q.g.position.set(q.x, 1.02, q.z); q.g.rotation.set(0, q.s * Math.PI / 2, 0); hot[q.hot] = 1; lay(q); }); turn = turnTo = 0; pump = -1; tapT = tapTo = 0; run = 0; clockAt = 2 + 31 / 60; stopped = false; crank.visible = false; }; 
   const hand = props.mitten ? createHand(G, { make, ward: zones.ward }) : null;
   let stage = -1;
@@ -40,6 +41,7 @@ export function createLife(G, { group, zones, H, props }) {
     for (const q of plugs) if (q.t >= 0) { const was = q.t; q.t += dt; hot[q.hot] = damp(hot[q.hot], .16, .16, dt); if (was < 1.1) { const k = clamp(q.t / .9), f = clamp(q.t / .16); q.g.position.set(q.x + q.s * (.20 * ease(f) + .16 * k), Math.max(.045, 1.02 - 5. * Math.max(0, q.t - .12) ** 2), q.z + .10 * k); const e = ease(clamp((q.t - .1) / .5)); q.g.rotation.set(1.3 * e * (1 - k * .9), q.s * (Math.PI / 2 - .7 * e), .4 * e); lay(q); } }
     turn += (turnTo - turn) * (1 - Math.exp(-dt * 3.2)); if (run > .01) { crank.visible = false; } crank.rotation.z = -turn; if (pump >= 0) { pump += dt; bar.rotation.z = pump < 3 ? Math.sin(pump * 9) * .5 : damp(bar.rotation.z, 0, 5, dt); if (pump > 5) pump = -1; } tapT = damp(tapT, tapTo, 5, dt); tap.rotation.y = tapT * Math.PI / 2;
     hand?.update(dt);
+    { const far = cam.position.z < -16 && !(v.ward > 0); if (far !== wardFar) { wardFar = far; wardCast ||= (() => { const o = []; zones.ward.traverse(m => { if (m.isMesh && m.castShadow) o.push(m); }); return o; })(); for (const m of wardCast) m.castShadow = !far; } } // the dark ward from down the corridor: seen, but its shadows are not
     const c = cam.position; snow.visible = c.z > -24 && c.z < 23 && !(c.z < 1.8 && c.z > -11); if (snow.visible) { snow.material.uniforms.mcT.value = t % 2000; snow.material.uniforms.mcC.value.set(c.x + (c.x < 0 ? -9 : 0), 1.8, c.z + (c.z > 14 ? 9 : 0)); }
   } };
 }
