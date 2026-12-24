@@ -19,6 +19,8 @@ export class ResistanceMission extends Mission {
   shape(o) { return this.G.axiom.shape(o); }
   spawn(name, pick) { const S = this.L.squads[name], mode = Object.keys(S)[0]; for (const [x, z, yaw, path, kind = 'sentinel', how] of pick ? pick(S[mode]) : S[mode]) this.queue.push({ pos: [x, 0, z], yaw: yaw * T, squad: name, mode, path, kind, how, goal: this.stage === 4 ? 'home' : undefined }); this.flush(); }
   place(id, at, state = 'idle') { const p = this.G.people.add(id, at, state); p.yawT = (at[2] || 0) * T; return p; }
+  keep() { const C = this.G.craft; return { lit: [...this.lit], shut: [...this.shut], told: { ...this.told }, made: this.madeOne, craft: C.m, posts: this.kept ? this.G.posts.m : null }; }
+  take(k) { const C = this.G.craft; this.lit = new Set(k.lit); this.shut = new Set(k.shut); this.told = k.told || {}; this.madeOne = !!k.made; C.reset(); if (k.craft) { C.m = k.craft; this.back = true; } if (this.kept = !!k.posts) this.G.posts.m = k.posts; }
   begin(i, G) {
     const P = G.people, W = G.power, C = G.craft; G.player.frozen = false; this.holding = false; this.marks = []; this.target = null; this.setDoor('lockLow', 0); this.cap = i === 4 ? (G.mobile ? 8 : 10) : 7; this.setDoor('lockTop', i >= 2 ? 1 : 0); this.helpN = 0; if (i === 0) { this.told = {}; C.reset(); this.lit.clear(); this.shut.clear(); this.madeOne = false; } else if (this.back) C.back(); this.back = false; C.mark();
     G.weapons.give?.('shotgun', true); if (i === 0) G.weapons.select?.(0); G.weapons.setArmed?.(true); G.player.load = 1; G.emp.have = true; G.emp.count = Math.max(G.emp.count, 2); G.hack.have = true; G.hack.charge = 1; { const D = G.enemies.dir; if (D?.far1) { D.far0 = i < 1 ? 22 : 30; D.far1 = i < 1 ? 30 : 46; } }
@@ -30,7 +32,7 @@ export class ResistanceMission extends Mission {
   }
   // ---- 0: Line 4
   line4(G) { this.intro = !G.TEST && !this.seenIntro; this.seenIntro = true; const go = () => { this.obj('Find the power station at the end of the line', this.L.objectives.train.p, 2); this.talk('l_go', 'l_lamp'); }; if (this.intro) this.open(go); else go(); }
-  open(done) { const S = this.G.story; this.G.events.emit('story:open3', {}); S.run('opening three', [[.8, () => S.show('<b>ELEVEN NIGHTS LATER</b><span>Under the city, 25 March 2090</span>')], [4.4, () => { S.show(''); this.G.weapons.setArmed?.(false); S.shot('live'); S.say('rs_open1'); }], [9.6, () => S.say('rs_open2')], [14.4, () => S.say('rs_open3')]], 19.6, () => { this.G.weapons.setArmed?.(true); done?.(); }); }
+  open(done) { const S = this.G.story; this.G.events.emit('story:open3', {}); S.run('opening three', [[.8, () => S.show('<b>ELEVEN NIGHTS LATER</b><span>Under the city, 25 March 2066</span>')], [4.4, () => { S.show(''); this.G.weapons.setArmed?.(false); S.shot('live'); S.say('rs_open1'); }], [9.6, () => S.say('rs_open2')], [14.4, () => S.say('rs_open3')]], 19.6, () => { this.G.weapons.setArmed?.(true); done?.(); }); }
   line4Tick(dt, z, x, G) {
     const F = this.flags; if (z < 101 && !F.a) { F.a = 1; this.spawn('t0'); this.later(5, () => this.once('l_dust')); this.later(26, () => this.line('l_name')); }
     if (z < 82 && !F.b) { F.b = 1; this.line('l_train'); } if (z < 73 && x > 1.4 && !F.c) { F.c = 1; this.line('l_roof'); G.events.emit('stalker:roof', { x: 3, z0: 70, z1: 60 }); G.player.addTrauma(.25); }

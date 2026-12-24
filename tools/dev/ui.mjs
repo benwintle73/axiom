@@ -4,7 +4,7 @@ const s = await serve(0), b = await chromium.launch({ args: ['--use-gl=angle', '
 const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/fonts/.test(m.text() + m.location().url) && errs.push(m.text() + ' ' + m.location().url));
 const ok = (n, v) => console.log(v ? 'ok  ' : 'FAIL', n), ev = f => p.evaluate(f), vis = q => ev(`getComputedStyle(document.querySelector('${q}')).display !== 'none'`);
 const click = async q => { const r = await ev(`(r => [r.x + r.width / 2, r.y + r.height / 2])(document.querySelector('${q}').getBoundingClientRect())`); await p.mouse.click(...r); };
-await p.goto(`http://127.0.0.1:${s.address().port}/?q=low`); await p.waitForFunction(() => window.__G?.ready); ok('title shown', await vis('#title'));
+await p.goto(`http://127.0.0.1:${s.address().port}/?q=low&chapter=1`); await p.waitForFunction(() => window.__G?.ready); ok('title shown', await vis('#title'));
 await p.waitForTimeout(1500); await p.screenshot({ path: 'shots/ui_title.png' }); await click('#start'); await p.waitForFunction(() => __G.started); ok('started + locked', await ev(() => !!document.pointerLockElement)); ok('audio context', await ev(() => __G.audio.ctx?.state || __G.audio.context?.state || 'n/a'));
 await p.keyboard.down('KeyW'); await p.waitForTimeout(3000); await p.keyboard.up('KeyW'); ok('walks: z=' + await ev(() => __G.player.pos.z.toFixed(1)), await ev(() => __G.player.pos.z < 50.9));
 const m0 = await ev(() => __G.weapons.hud().mag); await p.mouse.down(); await p.waitForTimeout(1500); await p.mouse.up(); ok('fires: mag ' + await ev(() => __G.weapons.hud().mag), await ev(`__G.weapons.hud().mag < ${m0}`));

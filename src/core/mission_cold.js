@@ -13,6 +13,8 @@ export class ColdMission extends Mission {
   once(k) { if (this.told[k]) return; this.told[k] = 1; this.line(k); }
   talk(...ks) { let t = .1; for (const k of ks) { this.later(t, () => this.line(k)); t += LINES[k][2] + .35; } return t; }
   light(on) { if (this.torch === on) return; this.torch = on; this.G.torch.want = on; this.G.torch.on = on ? 1 : 0; this.G.events.emit(on ? 'torch:on' : 'torch:off', {}); }
+  keep() { return { told: { ...this.told } }; }
+  take(k) { this.told = k.told || {}; }
   // no harm done: it has you by the coat, the picture fades, and you stand where the stage began
   taken() { if (this.takeT > 0) return; this.takeT = 2.2; this.times = (this.times || 0) + 1; this.G.player.frozen = true; this.line('p_take'); this.G.hud && (this.G.hud.fadeTo = 1); }
   begin(i, G) {
@@ -31,7 +33,7 @@ export class ColdMission extends Mission {
   // ---- 0: Ward 6
   ward(G) {
     G.power.set('ward', true, true); this.step = 0; this.intro = !G.TEST && !this.seenIntro; this.seenIntro = true; const go = () => { this.obj('Look around the ward', null); const t = this.talk('w_mum', 'w_kade', 't_1', 't_2', 't_3'); this.later(Math.min(t, G.TEST ? 2 : t), () => this.dark()); };
-    if (!this.intro) return go(); const S = G.story; S.run('opening cold', [[.8, () => S.say('c_open1')], [5, () => S.say('c_open2')], [8.2, () => { S.show('<b>THE COLD WEEK</b><span>St Columb\'s Hospital, 14 January 2051</span>'); }], [12, () => { S.show(''); this.look(7.5, [4.02, .84, 5.12, -118, -40], [4.02, 1.1, 5.14, -103, 2]); S.say('c_open3'); }],
+    if (!this.intro) return go(); const S = G.story; S.run('opening cold', [[.8, () => S.say('c_open1')], [5, () => S.say('c_open2')], [8.2, () => { S.show('<b>THE COLD WEEK</b><span>St Columb\'s Hospital, 14 January 2027</span>'); }], [12, () => { S.show(''); this.look(7.5, [4.02, .84, 5.12, -118, -40], [4.02, 1.1, 5.14, -103, 2]); S.say('c_open3'); }],
       [19.6, () => this.look(2.2, [4.02, 1.1, 5.14, -103, 2], [4.12, 1.148, 5.72, -84, 0])]], 21.8, () => { this.cam = null; G.player.lie = 0; G.player.spawn([4.12, 0, 5.72], -84 * Math.PI / 180); go(); }); // up out of the chair and straight into play
   }
   dark() { const G = this.G; if (this.step) return; this.step = 1; G.power.set('ward', false); G.player.addTrauma(.12); G.events.emit('cold:dark', {}); const t = this.talk('w_dark', 'w_grace1', 'w_grace2'); this.later(t - 4, () => { this.step = 2; const O = this.L.objectives.torch; this.obj('Get the torch from the desk', O.p, O.r); }); }

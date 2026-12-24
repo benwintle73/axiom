@@ -45,6 +45,9 @@ export class Mission {
     if (L.t > 6 && R.moved && R.t < L.t - .4) G.player.addTrauma(dt * 1.6);
     if (R.t > L.t) { G.events.emit('ride:stop', { id: L.id }); this.going = null; this.carry(next); this.setDoor(L.to, 0); this.arrive = { id: L.to, t: 0 }; }
   }
+  // what this chapter must remember to be picked up again at a later section: see save.js
+  keep() { return {}; }
+  take() { }
   finish() { this.done = true; const c = this.G.combat.stats; this.G.events.emit('mission:complete', { time: this.time, deaths: this.deaths, ...c }); }
 }
 

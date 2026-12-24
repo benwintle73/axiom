@@ -108,8 +108,8 @@ def decals():
     for i, (b, n, s) in enumerate((('BED 1', 'MR OYELARAN', 'CHEST. BETTER'), ('BED 2', 'ANNIE P.', 'TAKEN DAY 4'), ('SOFA', 'TOMAS', 'TAKEN DAY 6'))): y = 84 + i * 66; d.rectangle([16, y, 304, y + 56], outline=GREY, width=2); hand(d, (26, y + 9), b, 12, INK, 2); hand(d, (100, y + 9), n, 13, PEN, 2); hand(d, (100, y + 33), s, 11, PEN if i == 0 else (176, 40, 36), 2)
     T(d, (20, 300), 'Temp', F(FR, 13), INK); d.rectangle([16, 312, 304, 402], outline=GREY); [d.line([(16, y), (304, y)], fill=(190, 200, 214)) for y in range(324, 402, 13)]; wob(d, [(24 + i * 30, 345 + v) for i, v in enumerate((-20, -8, -26, -4, 6, 14, 22, 30, 33, 34))], (190, 40, 40), 3, .6); add('chart', im)
     im, d = paper(240, 300, (246, 246, 240), False); d.rectangle([0, 0, 239, 62], fill=(52, 104, 118)); T(d, (120, 32), 'MARCH', F(FB, 30), (255, 255, 255), 'mm')
-    for n in range(1, 32):  # 1 March 2090 is a Wednesday
-        k = n + 1; x, y = 26 + (k % 7) * 31, 92 + (k // 7) * 40; T(d, (x, y), str(n), F(FD, 15), INK, 'mm'); 4 < n < 14 and [wob(d, [(x - 10, y - 10 + s * 20), (x + 10, y + 10 - s * 20)], (190, 40, 40), 3, .8) for s in (0, 1)]
+    for n in range(1, 32):  # 1 March 2066 is a Monday
+        k = n - 1; x, y = 26 + (k % 7) * 31, 92 + (k // 7) * 40; T(d, (x, y), str(n), F(FD, 15), INK, 'mm'); 4 < n < 14 and [wob(d, [(x - 10, y - 10 + s * 20), (x + 10, y + 10 - s * 20)], (190, 40, 40), 3, .8) for s in (0, 1)]
     add('calendar', im)
     im = grad(300, 200, (176, 206, 214), (232, 226, 206)); d = ImageDraw.Draw(im); d.rectangle([0, 158, 300, 200], fill=(120, 120, 116)); d.rounded_rectangle([40, 62, 262, 158], 14, fill=(196, 58, 44)); d.rectangle([40, 118, 262, 132], fill=(244, 232, 204)); [d.rounded_rectangle([54 + i * 41, 76, 86 + i * 41, 108], 4, fill=(60, 78, 88)) for i in range(5)]; [d.ellipse([x, 146, x + 24, 170], fill=(40, 40, 42)) for x in (70, 110, 180, 216)]; d.rounded_rectangle([130, 42, 174, 62], 3, fill=(30, 30, 34)); T(d, (152, 52), '6', F(FB, 18), (255, 190, 80), 'mm'); add('tram', im)
     # ---- the hall: who is here, and what the children did about it

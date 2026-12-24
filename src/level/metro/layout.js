@@ -1,4 +1,4 @@
-// CHAPTER 3, RESISTANCE: the metro under the city, March 2090. One flat walking plane (y 0); rails lie flush in the floor.
+// CHAPTER 3, RESISTANCE: the metro under the city, March 2066. One flat walking plane (y 0); rails lie flush in the floor.
 // South (+z) to north (-z): storm drain landing -> Line 4 (dead train) -> the power station -> [pressure lock, a pair of identical cabs] -> the Terminus, which becomes home.
 import { makeKit, coversOf } from '../kit.js';
 const { boxes, box } = makeKit();

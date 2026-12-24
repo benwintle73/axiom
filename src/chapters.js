@@ -7,4 +7,4 @@ export const CHAPTERS = {
 };
 export const LAST = 3;
 const KEY = 'axiom.done';
-export const progress = { get() { try { return +localStorage[KEY] || 0; } catch { return 0; } }, done(n) { try { localStorage[KEY] = Math.max(n, progress.get()); } catch { } } };
+export const progress = { any() { try { return localStorage[KEY] !== undefined; } catch { return false; } }, get() { try { return +localStorage[KEY] || 0; } catch { return 0; } }, done(n) { try { localStorage[KEY] = Math.max(n, progress.get()); } catch { } } };

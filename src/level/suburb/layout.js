@@ -1,4 +1,4 @@
-// CHAPTER 2, THE FALLEN: Alder Reach, a drowned suburb, March 2090, first light, thick fog. One flat walking plane (y 0) under 25 cm of still water (outside only).
+// CHAPTER 2, THE FALLEN: Alder Reach, a drowned suburb, March 2066, first light, thick fog. One flat walking plane (y 0) under 25 cm of still water (outside only).
 // South (+z) to north (-z): road tunnel -> the suburb (open, any order) -> the school hall -> [stairwell, a pair of identical cabs] -> the school roof (same plane, drawn 8 m up).
 import { makeKit, coversOf } from '../kit.js';
 const { boxes, box } = makeKit();

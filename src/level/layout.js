@@ -1,4 +1,4 @@
-// CHAPTER 1, BLACKOUT: downtown, 17 September 2089, 03:17. One flat walking plane (y 0).
+// CHAPTER 1, BLACKOUT: downtown, 17 September 2065, 03:17. One flat walking plane (y 0).
 // Metres, +Y up. The player moves north (toward -Z): collapsed lobby -> avenue -> shopping arcade -> plaza -> metro hall -> platform.
 // Three pairs of identical cabs (security airlock, flood gate, service lift) join places that are never seen together: see mission_blackout.js ride().
 import { makeKit, coversOf } from './kit.js';

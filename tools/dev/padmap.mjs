@@ -6,7 +6,7 @@ let bad = 0; const ok = (n, v) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAI
 const frame = () => ev(() => new Promise(r => { let n = 3; const f = () => n-- ? requestAnimationFrame(f) : r(); f(); })), hold = async (i, v = 1) => { await ev(([i, v]) => __b(i, v), [i, v]); await frame(); }, press = async i => { await hold(i); await hold(i, 0); };
 const held = () => ev(() => [...__G.pad.held].sort().join()), map = () => ev(() => ({ ...__G.padMap })), shown = q => ev(q => !!document.querySelector(q)?.getClientRects().length, q), focused = () => ev(() => __G.pad.cur?.dataset.a || __G.pad.cur?.id);
 const out = process.env.OUT, shot = async (n, before) => { if (!out) return; for (const [w, h] of [[1280, 720], [844, 390]]) { await p.setViewportSize({ width: w, height: h }); await frame(); if (before) await before(); await p.screenshot({ path: `${out}/${n}_ch${process.env.CH || 1}_${w}x${h}.png` }); } await p.setViewportSize({ width: 640, height: 360 }); await frame(); };
-const url = () => `http://127.0.0.1:${s.address().port}/?q=low${process.env.CH ? '&chapter=' + process.env.CH : ''}`;
+const url = () => `http://127.0.0.1:${s.address().port}/?/?q=low&chapter=${process.env.CH || 1}`;
 const boot = async () => { await p.goto(url()); await p.waitForFunction(() => window.__G?.ready); };
 const playing = async () => { await ev(() => { __G.test.start(3); __G.player.god = true; __G.enemies.clear(); __G.mission.queue = []; __G.story.end(); __G.pad.play(); }); await frame(); };
 const toPanel = async () => { await press(9); await ev(() => __G.pad.focus(document.querySelector('#s-binds'))); await press(0); }, resume = async () => { await press(1); await press(1); };

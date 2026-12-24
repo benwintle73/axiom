@@ -19,6 +19,8 @@ export class FallenMission extends Mission {
   spawn(name) { const S = this.L.squads[name], mode = Object.keys(S)[0]; for (const [x, z, yaw, path, kind = 'sentinel', how] of S[mode]) this.queue.push({ pos: [x, 0, z], yaw: yaw * Math.PI / 180, squad: name, mode, path, kind, how }); this.flush(); }
   help(pos) { if (this.stage < 1 || this.stage > 3 || (this.helpN = (this.helpN || 0) + 1) > 2) return; this.spawn(this.G.player.pos.z > -18 ? 'h3' : 's1'); this.line('called'); }
   lose() { if (this.respawnT > 0) return; this.line('lost'); this.G.player.frozen = true; this.G.events.emit('mission:lost', {}); this.respawnT = 3.4; } // somebody was carried off because nobody came: try again from the last checkpoint
+  keep() { return { order: [...this.order], told: { ...this.told }, turned: !!this.turned }; }
+  take(k) { this.order = (k.order || []).filter(h => IDS.includes(h)); this.told = k.told || {}; this.turned = !!k.turned; }
   // which two are already safe, for stages entered by death or by a test
   begin(i, G) {
     G.player.frozen = false; const L = this.L, F = this.flags, P = G.people; for (const [k, v] of [['stairLow', 0], ['stairTop', 1], ['brandt', 0]]) this.setDoor(k, v); this.holding = false; this.helpN = 0; this.marks = []; this.target = null; P.lost = null;
@@ -37,7 +39,7 @@ export class FallenMission extends Mission {
     if (this.intro) this.open(go); else go();
   }
   open(done) {
-    const S = this.G.story, L = S; this.G.events.emit('story:open2', {}); S.run('opening two', [[1.2, () => S.say('f_radio')], [6.8, () => S.show('<b>SIX MONTHS LATER</b><span>Alder Reach, 14 March 2090</span>')], [8.4, () => { this.G.weapons.setArmed?.(false); S.shot('live'); S.say('f_open1'); }], [13, () => S.show('')], [14, () => S.say('f_open2')], [18.2, () => S.say('f_open3')]], 22, () => { this.G.weapons.setArmed?.(true); done?.(); });
+    const S = this.G.story, L = S; this.G.events.emit('story:open2', {}); S.run('opening two', [[1.2, () => S.say('f_radio')], [6.8, () => S.show('<b>SIX MONTHS LATER</b><span>Alder Reach, 14 March 2066</span>')], [8.4, () => { this.G.weapons.setArmed?.(false); S.shot('live'); S.say('f_open1'); }], [13, () => S.show('')], [14, () => S.say('f_open2')], [18.2, () => S.say('f_open3')]], 22, () => { this.G.weapons.setArmed?.(true); done?.(); });
   }
   // ---- 1..3: three homes, any order
   pick() { // what the screen points at: every home not yet done, or the job in hand
