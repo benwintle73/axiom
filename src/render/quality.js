@@ -5,11 +5,12 @@ export const TIERS = {
   medium: { samples: 2, lights: 4, sh: 3, dyn: 1, refl: .35, ao: 0, vol: 10, volRes: .25, heat: 1, scale: 1,  maxPx: 1920 * 1080 },
   high:   { samples: 4, lights: 6, sh: 4, dyn: 2, refl: .5,  ao: 8, vol: 13, volRes: .25, heat: 1, scale: 1,  maxPx: 1920 * 1080 },
   ultra:  { samples: 4, lights: 8, sh: 7, dyn: 3, refl: .6,  ao: 13, vol: 20, volRes: .33, heat: 1, scale: 1, maxPx: 3840 * 2160 },
+  max:    { samples: 4, lights: 8, sh: 12, dyn: 3, refl: 1, ao: 13, vol: 24, volRes: .4, heat: 1, scale: 1, maxPx: 3840 * 2160, soft: 1, taa: 1 }, // shadows soften with distance, contact shadows, picture gathered over frames (temporal.js)
 };
-const ORDER = ['low', 'medium', 'high', 'ultra'], SCALES = [1, .9, .8, .7, .6];
+const ORDER = ['low', 'medium', 'high', 'ultra', 'max'], SCALES = [1, .9, .8, .7, .6];
 // Measures GPU time with timer queries when the driver exposes them, otherwise the presented frame interval.
 export class Governor {
-  constructor(gl, apply, mobile) { this.base = mobile ? 'low' : 'high'; this.top = mobile ? 1 : 2; this.gl = gl; this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.apply = apply; this.q = []; this.free = []; this.auto = false; this.tier = 'high'; this.si = 0; this.reset(); }
+  constructor(gl, apply, mobile) { this.base = mobile ? 'low' : 'high'; this.top = mobile ? 1 : 2; /* a desktop card that can be timed may climb to the very top */ this.gl = gl; this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); if (this.ext && !mobile) this.top = 4; this.apply = apply; this.q = []; this.free = []; this.auto = false; this.tier = 'high'; this.si = 0; this.reset(); }
   reset() { this.gpu = 0; this.cpu = 0; this.n = 0; this.t = 0; this.good = 0; this.bad = 0; this.hold = 3; this.ceil = {}; }
   set(q) { this.auto = q === 'auto'; this.tier = this.auto ? this.base : TIERS[q] ? q : 'high'; this.si = 0; this.reset(); this.apply(this.tier, SCALES[0]); }
   begin() { if (!this.auto || !this.ext || this.live || this.q.length > 5) return; const q = this.free.pop() || this.gl.createQuery(); this.gl.beginQuery(this.ext.TIME_ELAPSED_EXT, q); this.live = q; }

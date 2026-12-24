@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { drawFS, fsMat } from './fs.js';
 import { NF, TAB, cellGLSL } from './shader.js';
 import { GRADE, VOLUME } from './dawn.js';
+import { createTemporal } from './temporal.js';
 const HF = THREE.HalfFloatType, V2 = () => ({ value: new THREE.Vector2() }), T = () => ({ value: null });
 const DEP = `uniform highp sampler2D tDepth; uniform vec2 uNF; float lin(float z){ return uNF.x * uNF.y / (uNF.y - z * (uNF.y - uNF.x)); }`;
 const edit = (src, list, on) => { if (on) for (const [a, b] of list) { if (!src.includes(a)) console.warn('render: dawn pass missing', a.slice(0, 60)); src = src.replace(a, () => b); } return src; };
@@ -25,11 +26,11 @@ export function createPost(G, U, grids, dawn, metro) {
       gl_FragColor = vec4(min(S, vec3(12.)), z); }`, VOLUME, dawn), metro?.vol, metro), { ...pick, tDepth: { value: depthTexture }, uNF, uP, uRot, uSteps: { value: 14 } });
   const mVolB = fsMat(`uniform sampler2D tD; uniform vec2 uS; varying vec2 vUv; void main(){ vec4 c = textureLod(tD, vUv, 0.); vec3 s = c.rgb * .3; float w = .3; for (int i = -3; i <= 3; i++) { if (i == 0) continue; vec4 q = textureLod(tD, vUv + uS * float(i), 0.); float g = exp(-float(i * i) * .16) * .3 * exp(-abs(q.a - c.a) / (.08 * c.a + .12)); s += q.rgb * g; w += g; } gl_FragColor = vec4(s / w, c.a); }`, { tD: T(), uS: V2() });
   // ---- SSAO, half res: spiral obscurance with normals from depth ----
-  const mAO = fsMat(/* glsl */`${DEP} uniform vec4 uP; uniform vec2 uPx; uniform float uN; varying vec2 vUv; vec3 pos(vec2 uv){ float z = lin(textureLod(tDepth, uv, 0.).r); return vec3((uv * 2. - 1.) * uP.xy, -1.) * z; }
+  const mAO = fsMat(/* glsl */`${DEP} uniform vec4 uP; uniform vec2 uPx, uJit; uniform float uN; varying vec2 vUv; vec3 pos(vec2 uv){ float z = lin(textureLod(tDepth, uv, 0.).r); return vec3((uv * 2. - 1.) * uP.xy, -1.) * z; }
     void main(){ vec3 p = pos(vUv); float z = -p.z; if (z > 70.) { gl_FragColor = vec4(1.); return; } vec3 a = pos(vUv + vec2(uPx.x, 0.)) - p, b = p - pos(vUv - vec2(uPx.x, 0.)), c = pos(vUv + vec2(0., uPx.y)) - p, d = p - pos(vUv - vec2(0., uPx.y)); vec3 n = normalize(cross(abs(a.z) < abs(b.z) ? a : b, abs(c.z) < abs(d.z) ? c : d));
-      float ph = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715)))) * 6.2832, R = .75, o = 0.; vec2 sr = R / (z * uP.xy) * .5; sr = min(sr, vec2(.16)); 
+      float ph = fract(52.9829189 * fract(dot(gl_FragCoord.xy + uJit, vec2(.06711056,.00583715)))) * 6.2832, R = .75, o = 0.; vec2 sr = R / (z * uP.xy) * .5; sr = min(sr, vec2(.16)); 
       for (float i = 0.; i < uN; i++) { float r = (i + .5) / uN; r *= mix(1., r, .75); float t = i * 2.399963 * 1.7 + ph; vec3 v = pos(vUv + vec2(cos(t), sin(t)) * r * sr) - p; float vv = dot(v, v), vn = dot(v, n) - .012 * z * .35 - .01; float f = max(R * R - vv, 0.) / (R * R); o += f * f * max(vn / (sqrt(vv) + .06), 0.); }
-      float k = clamp(1. - o * 2.6 / uN, 0., 1.); gl_FragColor = vec4(mix(k, 1., smoothstep(40., 70., z)), fract(z / 64. * 16.), z / 80., 1.); }`, { tDepth: { value: depthTexture }, uNF, uP, uPx: V2(), uN: { value: 9 } });
+      float k = clamp(1. - o * 2.6 / uN, 0., 1.); gl_FragColor = vec4(mix(k, 1., smoothstep(40., 70., z)), fract(z / 64. * 16.), z / 80., 1.); }`, { tDepth: { value: depthTexture }, uNF, uP, uPx: V2(), uJit: U.uJit, uN: { value: 9 } });
   const mAOB = fsMat(`uniform sampler2D tD; uniform vec2 uS; varying vec2 vUv; void main(){ vec3 c = texture2D(tD, vUv).rgb; float s = c.r, w = 1.; for (int i = -2; i <= 2; i++) { if (i == 0) continue; vec3 q = texture2D(tD, vUv + uS * float(i)).rgb; float g = max(0., 1. - abs(q.b - c.b) * 60.); s += q.r * g; w += g; } gl_FragColor = vec4(s / w, c.g, c.b, 1.); }`, { tD: T(), uS: V2() });
   // ---- bloom ----
   const COMP = /* glsl */`uniform sampler2D tW, tV, tVol, tAO; uniform float uAO, uAds, uAsp; float swSight(vec2 uv){ vec2 q = (uv - .5) * vec2(uAsp, 1.); return 1. - .7 * uAds * smoothstep(.17, .10, length(q)); } // aiming thins the fog inside the sight
@@ -65,13 +66,14 @@ ${COMP} uniform sampler2D tB, tA, uNoise; uniform vec2 uRes, uSrc; uniform float
       t = mix(t, t * vec3(1.25,.42,.36) + vec3(.05,0.,0.) * r2, uHurt * smoothstep(.05, .5, r2));
       t = mix(t * 12.92, 1.055 * pow(max(t, 1e-5), vec3(1. / 2.4)) - .055, step(.0031308, t)); vec2 np = gl_FragCoord.xy / 256. + fract(uTime * vec2(7.13, 3.71)) * 3.; float g = texture2D(uNoise, np).a - .5; t += g * (.030 - .018 * l) ; gl_FragColor = vec4(t, 1.); }`, GRADE, dawn),
     { ...cu, tDepth: { value: depthTexture }, uNF, tB: { value: up[0].texture }, tA: { value: ana[1].texture }, uNoise: U.uNoise, uRes: V2(), uSrc: V2(), uTime: U.uTime, uExp: { value: 1.42 }, uHurt: { value: 0 }, uSharp: { value: 0 }, uHes: { value: 0 }, uWash: { value: new THREE.Vector3() }, uHeat: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, tS: { value: dn[1].texture } });
+  const tem = G.mobile ? null : createTemporal(G, U, grids, { world, ao: () => cfg.ao ? ao[0].texture : null, depth: depthTexture, uNF, uP, uRot, DEP, clear: dawn ? .16 : .02 });
   const cfg = { ao: 9, vol: 14, volRes: .25 }; let W = 4, H = 4, hurt = 0; const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
   const px = (m, k, r) => m.uniforms[k].value.set(1 / r.width, 1 / r.height);
   return {
-    world, view, cfg, fin: mFin,
+    world, view, cfg, fin: mFin, tem,
     resize(w, h, s, samples) {
       W = Math.max(16, Math.round(w * s)); H = Math.max(16, Math.round(h * s)); for (const t of [world, view]) { if (t.samples !== samples) { t.samples = samples; t.dispose(); } t.setSize(W, H); }
-      const hw = W >> 1, hh = H >> 1; ao.forEach(t => t.setSize(hw, hh)); vol.forEach(t => t.setSize(Math.max(8, W * cfg.volRes | 0), Math.max(8, H * cfg.volRes | 0))); let a = hw, b = hh; for (let i = 0; i < NB; i++) { dn[i].setSize(Math.max(2, a), Math.max(2, b)); if (i < NB - 1) up[i].setSize(Math.max(2, a), Math.max(2, b)); a >>= 1; b >>= 1; } ana.forEach(t => t.setSize(dn[2].width, dn[2].height)); mFin.uniforms.uRes.value.set(w, h); mFin.uniforms.uSrc.value.set(W, H); mFin.uniforms.uSharp.value = s < .98 ? .55 : .12;
+      const hw = W >> 1, hh = H >> 1; ao.forEach(t => t.setSize(hw, hh)); vol.forEach(t => t.setSize(Math.max(8, W * cfg.volRes | 0), Math.max(8, H * cfg.volRes | 0))); let a = hw, b = hh; for (let i = 0; i < NB; i++) { dn[i].setSize(Math.max(2, a), Math.max(2, b)); if (i < NB - 1) up[i].setSize(Math.max(2, a), Math.max(2, b)); a >>= 1; b >>= 1; } ana.forEach(t => t.setSize(dn[2].width, dn[2].height)); mFin.uniforms.uRes.value.set(w, h); mFin.uniforms.uSrc.value.set(W, H); mFin.uniforms.uSharp.value = tem?.on ? .5 : s < .98 ? .55 : .12; tem?.resize(W, H);
     },
     get size() { return [W, H]; },
     // world depth effects: call after the world pass, before the viewmodel
@@ -79,6 +81,7 @@ ${COMP} uniform sampler2D tB, tA, uNoise; uniform vec2 uRes, uSrc; uniform float
       const C = G.camera; uP.value.set(1 / C.projectionMatrix.elements[0], 1 / C.projectionMatrix.elements[5], 0, 0); uNF.value.set(C.near, C.far); uRot.value.copy(C.matrixWorld);
       if (cfg.vol) { mVol.uniforms.uSteps.value = cfg.vol; drawFS(R, vol[0], mVol); mVolB.uniforms.tD.value = vol[0].texture; mVolB.uniforms.uS.value.set(1 / vol[0].width, 0); drawFS(R, vol[1], mVolB); mVolB.uniforms.tD.value = vol[1].texture; mVolB.uniforms.uS.value.set(0, 1 / vol[0].height); drawFS(R, vol[0], mVolB); }
       if (cfg.ao) { mAO.uniforms.uN.value = cfg.ao; px(mAO, 'uPx', world); drawFS(R, ao[0], mAO); mAOB.uniforms.tD.value = ao[0].texture; mAOB.uniforms.uS.value.set(1.4 / ao[0].width, 0); drawFS(R, ao[1], mAOB); mAOB.uniforms.tD.value = ao[1].texture; mAOB.uniforms.uS.value.set(0, 1.4 / ao[0].height); drawFS(R, ao[0], mAOB); cu.tAO.value = ao[0].texture; } else cu.tAO.value = white;
+      if (tem?.on) { cu.tW.value = tem.gather(); cu.uAO.value = 0; } else { cu.tW.value = world.texture; cu.uAO.value = 1; }
     },
     finish(dt) {
       px(mPre, 'uPx', world); drawFS(R, dn[0], mPre); for (let i = 1; i < NB; i++) { mDn.uniforms.tD.value = dn[i - 1].texture; px(mDn, 'uPx', dn[i - 1]); drawFS(R, dn[i], mDn); }
@@ -86,6 +89,6 @@ ${COMP} uniform sampler2D tB, tA, uNoise; uniform vec2 uRes, uSrc; uniform float
       mAna.uniforms.tD.value = dn[2].texture; mAna.uniforms.uS.value = 1.6 / dn[2].width; mAna.uniforms.uTh.value = 1.6; drawFS(R, ana[0], mAna); mAna.uniforms.tD.value = ana[0].texture; mAna.uniforms.uS.value = 5.5 / dn[2].width; mAna.uniforms.uTh.value = 0; drawFS(R, ana[1], mAna);
       const P = G.player, f = mFin.uniforms; cu.uAds.value = P.ads || 0; cu.uAsp.value = W / H; hurt += ((P.alive ? Math.max(0, 1 - P.health / 55) : 1) - hurt) * Math.min(1, dt * 5); f.uHurt.value = hurt; drawFS(R, null, mFin);
     },
-    calls: () => 6 + NB * 2 + (cfg.vol ? 3 : 0) + (cfg.ao ? 3 : 0),
+    calls: () => 6 + NB * 2 + (cfg.vol ? 3 : 0) + (cfg.ao ? 3 : 0) + (tem?.on ? 3 : 0),
   };
 }

@@ -25,7 +25,7 @@ export const VIEWS3 = {
   litA: [2, -21, -34, -.1, 0, 'A'], border: [2, -9, -40, .9, 0, 'A'], borderIn: [2, -20, -50, -1.3, 0, 'A'], litAB: [2, 0, -36, .4, .05, 'A,B'], litAll: [3, 0, -30, 0, .08], litC: [3, 19, -34, 0], hall: [3, 0, -31, 3.14, .05], hallW: [3, 8, -29, 1.2], clinic: [3, -24, -26, 0 + 3.14], vault: [3, -9, -38, .3, .7], bore: [3, 6.5, -62, 0], stairs: [3, 18, -48.5, -1.57],
 };
 export default async ({ ev, shot }) => {
-  const ch = await ev(() => __G.chapter), VW = [VIEWS, VIEWS2, VIEWS3][ch - 1], only = process.env.ONLY?.split(',') || Object.keys(VW), pre = process.env.PRE || 'render_', all = [];
+  const ch = await ev(() => __G.chapter), VW = [VIEWS0, VIEWS, VIEWS2, VIEWS3][ch], only = process.env.ONLY?.split(',') || Object.keys(VW), pre = process.env.PRE || 'render_', all = [];
   for (const k of only) {
     const [st, x, z, y, pitch = 0, lit] = VW[k];
     await ev(([st, x, z, y, pitch, ng, extra, lit]) => {

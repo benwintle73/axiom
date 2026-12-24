@@ -13,8 +13,8 @@ export function createUniforms() {
     uBlast: { value: v(.3, .1, -.9, 0) }, uSplit: { value: -1e4 },
     uSkyC: two(), uAmbC: two(), uMixC: two(), uRoomC: two(), uFogC: two(), // [side A, side B] of the doorway: rgb + (-, reflections, -, beam strength); uMixC = haze takes sky colour, floor mirror; uFogC = density, near floor, falloff, bounce light
     uKeyD: { value: new THREE.Vector3(0, 1, 0) }, uKeyC: { value: new THREE.Vector4() }, // soft light from the bright side of the sky; w = darkening of far bodies
-    uHz: { value: f(12) }, uHzK: { value: v(0, -1, 3, 8) }, uRoll: { value: 0 },
-    uTier: { value: v(8, 4, 1, 1) }, // max lights per pixel, shadow taps, -, floor mirror on
+    uHz: { value: f(12) }, uHzK: { value: v(0, -1, 3, 8) }, uRoll: { value: 0 }, uJit: { value: new THREE.Vector2() }, // the top tier moves its noise every frame and gathers it, see temporal.js
+    uTier: { value: v(8, 4, 0, 1) }, // max lights per pixel, shadow taps, shadows that soften with distance, floor mirror on
     uRefl: { value: null }, uReflB: { value: null }, uReflM: { value: new THREE.Matrix4() }, uPool: { value: v(0, 0, 1, 0) }, uWetK: { value: 0 }, uEnvK: { value: 1 },
   };
 }
@@ -37,6 +37,15 @@ mat4 swTM(int t){ return mat4(texelFetch(uTab, ivec2(t, 4), 0), texelFetch(uTab,
 #define TR(t) texelFetch(uTab, ivec2(t, 8), 0)
 `;
 export const cellGLSL = ({ GRID: g }) => `clamp(ivec2(floor((wp.xz - vec2(${g.o[0]}.,${g.o[1]}.)) / ${g.cell}.)), ivec2(0), ivec2(${g.w - 1}, ${g.h - 1}))`;
+// top tier: a shadow is sharp where it starts and softer the further it falls. How far away the thing in the way is, is felt out by asking again from points nearer to the lamp
+const SOFT = /* glsl */`
+float swSoft(int t, vec3 wp, vec3 gn, float d, float tx, int taps){
+  float A = float(textureSize(uShadow, 0).x), ws = min(.24, .26 / max(d - 2., 1.)), ph = swIGN(gl_FragCoord.xy + 17.) * 6.2832; vec3 p0 = wp + gn * (.012 + tx * 1.7 + ws * .35); vec4 R = TR(t); vec2 lo = R.xy + .0006, hi = R.xy + R.z - .0006; vec4 o = vec4(0.);
+  for (int k = 0; k < 4; k++) { float up = k == 0 ? .03 : k == 1 ? .22 : k == 2 ? .7 : 1.8; if (up > d * .8) break; vec4 c = swTM(t) * vec4(p0 + swTl * up, 1.); if (c.w <= 0.) return 1.; c.xyz /= c.w; if (any(greaterThan(abs(c.xyz - .5), vec3(.5)))) { if (k == 0) return 1.; break; }
+    float rad = ws * d / max(d - up, .5) / (max(tx, 1e-5) * A), s = 0.; vec2 uv = R.xy + c.xy * R.z; for (int i = 0; i < 4; i++) { float a = (float(i) + float(k) * .37) * 1.5708 + ph, r = rad * (i > 1 ? .45 : 1.); s += texture(uShadow, vec3(clamp(uv + vec2(cos(a), sin(a)) * r, lo, hi), c.z - .00016)); } o[k] = 1. - s * .25; if (k == 0 && o.x <= 0.) return 1.; if (o[k] <= 0.) break; }
+  float b = (.03 * o.x + .19 * o.y + .48 * o.z + 2.2 * o.w) / o.x, w = clamp(.13 * b / max(d - b, .5), tx * .9, ws); return swTile(t, wp + gn * (.012 + tx * 1.7 + w * .55), w / (max(tx, 1e-5) * A) / (R.z * 4.), taps);
+}
+`;
 const PARS = (g, { GRID, GI, cabs } = g) => /* glsl */`
 ${TAB}
 #define NF ${NF}
@@ -46,7 +55,7 @@ uniform highp sampler2DShadow uShadow; uniform highp sampler3D uGI; uniform samp
 uniform sampler2D uRefl, uReflB; uniform mat4 uReflM; uniform vec4 uPool; uniform float uWetK;
 #endif
 ${HAZE}
-float swIGN(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056,.00583715)))); }
+uniform vec2 uJit; float swIGN(vec2 p){ return fract(52.9829189 * fract(dot(p + uJit, vec2(.06711056,.00583715)))); }
 float swHash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec4 swSky, swAmb, swMix, swRoom, swFog; // this pixel's side of the doorway
 void swSide(vec3 p){ float z = p.z; float k = clamp(.5 - (z - uSplit) * 1.2, 0., 1.); swSky = mix(uSkyC[0], uSkyC[1], k); swAmb = mix(uAmbC[0], uAmbC[1], k); swMix = mix(uMixC[0], uMixC[1], k); swRoom = mix(uRoomC[0], uRoomC[1], k); swFog = mix(uFogC[0], uFogC[1], k); 
@@ -62,11 +71,13 @@ float swTile(int t, vec3 p, float rad, int taps){
   return s / float(taps);
 }
 // hard limits: one static tile + at most one dynamic tile per light
+vec3 swTl = vec3(0., 1., 0.); // towards the lamp in question
+${g.soft ? SOFT : ''}
 float swStat = 1.; // static part of the last shadow lookup
 float swShadow(vec4 s, vec3 wp, vec3 gn, float d){
   swStat = 1.; if (s.x < 0.) return 1.; int taps = uCheap > .5 ? 1 : int(uTier.y); float tx = d * s.w;
   vec3 p = wp + gn * (.012 + tx * 1.7); float r = .00028 * (1. + 9. / (d + 2.));
-  float v = swTile(int(s.x), p, r, taps); swStat = v;
+  ${g.soft ? 'float v = uTier.z > .5 && uCheap < .5 && d < 60. ? swSoft(int(s.x), wp, gn, d, tx, taps) : swTile(int(s.x), p, r, taps);' : 'float v = swTile(int(s.x), p, r, taps);'} swStat = v;
   if (s.y >= 0. && v > .01 && uCheap < .5) v = min(v, mix(1., swTile(int(s.y), wp + gn * (.01 + tx), r * 1.3, taps), uDynW[int(s.y)]));
   return v;
 }
@@ -116,7 +127,7 @@ else {
   for (int k = 0; k < ${GRID.k}; k++) { vec4 g = texelFetch(uGrid, ivec2(cell.x * ${GRID.k} + k, cell.y), 0) * 255.;
     for (int j = 0; j < 4; j++) { int i = int(g[j] + .5); if (i >= NL || left <= 0) { k = 9; break; }
       vec4 lp = LP(i); vec3 tl = lp.xyz - swP; float d2 = dot(tl, tl), d = sqrt(d2); tl /= d; vec4 lc = LC(i); float at = swAtten(lp.w, LD(i), lc.w, tl, d2, d); if (at * (lc.x + lc.y + lc.z) < .004) continue; left--;
-      float nl = max(dot(swWN, tl), dot(swGN, tl)); if (nl <= 0.) continue; float sh = swShadow(LS(i), swP, swGN, d); { float e = at * dot(lc.rgb, vec3(.33)); swLitS += e * swStat; swLitD += e * sh; } if (sh < .004) continue; SW_ADD(tl, lc.rgb * at * sh) } }
+      float nl = max(dot(swWN, tl), dot(swGN, tl)); if (nl <= 0.) continue; swTl = tl; float sh = swShadow(LS(i), swP, swGN, d); { float e = at * dot(lc.rgb, vec3(.33)); swLitS += e * swStat; swLitD += e * sh; } if (sh < .004) continue; SW_ADD(tl, lc.rgb * at * sh) } }
 }
 if (uKeyC.x > 0. && swL1.w > .004) { // the bright side of the sky: a wide, soft light, so it wraps a little
   float kw = max(dot(swWN, uKeyD) * .8 + .2, 0.); irradiance += uKeyC.rgb * swL1.w * kw * (.5 - .3 * uVM); SW_ADD(uKeyD, uKeyC.rgb * swL1.w * (.5 - .15 * uVM)) }
