@@ -1,11 +1,11 @@
 // Rays against the boxes of a layout, for the light bakes. B = [{x, y, z, hx, hy, hz, c, s (cos, sin of yaw), kind, r}]. ray() returns one shared hit {t, n, b} (b = 'g' for the ground) or null; any = true: only whether something is hit.
-export function tracer(B, b0) {
+export function tracer(B, b0, y0 = 0) { // y0: where the ground is
 // 2 m xz acceleration grid
 const C = 2, OX = -Math.floor((b0.x0 - 50) / C), OZ = -Math.floor((b0.z0 - 60) / C), GX = Math.ceil((b0.x1 + 50) / C) + OX, GZ = Math.ceil((b0.z1 + 50) / C) + OZ, cells = Array.from({ length: GX * GZ }, () => []); const cx = v => Math.floor(v / C) + OX, cz = v => Math.floor(v / C) + OZ;
 B.forEach((b, i) => { for (let a = cx(b.x - b.r); a <= cx(b.x + b.r); a++) for (let k = cz(b.z - b.r); k <= cz(b.z + b.r); k++) if (a >= 0 && k >= 0 && a < GX && k < GZ) cells[a + k * GX].push(i); });
 const stamp = new Int32Array(B.length); let tick = 0; const H = { t: 0, n: [0, 0, 0], b: null };
 function ray(ox, oy, oz, dx, dy, dz, max, any) {
-  tick++; let best = max, bb = null, nx = 0, ny = 0, nz = 0; if (dy < 0 && !any) { const t = -oy / dy; if (t < best && t > 1e-4) { best = t; bb = 'g'; ny = 1; } }
+  tick++; let best = max, bb = null, nx = 0, ny = 0, nz = 0; if (dy < 0 && !any) { const t = (y0 - oy) / dy; if (t < best && t > 1e-4) { best = t; bb = 'g'; ny = 1; } }
   let i = cx(ox), k = cz(oz); const sx = dx > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, ix = 1 / (Math.abs(dx) < 1e-9 ? 1e-9 : dx), iz = 1 / (Math.abs(dz) < 1e-9 ? 1e-9 : dz), iy = 1 / (Math.abs(dy) < 1e-9 ? 1e-9 : dy);
   let tx = ((i - OX + (dx > 0)) * C - ox) * ix, tz = ((k - OZ + (dz > 0)) * C - oz) * iz, tc = 0; const ex = Math.abs(ix) * C, ez = Math.abs(iz) * C;
   while (tc <= best) {
