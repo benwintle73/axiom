@@ -29,7 +29,7 @@ export class View {
   get gun() { return this.guns[this.idx]; }
   select(i) { this.idx = i; this.guns.forEach((g, k) => g.group.visible = k === i); this.dropMag.visible = false; this.dropMag = this.gun.drop || this.dropMag; this.pump = 0; this.bolt = 0; this.showT = 9; }
   fire(k, ads) { // k: kick table from defs
-    const s = lerp(1, k.ads, ads), S = Math.random() < .5 ? -1 : 1; this.rp.kick(rnd(k.pos[0]) * s, k.pos[1] * s * rnd(.8, 1.2), k.pos[2] * s * rnd(.9, 1.1)); this.rr.kick(k.rot[0] * s * rnd(.85, 1.15), rnd(k.rot[1]) * s, S * k.rot[2] * s * rnd(.5, 1)); this.trig = 1; if (k.heave) { this.heave.kick(k.heave[0] * s, k.heave[1] * s, k.heave[2] * s); }
+    const s = lerp(1, k.ads, ads), S = Math.random() < .5 ? -1 : 1; this.rp.kick(rnd(k.pos[0]) * s, k.pos[1] * s * rnd(.8, 1.2), k.pos[2] * s * rnd(.9, 1.1)); this.rr.kick(k.rot[0] * s * rnd(.85, 1.15), rnd(k.rot[1]) * s, S * k.rot[2] * s * rnd(.5, 1)); this.trig = 1; if (k.heave) { const f = s * (1 - ads); this.heave.kick(k.heave[0] * f, k.heave[1] * s, k.heave[2] * f); } // the slow part, weight in the arms. Aiming down the sight it only pushes straight back, so the dot stays true
   }
   show() { this.showT = 0; this.showW = 1; }
   hit(x, y, z, rx = 0, ry = 0, rz = 0) { this.bump.kick(x, y, z, rx, ry, rz); }

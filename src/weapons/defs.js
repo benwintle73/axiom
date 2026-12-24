@@ -7,13 +7,13 @@ export const DEFS = [
     id: 'carbine', key: 'vk', name: 'VK-7 VANTAGE', magSize: 30, reserveMax: 180, auto: true, period: 60 / 720, damage: 27, headMult: 2, limbMult: .8, falloff: [32, 75, .62], force: 1, pellets: 1, range: 150,
     spread: { hip: .0062, ads: .00035, bloomHip: .0030, bloomAds: .00055, maxHip: .026, maxAds: .0045, move: .010, air: .022, recover: 7.5 }, climb: CLIMB,
     adsTime: .2, adsFov: .80, eye: .285, viewFov: 45, hip: { p: [.110, -.138, -.262], r: [.012, .052, -.012] },
-    kick: { pos: [.10, .16, 1.55], rot: [2.1, .75, 1.7], ads: .36, punch: [.17, .10, .22] }, flash: { color: '#ffb469', intensity: 8, dur: .05 }, bolt: .046,
+    kick: { pos: [.10, .16, 1.55], rot: [2.1, .75, 1.7], ads: .36, heave: [.02, .055, .10], punch: [.17, .10, .22] }, flash: { color: '#ffb469', intensity: 8, dur: .05 }, bolt: .046,
   },
   {
     id: 'shotgun', key: 'bk', name: 'BREAKER 12', magSize: 6, reserveMax: 36, auto: false, period: 60 / 75, damage: 17, headMult: 1.6, limbMult: .85, falloff: [8.5, 24, .28], force: 1.6, pellets: 9, cone: .034, coneAds: .026, range: 60,
     spread: { hip: .034, ads: .026, bloomHip: .012, bloomAds: .004, maxHip: .05, maxAds: .032, move: .006, air: .015, recover: 4.5 }, climb: [[3.1 * D, .35 * D], [3.1 * D, -.4 * D]],
     adsTime: .22, adsFov: .95, eye: .255, viewFov: 46, hip: { p: [.106, -.118, -.285], r: [.012, .050, -.012] },
-    kick: { pos: [.25, .75, 4.3], rot: [7.6, 1.7, 3.6], ads: .5, punch: [.85, .28, .75] }, flash: { color: '#ffa552', intensity: 24, dur: .08 }, bolt: .078,
+    kick: { pos: [.25, .75, 4.3], rot: [7.6, 1.7, 3.6], ads: .5, heave: [-.16, .34, .85], punch: [.85, .28, .75] }, flash: { color: '#ffa552', intensity: 24, dur: .08 }, bolt: .078,
   },
 ];
 export const PUMP = { start: .13, back: .27, fwd: .31, end: .47, travel: .092 };
