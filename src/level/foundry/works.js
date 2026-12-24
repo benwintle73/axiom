@@ -20,6 +20,7 @@ export function buildHall(K) {
   for (const b of L.boxes) { if (b.kind !== 'belt' || b.x > 60) continue; const l = b.hz * 2, k = Math.max(1, Math.round((l - 2.4) / 3)), m = (l - 2.4) / k; for (let i = 0; i < k; i++) K.at('belt', b.x, 0, b.z + b.hz - 1.2 - (i + .5) * m, 0, { s: [1, 1, m / 3] }); K.at('beltend', b.x, 0, b.z + b.hz - .6); K.at('beltend', b.x, 0, b.z - b.hz + .6, Math.PI); }
   for (const [x, z] of PORTALS) K.at('portal', x, 0, z);
   K.at('press', -23, 0, 22.6); K.at('pressb', 8.6, 0, 24.6); K.at('pressb', -8.6, 0, -2); K.at('tundish', 23, 0, -1.6);
+  for (const x of BELTS) for (const z of CROSS) { for (const e of [1, -1]) { K.box(x + e * .55, 4.62, z, .10, .16, 9.4, 'metal', { tint: '#5a5f5c' }); for (const d of [3.9, -3.9]) K.box(x + e * 1.72, 2.86, z + d, .14, 3.7, .14, 'paint', { tint: '#c9971f' }); } for (const d of [3.9, -3.9]) K.box(x, 4.78, z + d, 3.6, .18, .18, 'paint', { tint: '#c9971f' }); }
   let q = 0; for (const b of L.boxes) { if (b.x > 60 || b.z > 60 || b.z < -34) continue; if (b.kind === 'bins') K.at('bins', b.x, 0, b.z, b.yaw + (q++ % 2 ? Math.PI : 0)); if (b.kind === 'cabinet') { K.at('cabinet', b.x, 0, b.z); for (const d of [-.8, 0, .9]) K.pipe([[b.x, 4.9, b.z + d], [b.x, 5.6, b.z + d], [b.x + Math.sign(b.x) * 1.6, 5.75, b.z + d * 1.4]], .05, 'metal', '#8a8d8c', 6); } }
   K.at('hatch', -30.4, 0, 52.4, 0); K.at('ladderup', -32.75, 0, -28.4, H);
   // paint on the floor

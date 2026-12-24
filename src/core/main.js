@@ -18,7 +18,7 @@ async function boot() {
   G.physics = new Physics(); G.physics.bounds = layout.bounds; G.physics.floorY = layout.floorY ?? 0; G.physics.decks = layout.decks || null; for (const b of layout.boxes) G.physics.add(b); G.physics.build();
   if (layout.grass) G.hide = new Hide(G); if (layout.builds) G.builds = new Builds(G); G.power = new Power(G); G.input = new Input(canvas); G.player = new Player(G); G.combat = new Combat(G);
   prog(.05, layout.name); G.level = await createLevel(G, f => prog(.05 + f * .4, CH.place));
-  prog(.45, 'Lights'); G.lighting = await createLighting(G); prog(.6, 'Weapons'); G.weapons = await createWeapons(G); prog(.75, 'Machines'); G.enemies = await createEnemies(G); prog(.88, 'Sound'); G.audio = await createAudio(G);
+  prog(.45, 'Lights'); G.lighting = await createLighting(G); prog(.6, 'Weapons'); G.weapons = await createWeapons(G); prog(.75, 'Machines'); G.enemies = await createEnemies(G); G.level.machines?.(); prog(.88, 'Sound'); G.audio = await createAudio(G);
   G.emp = new Emp(G); G.axiom = new Axiom(G); G.story = new Story(G); G.people = new People(G); G.hack = new Hack(G); G.craft = new Craft(G); G.posts = new Posts(G); G.folk = await layout.folk?.(G); G.mission = new Mission(G, layout); G.save = new Save(G); G.hud = new Hud(G); G.assist = new Assist(G); G.pad = new Pad(G); if (G.mobile) G.touch = new Touch(G); G.player.spawn(layout.start.p, layout.start.yaw);
   prog(.95, 'Compiling shaders'); await G.lighting.warmup?.(f => prog(.95 + f * .05, 'Compiling shaders')); prog(1, 'Ready');
   addEventListener('resize', resize); resize(); ui();
