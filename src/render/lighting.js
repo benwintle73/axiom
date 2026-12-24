@@ -66,7 +66,7 @@ export async function createLighting(G) {
     const ps = R.info.programs.slice(); for (let i = 0; i < ps.length; i++) { ps[i].getUniforms(); if (i % 2) { progress(.2 + .5 * i / ps.length); await tick(); } } mark('link'); progress(.7); await tick();
     await env.capture(tick); mark('env'); progress(.85); await tick();
     // one tiny real frame with everything visible: uploads textures and buffers, links the depth variants
-    force(); if (dawn) set.warm(); zones.lock = true; const w = Wd, h = Hd; Wd = 64; Hd = 36; sized(); set.flash({ pos: G.camera.position, intensity: .01, dur: .02 }); render(.016); for (const u of undo) u(); zones.lock = false; Wd = w; Hd = h; sized(); if (spawned) G.enemies.clear(); first = true; mark('frame'); progress(1);
+    force(); if (dawn || layout.id > 5) set.warm(); zones.lock = true; const w = Wd, h = Hd; Wd = 64; Hd = 36; sized(); set.flash({ pos: G.camera.position, intensity: .01, dur: .02 }); render(.016); for (const u of undo) u(); zones.lock = false; Wd = w; Hd = h; sized(); if (spawned) G.enemies.clear(); first = true; mark('frame'); progress(1);
     log.total = Math.round(performance.now() - T0); log.materials = jobs.length; log.programs = R.info.programs.length; api.warm = log;
   }
   gov.set(G.settings.quality); first = true;

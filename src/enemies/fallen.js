@@ -233,7 +233,7 @@ export function createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) {
   // the lights of every machine, as the fog sees them. From near by there is nothing to see: you have the machine itself
   const eye = V(); function halo(e) {
     const d = cam.distanceTo(e.pos); if (d > 60) return; eye.copy(e.anim.eye); const k = ss(d, 6, 20), g = Math.min(1.6, .25 + e.body.ember * .16), f = Math.sin(e.yaw) * (e.pos.x - cam.x) + Math.cos(e.yaw) * (e.pos.z - cam.z) > 0 ? 1 : .35; if (e.body.ember < .5 || e.enter?.edge && e.enter.t < .7) return; // from behind there is less of it
-    if (e.turned) { if (e.pool === 'sentinel') eye.copy(e.body.P[B.neck]).multiplyScalar(e.body.s); gear.light(eye, .6, 1.3 * g, .44 * g, .02 * g, cam, G.camera.quaternion, .32); gear.light(eye, .16, 2.2 * g, .8 * g, .05 * g, cam, G.camera.quaternion, .32); }
+    if (e.turned) { if (e.pool === 'sentinel') eye.copy(e.body.P[B.neck]).multiplyScalar(e.body.s); const s = e.watch ? .45 : 1; gear.light(eye, .6 * s, 1.3 * g * s, .44 * g * s, .02 * g * s, cam, G.camera.quaternion, .32); gear.light(eye, .16 * (.4 + .6 * s), 2.2 * g, .8 * g, .05 * g, cam, G.camera.quaternion, .32); }
     else if (k > .01) { const w = e.white || 0; gear.light(eye, .42, lerp(1.9, 1.1, w) * k * g * f, lerp(.10, 1.3, w) * k * g * f, lerp(.04, 1.5, w) * k * g * f, cam, G.camera.quaternion); }
     if (e.hard > 0 && k > .01) { gear.seat(e, eye, tq); eye.multiplyScalar(e.body.s); gear.light(eye, .5, .9 * k, .95 * k, 1.05 * k, cam, G.camera.quaternion); }
   }

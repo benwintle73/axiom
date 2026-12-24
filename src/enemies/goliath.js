@@ -10,7 +10,7 @@ const { clamp, lerp, smoothstep: ss } = THREE.MathUtils, V = (x = 0, y = 0, z = 
 export const GOLIATH = {
   h: 6.9, hip: [2.1, 2.7], foot: [5.3, 5.2], up: 4.9, low: 5.3, lift: 1.5, step: .72, speed: 2.5, turn: .55, sole: 1.0,
   stab: 330, stabR: .62, field: 6.4, hull: [2.3, 3.6], gun: [1.35, -.9, -3.5],
-  cannon: { track: 1.15, hold: .42, r: 3.0, dmg: 58, gap: [2.0, 3.2] }, rake: { wind: .7, n: 16, dt: .085, dmg: 9, w: .62, gap: [1.6, 2.6] }, stomp: { r: 3.3, warn: 1.0, dmg: 60, near: 7.4 },
+  cannon: { track: 1.15, hold: .42, r: 3.0, dmg: 58, gap: [2.0, 3.2] }, rake: { wind: .7, n: 16, dt: .085, dmg: 7.5, w: .62, gap: [1.6, 2.6] }, stomp: { r: 3.3, warn: 1.0, dmg: 60, near: 7.4 },
 };
 const N = GOLIATH, TRI = [[0, 3, 4], [1, 2, 5]];
 export class Goliath {
