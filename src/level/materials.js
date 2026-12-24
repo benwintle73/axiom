@@ -12,10 +12,11 @@ export const TILE = { stone: 2.4, paving: 2.4, asphalt: 2.4, concrete: 2.4, meta
 export const clock = { value: 0 }; // seconds, moved by level.js: windows, screens, leaves and distant life read it
 
 // Installs a shader patch that composes with whatever another module assigns later (or defines on the prototype).
-export function hook(mat, key, patch) {
-  let own = null, ownKey = null; const proto = Object.getPrototypeOf(mat), run = function (sh, r) { patch(sh); const next = own || proto.onBeforeCompile; if (next) next.call(this, sh, r); };
+// chain: keep the patch that is already there and run this one after it (without it the newer patch replaces the older).
+export function hook(mat, key, patch, chain = false) {
+  let own = null, ownKey = null; const proto = Object.getPrototypeOf(mat), prev = chain ? mat.onBeforeCompile : null, prevKey = chain ? mat.customProgramCacheKey : null, run = function (sh, r) { if (prev) prev.call(this, sh, r); patch(sh); const next = own || (prev ? null : proto.onBeforeCompile); if (next) next.call(this, sh, r); };
   Object.defineProperty(mat, 'onBeforeCompile', { configurable: true, get: () => run, set: f => { own = f; } });
-  Object.defineProperty(mat, 'customProgramCacheKey', { configurable: true, get: () => function () { const k = ownKey || proto.customProgramCacheKey; let s = ''; try { s = k ? k.call({ userData: mat.userData, onBeforeCompile: own || proto.onBeforeCompile || '' }) : ''; } catch { s = String(own); } return 'city:' + key + '|' + s; }, set: f => { ownKey = f; } });
+  Object.defineProperty(mat, 'customProgramCacheKey', { configurable: true, get: () => function () { const k = ownKey || proto.customProgramCacheKey; let s = ''; try { s = k ? k.call({ userData: mat.userData, onBeforeCompile: own || proto.onBeforeCompile || '' }) : ''; } catch { s = String(own); } return 'city:' + key + '|' + (prevKey ? prevKey() + '|' : '') + s; }, set: f => { ownKey = f; } });
   return mat;
 }
 const swap = (s, a, b) => { if (!s.includes(a)) console.warn('city material: missing', a); return s.replace(a, () => b); };
