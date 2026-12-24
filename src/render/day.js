@@ -46,6 +46,7 @@ for (int i = 0; i < NF; i++) { if (uFC`),
     ['float dens = (.0065 + .012 * exp(-max(p.y, 0.) * .30)) * (.45 + 1.1 * textureLod(uNoise, p.xz * .021 + p.y * .03 + uTime * vec2(.006, .003), 0.).r);', 'float dens = .0011 + .030 * swMist(p) * smoothstep(.25, .75, textureLod(uNoise, p.xz * .017 + p.y * .03 + uTime * vec2(.0024, .0012), 0.).r * .7 + textureLod(uNoise, p.zx * .051 - uTime * vec2(.0021, .0034), 0.).r * .3);'],
     ['for (int k = 0; k < 4; k++) if (uFC[k].w > 0.)', '{ float c = dot(rd, uSunD); L += (uSunC * swSun1(p) * swCloud(p.xz) * (.050 + .10 * pow(max(c, 0.), 4.) + .28 * pow(max(c, 0.), 18.)) + vec3(.030, .040, .055)) * step(p.z, uSplit); }\n        for (int k = 0; k < 4; k++) if (uFC[k].w > 0.)']],
   grade: [
+    ['vec2 ca = c * r2 * .0052;', 'vec2 ca = c * r2 * .0011;'], // against a bright sky every twig would get a purple edge
     ['col = mix(col, b, .085) + b * .035', 'col = mix(col, b, .075) + b * .02'], ['* .52; col *= v;', '* .16; col *= v;'], ['t = mix(t, t * t * (3. - 2. * t), .22)', 't = mix(t, t * t * (3. - 2. * t), .30)'],
     ['t = mix(vec3(l), t, 1.12); t *= mix(vec3(.90,1.01,1.07), vec3(1.05,1.,.93), smoothstep(.05, .62, l));', 't = mix(vec3(l), t, 1.10); t *= mix(vec3(.94,1.,1.05), vec3(1.035,1.,.95), smoothstep(.06, .70, l));'],
   ],

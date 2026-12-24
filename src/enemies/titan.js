@@ -43,8 +43,3 @@ export class Titan {
     for (const l of this.legs) { const x = l.sx * T.hip[0], z = l.sz * T.hip[1]; l.hip.set(bx + x * c + z * s, this.y - x * this.roll * -1 + z * this.pitch * -1, bz - x * s + z * c); l.ankle.set(l.p.x, l.n + 1.5, l.p.z); t1.subVectors(l.ankle, l.hip); let L = clamp(t1.length(), 3, (T.up + T.low) * .998); t1.normalize(); const a = (T.up * T.up - T.low * T.low + L * L) / (2 * L), h = Math.sqrt(Math.max(0, T.up * T.up - a * a)); t2.set(l.sx * c + l.sz * s * .8, .9, -l.sx * s + l.sz * c * .8).normalize(); t2.addScaledVector(t1, -t2.dot(t1)).normalize(); l.knee.copy(l.hip).addScaledVector(t1, a).addScaledVector(t2, h); l.ankle.copy(l.hip).addScaledVector(t1, L); }
   }
 }
-// blocks, until the art is there
-export function standIn(G) {
-  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0xc9c6bc, roughness: .6 }), box = (x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(x, y, z), m); o.castShadow = true; o.frustumCulled = false; g.add(o); return o; }, body = box(9, 3.4, 13), L = [0, 1, 2, 3].map(() => [box(1.3, 1, 1.3), box(1, 1, 1), box(3.6, 1.2, 4)]), q = new THREE.Quaternion(); const bone = (o, a, b) => { t3.subVectors(b, a); o.scale.y = t3.length(); o.position.copy(a).addScaledVector(t3, .5); o.quaternion.copy(q.setFromUnitVectors(UP, t3.normalize())); }; G.scene.add(g);
-  return { update(T_) { g.visible = T_.mode !== 'off'; if (!g.visible) return; body.position.set(T_.bx, T_.y, T_.bz); body.rotation.set(T_.pitch, T_.yaw, T_.roll, 'YXZ'); T_.legs.forEach((l, i) => { bone(L[i][0], l.hip, l.knee); bone(L[i][1], l.knee, l.ankle); L[i][2].position.set(l.p.x, l.n + .6, l.p.z); L[i][2].rotation.y = T_.yaw; }); } };
-}

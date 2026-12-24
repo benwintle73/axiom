@@ -10,7 +10,7 @@ export function height(x, z) {
   const side = ax - 43 + (n - .5) * 3, east = x > 0 ? .72 : 1, bank = side <= 0 ? 0 : (4.6 * sm(0, 7, side) + 8 * sm(5, 34, side) * (.6 + .8 * n) + 24 * sm(26, 130, side) * (.35 + 1.3 * n) + 34 * sm(110, 280, side) * n) * east + r * 1.5 * sm(0, 8, side);
   const s = z - 35, south = s <= 0 ? 0 : (8.5 * sm(0, 2.2, s + (r - .5) * 1.2) + 6 * sm(2, 30, s) + 22 * sm(24, 130, s) * (.4 + 1.2 * n)) + r * 1.2 * sm(0, 4, s);
   const q = -203.4 - z, north = q <= 0 ? 0 : 6 * sm(0, 9, q) + 9 * sm(6, 40, q) * (.5 + n) + 30 * sm(34, 170, q) * (.4 + 1.2 * n) + r * 1.2 * sm(0, 6, q);
-  const dr = Math.abs(z - RIVER.z), dw = Math.abs(z - ROAD.z), cut = sm(6.5, 24, dr) * sm(4.4, 17, dw); let h = Math.max(bank * cut, south, north * sm(4.4, 17, dw));
+  const dr = Math.abs(z - RIVER.z), dw = Math.abs(z - ROAD.z), far = Math.max(0, ax - 46) * .55, cut = sm(6.5, 24 + far, dr) * sm(4.4, 17 + far, dw); let h = Math.max(bank * cut, south, north * sm(4.4, 17 + far, dw));
   if (ax < 43.5 && z < 35 && z > -203.4) h = 0;
   if (dr < 5.2) h = Math.min(h, 0) + (RIVER.bed - .5 * n) * sm(5.1 - .3 * r, 2.6, dr) - .12 * sm(5.2, 4.7, dr);
   return h;

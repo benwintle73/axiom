@@ -11,11 +11,11 @@ def taper(d, p, q, w0, w1, c):
     p, q = np.array(p, float), np.array(q, float); t = q - p; l = np.hypot(*t) + 1e-6; n = np.array([-t[1], t[0]]) / l; d.polygon([tuple(p + n * w0 / 2), tuple(q + n * w1 / 2), tuple(q - n * w1 / 2), tuple(p - n * w0 / 2)], fill=c)
 def pine(old):
     im, d, S = new(); stems = [((.5, 1.0), (.5, .10), 1.)]
-    for k in range(9): y = .90 - k * .085; s = -1 if k % 2 else 1; l = .40 * (1 - .55 * k / 9) * U(.85, 1.1); stems.append(((.5, y), (.5 + s * l, y - l * U(.45, .75)), .7))
+    for k in range(15): y = .93 - k * .054; s = -1 if k % 2 else 1; l = .42 * (1 - .62 * k / 15) * U(.82, 1.1); stems.append(((.5, y), (.5 + s * l, y - l * U(.45, .75)), .7))
     items = []
     for (a, b, w) in stems:
-        a, b = np.array(a), np.array(b); L = np.hypot(*(b - a)); n = int(L * 330); ang = np.arctan2(*(b - a)[::-1]); taper(d, a * S, b * S, 11 * w, 4, col((92, 66, 44), U(.8, 1.1)))
-        for i in range(n): t = U(.05, 1.02); p = a + (b - a) * t; s = rng.choice((-1, 1)); an = ang + s * U(.35, 1.05) * (1 - .45 * t); ln = U(.055, .088) * (1 - .25 * t); items.append((U(0, 1), p, an, ln, t))
+        a, b = np.array(a), np.array(b); L = np.hypot(*(b - a)); n = int(L * 400); ang = np.arctan2(*(b - a)[::-1]); taper(d, a * S, b * S, 11 * w, 4, col((92, 66, 44), U(.8, 1.1)))
+        for i in range(n): t = U(.05, 1.02); p = a + (b - a) * t; s = rng.choice((-1, 1)); an = ang + s * U(.35, 1.05) * (1 - .45 * t); ln = U(.062, .100) * (1 - .25 * t); items.append((U(0, 1), p, an, ln, t))
     items.sort(key=lambda i: i[0])
     for z, p, an, ln, t in items: b = .52 + .62 * z; c = (74, 98, 42) if not old else (92, 100, 46); c = c if rng.random() > .05 else (132, 104, 52); q = p + ln * np.array([np.cos(an), np.sin(an)]); m = p + ln * .5 * np.array([np.cos(an + .06), np.sin(an + .06)]); taper(d, p * S, m * S, 3.4, 3.6, col(c, b)); taper(d, m * S, q * S, 3.6, .9, col(c, b * 1.16))
     return im

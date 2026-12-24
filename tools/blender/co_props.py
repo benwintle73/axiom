@@ -25,7 +25,7 @@ for s in (1, -1):
     for y in (.75, 1.3, 1.85, 2.4): m.box((s * .15, y, 0), (.05, .16, .14), 'metal', '#777b7c', .01); m.sw((s * .178, y, 0), (.012, .10, .08), 'amber')
 m.cyl((0, 2.7, 0), (0, 3.05, 0), .02, 6, 'metal'); m.sw((0, 3.06, 0), (.05, .06, .05), 'red')
 m = new('pylon'); layers(m, .55, .55, 0, .42, lambda t: 1 - .10 * t, G1, rc=.16); m.lathe([(.36, .42), (.40, .55), (.30, .75), (.22, 1.05), (.20, 2.2), (.27, 2.55), (.30, 2.7)], 20, 'paint', W)
-for y in np.arange(.95, 2.35, .17): m.lathe([(.27, y), (.31, y + .02), (.31, y + .07), (.27, y + .09)], 20, 'metal', '#c07a45'); m.sw((0, y + .125, 0), (.44, .02, .44), 'fire', rot=(0, y * 2, 0))
+for y in np.arange(.95, 2.35, .17): m.lathe([(.27, y), (.31, y + .02), (.31, y + .07), (.27, y + .09)], 20, 'metal', '#c07a45', capb=False, capt=False); m.sw((0, y + .125, 0), (.44, .02, .44), 'fire', rot=(0, y * 2, 0))
 for k in range(4):
     a = k * pi / 2 + pi / 4; c, s = cos(a), sin(a); m.extrude([(.30, .4), (.50, .42), (.46, 1.0), (.40, 2.4), (.52, 3.1), (.42, 3.5), (.30, 3.2), (.28, 2.4), (.34, 1.0)], .10, 'paint', W, rot=(0, -a, 0), b=.015); m.box((.44 * c, .62, .44 * s), (.16, .12, .16), 'metal', '#6d7173', .02, rot=(0, -a, 0))
 m.lathe([(.0, 2.72), (.20, 2.74), (.24, 2.95), (.16, 3.16), (0, 3.2)], 18, 'paint', DK); m.sw((0, 3.02, 0), (.40, .06, .40), 'fire', rot=(0, .78, 0)); m.sw((0, 2.9, 0), (.42, .03, .42), 'fire'); [m.tube([(.3 * cos(a), .5, .3 * sin(a)), (.62 * cos(a), .3, .62 * sin(a)), (.8 * cos(a + .3), .03, .8 * sin(a + .3))], .035, 6, 'rubber') for a in (.2, 2.3, 4.1)]
@@ -73,8 +73,8 @@ for k in range(4): a = k * pi / 2 + pi / 4; m.strut((1.45 * cos(a), 0, 1.45 * si
 pr = [(.18, .55), (.24, .7), (1.45, 1.75)]; y = 1.75
 while y < 4.55: pr += [(1.47, y + .02), (1.50, y + .07), (1.47, y + .12)] if not LO else [(1.48, y + .06)]; y += .14 if not LO else .7
 m.lathe(pr + [(1.45, 4.62), (.95, 4.9), (.35, 5.0), (.3, 5.12), (0, 5.14)], 32, 'paint', W); m.ladder(0, 1.56, .2, 4.7, 0, OR, True); m.tube([(.0, .6, 0), (.0, .35, .3), (.3, .3, 1.2), (.7, .12, 2.1)], .11, 10, 'rubber'); m.sw((0, 3.2, -1.51), (.5, .08, .03), 'amber'); m.box((0, 3.4, 1.49), (.9, .5, .03), 'paint', OR, .01)
-m = new('mixer'); m.box((0, .30, 0), (1.7, .22, 2.6), 'paint', DK, .04); [m.cyl((x, .30, z), (x + (.16 if x > 0 else -.16), .30, z), .29, 18, 'rubber', bev=.04) for x in (-.8, .8) for z in (-.9, .9)]; m.lathe([(.35, -.85), (.72, -.55), (.80, 0), (.70, .55), (.42, .95), (.40, 1.02)], 24, 'paint', W, at=(0, 1.10, -.1), rot=(1.15, 0, 0))
-for t in (-.3, .15, .5): m.lathe([(.80, t), (.84, t + .03), (.80, t + .07)], 24, 'metal', '#74787a', at=(0, 1.10, -.1), rot=(1.15, 0, 0))
+m = new('mixer'); m.box((0, .30, 0), (1.7, .22, 2.6), 'paint', DK, .04); [m.cyl((x, .30, z), (x + (.16 if x > 0 else -.16), .30, z), .29, 18, 'rubber', bev=.04) for x in (-.8, .8) for z in (-.9, .9)]; m.lathe([(.35, -.85), (.72, -.55), (.80, 0), (.70, .55), (.42, .95), (.40, 1.02)], 24, 'paint', W, capt=False, at=(0, 1.10, -.1), rot=(1.15, 0, 0)); m.lathe([(0, .1), (.60, .3), (.66, .55), (.39, .95), (.40, 1.02)][::-1], 24, 'concrete', '#6e675c', capb=False, at=(0, 1.10, -.1), rot=(1.15, 0, 0))
+for t in (-.3, .15, .5): m.lathe([(.80, t), (.84, t + .03), (.80, t + .07)], 24, 'metal', '#74787a', capb=False, capt=False, at=(0, 1.10, -.1), rot=(1.15, 0, 0))
 m.box((0, .75, -1.05), (1.1, .7, .6), 'paint', OR, .05); m.sw((0, .95, -1.36), (.5, .05, .02), 'amber'); m.tube([(.4, .7, .9), (.7, .5, 1.3), (.9, .1, 1.5), (1.4, .06, 1.2)], .06, 8, 'rubber'); [m.strut((s * .62, .4, .1), (s * .86, 1.2, -.1), .08, .14, 'paint', G2, .01) for s in (1, -1)]
 # ---- a sun collector: seven petals on a stalk that follow the light
 m = new('solar'); layers(m, 1.7, .30, 0, .22, lambda t: 1 - .2 * t, G1, rc=.2)
@@ -115,7 +115,7 @@ for x in (-.62, 0, .62): m.sw((x, 1.015, .05), (.52, .008, .42), 'cyan')
 [m.box((x, 1.03, -.36), (.5, .16, .10), 'paint', DK, .03) for x in (-.8, .8)]; m.sw((0, .55, .37), (1.4, .03, .02), 'amber')
 # ---- the road and what drives on it
 m = new('guard')
-sec = [(.0, -.16), (.05, -.13), (.05, -.07), (0, -.035), (0, .035), (.05, .07), (.05, .13), (.0, .16)]; V = [(x, .60 + y, z + d * 0) for x in (-2., 2.) for z, y in sec for d in (0,)]; n = len(sec); m.add(V + [(x, y, z - .012) for x, y, z in V], [[i, i + 1, n + i + 1, n + i] for i in range(n - 1)] + [[2 * n + i, 3 * n + i, 3 * n + i + 1, 2 * n + i + 1] for i in range(n - 1)], 'metal', '#a9a59c', at=(0, 0, .04)); m.box((0, .38, -.03), (.10, .78, .12), 'metal', '#8c7a68', .01); m.box((0, .6, 0), (.12, .2, .07), 'metal', '#8c8a84', .01)
+sec = [(.0, -.16), (.05, -.13), (.05, -.07), (0, -.035), (0, .035), (.05, .07), (.05, .13), (.0, .16)]; V = [(x, .60 + y, z + d * 0) for x in (-2., 2.) for z, y in sec for d in (0,)]; n = len(sec); m.add(V + [(x, y, z - .012) for x, y, z in V], [[i, i + 1, n + i + 1, n + i] for i in range(n - 1)] + [[2 * n + i, 3 * n + i, 3 * n + i + 1, 2 * n + i + 1] for i in range(n - 1)], 'paint', '#c3c3bd', at=(0, 0, .04)); m.box((0, .38, -.03), (.10, .78, .12), 'paint', '#8c7a68', .01); m.box((0, .6, 0), (.12, .2, .07), 'paint', '#8c8a84', .01)
 def hauler(n, cage):
     m = new(n)  # drives towards -x. ten metres, no cab, no driver
     m.extrude([(-5.0, .75), (-4.9, .48), (4.9, .48), (5.0, .7), (5.0, 1.02), (-5.0, 1.02)], 2.36, 'paint', DK, b=.03)
@@ -140,9 +140,9 @@ m = new('tower'); m.truss((0, 0, 0), (0, 17, 0), 4.6, 4.6, 5, 'metal', '#8b9092'
 H = [(0, 3.1), (5, 2.35), (10, 1.65), (15, 1.05), (19, .75), (24, .6)]
 for (y0, a), (y1, b) in zip(H[:-1], H[1:]):
     P = [(1, 1), (-1, 1), (-1, -1), (1, -1)]
-    for i in range(4): p, q = P[i], P[(i + 1) % 4]; m.strut((p[0] * a, y0, p[1] * a), (p[0] * b, y1, p[1] * b), .16, .16, 'metal', '#92908a'); m.strut((p[0] * a, y0, p[1] * a), (q[0] * b, y1, q[1] * b), .07, .07, 'metal', '#92908a', caps=False); m.strut((q[0] * a, y0, q[1] * a), (p[0] * b, y1, p[1] * b), .07, .07, 'metal', '#92908a', caps=False); m.strut((p[0] * b, y1, p[1] * b), (q[0] * b, y1, q[1] * b), .08, .08, 'metal', '#92908a', caps=False)
+    for i in range(4): p, q = P[i], P[(i + 1) % 4]; m.strut((p[0] * a, y0, p[1] * a), (p[0] * b, y1, p[1] * b), .16, .16, 'paint', '#8f928f'); m.strut((p[0] * a, y0, p[1] * a), (q[0] * b, y1, q[1] * b), .07, .07, 'paint', '#8f928f', caps=False); m.strut((q[0] * a, y0, q[1] * a), (p[0] * b, y1, p[1] * b), .07, .07, 'paint', '#8f928f', caps=False); m.strut((p[0] * b, y1, p[1] * b), (q[0] * b, y1, q[1] * b), .08, .08, 'paint', '#8f928f', caps=False)
 for y, w in ((16, 5.2), (19.5, 4.2), (23, 3.2)):
-    for s in (1, -1): [m.strut((s * .7, y + d, e * .7), (s * w, y + .35, 0), .10, .10, 'metal', '#92908a') for e in (1, -1) for d in (0, 1.1)]; m.lathe([(.05, -1.3), (.14, -1.2), (.05, -1.1), (.14, -.95), (.05, -.85), (.14, -.7), (.05, -.6), (.14, -.45), (.04, -.3), (.03, .35)], 8, 'paint', '#6d4a3a', at=(s * w, y, 0))
+    for s in (1, -1): [m.strut((s * .7, y + d, e * .7), (s * w, y + .35, 0), .10, .10, 'paint', '#8f928f') for e in (1, -1) for d in (0, 1.1)]; m.lathe([(.05, -1.3), (.14, -1.2), (.05, -1.1), (.14, -.95), (.05, -.85), (.14, -.7), (.05, -.6), (.14, -.45), (.04, -.3), (.03, .35)], 8, 'paint', '#6d4a3a', at=(s * w, y, 0))
 # ---- the tunnel: brick vault, rails, the fall that closed it, the stone front
 m = new('tunnel'); Rr = 3.3; ys = 1.75; prof = [(Rr, 0)] + arch(Rr, ys, 9 if LO else 21) + [(-Rr, 0)]; nz = 4 if LO else 15; z0, z1 = 33.55, 48.2; V, F, U = [], [], []; acc = np.concatenate([[0], np.cumsum([np.hypot(*(np.array(prof[i + 1]) - prof[i])) for i in range(len(prof) - 1)])])
 for j in range(nz + 1): V += [(x, y, z0 + (z1 - z0) * j / nz) for x, y in prof]
@@ -150,6 +150,7 @@ n = len(prof)
 for j in range(nz):
     for i in range(n - 1): a = j * n + i; F.append([a, a + 1, a + n + 1, a + n][::-1]); z = lambda k: (z0 + (z1 - z0) * k / nz) / 1.2; U.append([(z(j), acc[i] / 1.2), (z(j), acc[i + 1] / 1.2), (z(j + 1), acc[i + 1] / 1.2), (z(j + 1), acc[i] / 1.2)][::-1])
 m.add(V, F, 'stone', '#9a8674', ang=70, uv=U)
+m.b2((-4.5, -.4, 32.9), (4.5, -.012, 50.2), 'concrete', '#75695a', 0); m.b2((-3.3, 0, 48.2), (3.3, 5.2, 48.6), 'stone', '#5d5348', 0)
 for z in np.arange(35.2, 48, 3.2): m.tube([(x * .985, y * .99, z) for x, y in prof], .11, 6, 'stone', '#7d7468')
 for x in (-.75, .75):
     m.strut((x, .17, 8.), (x, .17, 47), .07, .05, 'metal', '#8d6a50'); m.strut((x, .11, 8.), (x, .11, 47), .025, .10, 'metal', '#7d5238'); m.strut((x, .055, 8.), (x, .055, 47), .13, .02, 'metal', '#7d5238')
@@ -158,7 +159,7 @@ for i in range(70 if not LO else 18): t = rng.random() ** .6; z = 48.4 - 2.9 * t
 m.tube([(-3.1, 2.6, 34), (-3.15, 2.45, 37), (-3.1, 2.62, 40), (-3.15, 2.4, 43), (-3.0, 2.5, 46)], .035, 6, 'rubber'); m.box((2.9, .55, 44.4), (.4, 1.1, .4), 'paint', OR, .03); m.cyl((2.9, 1.1, 44.4), (2.9, 1.8, 44.4), .03, 8, 'metal'); m.box((2.9, 2.0, 44.4), (.42, .34, .24), 'paint', DK, .03, rot=(.2, 2.3, 0)); m.sw((2.82, 1.98, 44.31), (.32, .24, .05), 'warm', rot=(.2, 2.3, 0))
 m = new('portal'); zf = 33.75; ho = [(Rr + .02, -.3)] + arch(Rr + .02, ys, 11 if LO else 25) + [(-Rr - .02, -.3)]  # a stone wall with an arch in it: strips between the arch and the top
 top = 8.4; [m.b2((s * 3.32 if s > 0 else -8.6, -.3, zf), (8.6 if s > 0 else -3.32, top, zf + 1.4), 'stone', '#a39a8a', .02) for s in (1, -1)]; A = arch(Rr + .02, ys, 11 if LO else 25)
-for (xa, ya), (xb, yb) in zip(A[:-1], A[1:]): m.add([(xb, yb, zf), (xa, ya, zf), (xa, top, zf), (xb, top, zf)], [[0, 1, 2, 3]], 'stone', '#a39a8a')
+for (xa, ya), (xb, yb) in zip(A[:-1], A[1:]): m.add([(xb, yb, zf), (xa, ya, zf), (xa, top, zf), (xb, top, zf)], [[3, 2, 1, 0]], 'stone', '#a39a8a')
 B = [(Rr + .02, .0)] + A + [(-Rr - .02, 0)]
 for i in range(27 if not LO else 13): t = (i + .5) / (27 if not LO else 13) * pi; c, s = cos(t), sin(t); m.box(((Rr + .36) * c, ys + (Rr + .36) * s, zf - .02), (.72 if i != 13 else .95, .39 if not LO else .82, .34), 'stone', ['#b9ae9b', '#aea38f', '#c2b8a6'][rng.integers(3)], .03, rot=(0, 0, t))
 [m.box((s * (Rr + .36), .28 + k * .58, zf - .02), (.72, .55, .34), 'stone', ['#b9ae9b', '#aea38f'][k % 2], .03) for s in (1, -1) for k in range(3)]; m.box((0, 6.9, zf - .1), (17.4, .32, .42), 'stone', '#b5aa97', .04); m.box((0, top + .12, zf + .55), (17.7, .34, 2.0), 'stone', '#b5aa97', .05); [m.box((s * 7.4, 3.3, zf - .18), (1.5, 7.2, .5), 'stone', '#aba08e', .04) for s in (1, -1)]
