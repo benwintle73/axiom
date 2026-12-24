@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three'; import { stamp } from '../fresh.js';
 import { Events } from './events.js'; import { Physics } from './physics.js'; import { Input } from './input.js'; import { Player } from './player.js'; import { Combat } from './combat.js'; import { Story } from './story.js'; import { Axiom } from './axiom.js'; import { Emp } from './emp.js'; import { Hud } from './hud.js'; import { Touch, isTouch } from './touch.js'; import { Pad } from './gamepad.js'; import { Assist } from './assist.js'; import { People } from './people.js'; import { Hack } from './hack.js'; import { Power } from './power.js'; import { Craft } from './craft.js'; import { Posts } from './posts.js'; import { CHAPTERS, LAST, progress } from '../chapters.js'; import { Save, saved } from './save.js';
 import { createLighting } from '../render/lighting.js'; import { createWeapons } from '../weapons/weapons.js'; import { createEnemies } from '../enemies/enemies.js'; import { createAudio } from '../audio/audio.js';
 const Q = new URLSearchParams(location.search), TEST = window.__TEST || Q.has('test'), $ = s => document.querySelector(s), kept = TEST ? null : saved.get(), N = CHAPTERS[Q.get('chapter')] ? +Q.get('chapter') : TEST ? 1 : kept && CHAPTERS[kept.ch] ? kept.ch : progress.any() ? Math.min(LAST, progress.get() + 1) : 0, CH = CHAPTERS[N];
@@ -6,8 +6,9 @@ const { layout, createLevel, Mission } = await CH.load();
 const store = { get() { try { return JSON.parse(localStorage.axiom || '{}'); } catch { return {}; } }, set(v) { try { localStorage.axiom = JSON.stringify(v); } catch { } } };
 document.documentElement.classList.toggle('day', N === 2);
 const G = window.__G = { THREE, chapter: N, TEST, events: new Events(), layout, time: { t: 0, dt: 0, raw: 0, scale: 1 }, settings: { sens: 1, fov: 78, volume: .8, invertY: false, quality: 'auto', showFps: false, stick: 1, padDead: .13, help: 1, shake: 1, rumble: true, ...store.get() }, assetBase: new URL('../../assets/', import.meta.url).href };
+THREE.DefaultLoadingManager.setURLModifier(stamp);
 // Phones get half-size textures, 24 kHz sound, smaller shadow maps and start on the low tier.
-if (G.mobile = isTouch()) { document.documentElement.classList.add('touch'); THREE.DefaultLoadingManager.setURLModifier(u => u.replace(/\/assets\/(textures|models)\/([^/]+\.(webp|jpg))$/, '/assets/mobile/$1/$2')); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { } }
+if (G.mobile = isTouch()) { document.documentElement.classList.add('touch'); THREE.DefaultLoadingManager.setURLModifier(u => stamp(u.replace(/\/assets\/(textures|models)\/([^/]+\.(webp|jpg))$/, '/assets/mobile/$1/$2'))); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { } }
 if (Q.get('q')) G.settings.quality = Q.get('q');
 async function boot() {
   const canvas = $('#view'), bar = $('#load i'), prog = (v, t) => { bar.style.width = v * 100 + '%'; $('#load span').textContent = t; };
