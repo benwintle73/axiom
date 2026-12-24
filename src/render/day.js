@@ -76,7 +76,10 @@ export function createSun(G, U) {
     const a = Math.round(c0.dot(rx) / tx) * tx, b = Math.round(c0.dot(uy) / tx) * tx, d = c0.dot(D); cam.position.set(0, 0, 0).addScaledVector(rx, a).addScaledVector(uy, b).addScaledVector(D, d + 210); cam.up.copy(uy); cam.lookAt(cam.position.x - D.x, cam.position.y - D.y, cam.position.z - D.z); cam.updateMatrixWorld();
     const x = (i & 1) * S, y = (i >> 1) * S; rt.viewport.set(x, y, S, S); rt.scissor.copy(rt.viewport); R.setRenderTarget(rt); R.render(G.scene, cam); U.uSunM.value[i].multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).premultiply(bias); T.set(x / S / 2, y / S / 2, .5, tx);
   }
+  const can = U.uCan.value.image, shade = (x, z) => { const i = Math.round((x + 48) * 2), k = Math.round((z + 206) * 2); return i < 0 || k < 0 || i >= can.width || k >= can.height ? 0 : can.data[k * can.width + i] / 255; };
   return {
+    // an eye under trees opens: how much, by how thick the leaves are here and where one looks
+    eye() { const p = G.camera.position, f = G.player.forward; let s = 0; for (const [d, w] of [[0, .3], [4, .3], [9, .25], [16, .15]]) for (const q of [-2, 2]) s += w * .5 * shade(p.x + f.x * d - f.z * q, p.z + f.z * d + f.x * q); return 1 + .95 * Math.min(1, s * 1.25); },
     rt, scan, cams, now: true,
     render(dt, all) {
       if ((scanT -= dt) <= 0 || all || this.now) { scanT = .6; scan(); } const todo = RAD.map((_, i) => all || this.now || n % EVERY[i] === (i ? 1 : 0)); n++; this.now = false; const was = list.map(o => { const m = o.material; o.material = matOf(m); return m; });

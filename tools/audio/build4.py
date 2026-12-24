@@ -1,0 +1,28 @@
+"""Chapter 4: renders and packs everything only 'Machine Country' needs into assets/audio/c4 with a manifest of its own. Same tools and same loudness table as build.py.
+usage: python build4.py [sheet ...]     (no args = all; -e = new bit rates only)"""
+import sys, os, json; import build as B
+from build import v, one; from score4 import *; from voices4 import *
+B.OUT = os.environ.get('AUDIO_OUT') or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/audio/c4')); B.TMP = B.TMP + '_c4'; os.makedirs(B.OUT, exist_ok=True); os.makedirs(B.TMP, exist_ok=True)
+SHARE = ['feedback', 'guns', 'handling', 'sentinel', 'impacts', 'moves', 'ui', 'scout', 'hunter', 'pulse']; ALSO = {'c2/': ['clicker', 'button']}
+ORDER = ['feedback', 'guns', 'cine4', 'talk4', 'handling', 'moves', 'steps4', 'beds4', 'loops4', 'm_dew', 'birds4', 'sentinel', 'impacts', 'ui', 'ir4', 'tails4', 'mason4', 'herd4', 'scout', 'hunter', 'pulse', 'clicker', 'button', 'ax4', 'm_wood', 'm_fight4', 'stings4', 'm_build', 'titan4', 'm_plain0', 'm_plain1', 'mast4', 'm_mast', 'm_road']
+SAY = dict(kade=-18, axiom=-18.5, okoro=-18, echo=-21); SAYK = dict(co_open1=-19, co_open2=-19, co_open3=-20, t_still=-22, t_under=-19.5, z_end=-19, e_3=-19)
+W = lambda ks: {'v_' + k: (SAYK.get(k, SAY.get(C4.WHO[k] or 'echo', -21)), (lambda k: lambda: [voice4(k)])(k)) for k in ks}; AX = [k for k in C4.L if C4.WHO[k] == 'axiom']; T1 = [k for k in C4.L if k not in AX]
+e = lambda f, n, *a: (lambda: [f(*a, i) for i in range(n)])
+B.SHEETS = {
+ 'cine4': (2, 24, 24, {'open4': (-21, one(open4))}, 24000), 'talk4': (1, 32, 24, W(T1), 24000), 'ax4': (2, 40, 24, {'ax_in': (-29, one(ax_in)), 'v_called': (-18.5, lambda: [V1.voice('called')]), **W(AX)}, 32000),
+ 'steps4': (1, 40, 24, {'step_grass': (-24, e(step4, 7, 'grass')), 'step_dirt': (-24, e(step4, 6, 'dirt')), 'step_gravel': (-22.5, e(step4, 6, 'gravel')), 'land_soft': (-19, e(land4, 2)), 'rustle': (-26, e(rustle4, 5)), 'duck': (-27, one(duck)), 'im_turf': (-20, e(imp4, 4, 'turf')), 'im_tree': (-20, e(imp4, 3, 'tree')), 'twig': (-24, e(twig, 4)), 'leaves': (-28, e(leaves, 3))}, 32000),
+ 'birds4': (1, 40, 24, {k: (d, e(bird4, n, k)) for k, n, d in (('thrush', 4, -27), ('robin', 3, -27), ('swainson', 2, -28), ('chickadee', 3, -28), ('sparrow', 2, -28), ('raven', 3, -25), ('pecker', 2, -26), ('hawk', 1, -27))} | {'wings': (-24, e(wings, 2)), 'bee': (-32, e(bee, 2))}, 32000),
+ 'herd4': (1, 32, 24, {'elk_hoof': (-19, e(elk, 6, 'hoof')), 'elk_bark': (-19, e(elk, 2, 'bark')), 'elk_bugle': (-22, e(elk, 2, 'bugle')), 'elk_graze': (-33, e(elk, 3, 'graze'))}, 32000),
+ 'mason4': (1, 40, 24, {'ar_step': (-24, e(ar_step, 6)), 'ar_fold': (-20, one(lambda: ar_note('fold'))), 'ar_ask': (-24, e(ar_note, 3, 'ask')), 'ar_mine': (-18, one(lambda: ar_note('mine'))), 'ar_fall': (-15, one(lambda: ar_note('fall'))), 'bd_start': (-23, one(lambda: build4('start'))), 'bd_done': (-17, one(lambda: build4('done'))), 'bd_hit': (-17, e(build4, 3, 'hit')), 'bd_break': (-13, e(build4, 2, 'break')), 'fence_off': (-13, one(fence_off)), 'fence_on': (-18, one(fence_on))}, 32000),
+ 'loops4': (1, 32, 24, {'river~': (-20, one(river)), 'fence~': (-27, one(fence4)), 'ar_hum~': (-29, one(ar_hum)), 'ar_print~': (-25, one(ar_print)), 'tt_hum~': (-18, one(tt_hum)), 'mast~': (-26, one(mast_hum)), 'truck~': (-18, one(truck))}, 32000),
+ 'titan4': (1, 48, 24, {'tt_step': (-9.5, e(tt_step, 4)), 'tt_far': (-20, lambda: v(lambda i: tt_step(i, True), 3)), 'tt_lift': (-16, e(tt_lift, 3)), 'tt_halt': (-17, one(lambda: tt_note('halt'))), 'tt_ping': (-21, e(tt_note, 1, 'ping')), 'tt_heard': (-12.5, one(lambda: tt_note('heard'))), 'tt_go': (-20, one(lambda: tt_note('go'))), 'tt_strike': (-8.5, e(tt_strike, 2))}, 32000),
+ 'mast4': (1, 32, 24, {'map_start': (-19, one(lambda: map4('start'))), 'map_tick': (-28, e(map4, 4, 'tick')), 'map_done': (-17, one(lambda: map4('done'))), 'halt_all': (-15, one(halt4)), 'al_raise': (-19, one(lambda: alarm4('raise'))), 'al_clear': (-24, one(lambda: alarm4('clear')))}, 32000),
+ 'ir4': (2, 48, 24, {'ir_' + k: (None, (lambda k: lambda: [room4(k)])(k)) for k in ('bore', 'open', 'wood', 'plain')}, 32000),
+ 'tails4': (2, 56, 32, {f'tail_{g}_{k}': (t + d, (lambda g, k: lambda: [tail4(g, k)])(g, k)) for g, t in (('c', -20), ('s', -16.5)) for k, d in (('bore', 2), ('open', 0), ('wood', 0))}, 32000),
+ 'beds4': (2, 32, 16, {'b_mead~': (-31, one(b_mead)), 'b_wood~': (-32, one(b_wood)), 'b_plain~': (-30, one(b_plain)), 'b_bore~': (-34, one(b_bore))}, 32000),
+ 'stings4': (2, 24, 24, {'st_stage': (-24, one(stage4)), 'st_out': (-17.5, one(out4)), 'st_see': (-16.5, one(see4)), 'st_under': (-18.5, one(under4)), 'st_alarm': (-17, one(alarm_st)), 'st_truce': (-20, one(truce4)), 'st_win': (-17.5, one(win4)), 'st_safe': (-23, one(safe4)), 'st_lost': (-21, one(lost4)), 'st_death': (-18, one(death4)), 'st_adapt': (-19, one(st_adapt)), 'st_forget': (-25, one(st_forget)), 'st_title': (-17, one(title4))}, 24000),
+ **{'m_' + k: (2, q, 24, {f'm_{k}~': (t, one(f))}, hz) for k, f, t, q, hz in (('dew', dew, -27.5, 24, 24000), ('wood', wood, -26.5, 24, 24000), ('fight4', fight4, -21.5, 40, 32000), ('build', build_, -24, 32, 24000), ('plain0', plain0, -25.5, 24, 24000), ('plain1', plain1, -23.5, 24, 24000), ('mast', mast, -20.5, 40, 32000), ('road', road, -25, 24, 24000))},
+}
+def done():
+    p = B.OUT + '/manifest.json'; m = json.load(open(p)); m['share'] = SHARE; m['also'] = ALSO; m['order'] = ORDER; m['fold'] = ['cine4', 'stings4', 'ax4', 'beds4']; json.dump(m, open(p, 'w'), separators=(',', ':'))
+if __name__ == '__main__': B.encode() if sys.argv[1:] == ['-e'] else B.build(sys.argv[1:] or list(B.SHEETS)); done()
