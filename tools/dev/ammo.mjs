@@ -1,5 +1,5 @@
-// node tools/shot.mjs tools/dev/ammo.mjs --chapter 1|2|3|4   machines fall, their ammunition is seen, walked over and counted
-const AT = { 1: [3, 3, 15.5, 0], 2: [1, 0, 24, 0], 3: [1, 0, 40, 0], 4: [0, 3, 22, 0] };
+// node tools/shot.mjs tools/dev/ammo.mjs --chapter 1|2|3|4|5   machines fall, their ammunition is seen, walked over and counted
+const AT = { 1: [3, 3, 15.5, 0], 2: [1, 0, 24, 0], 3: [1, 0, 40, 0], 4: [0, 3, 22, 0], 5: [1, 0, -9, 0] };
 export default async ({ ev, shot }) => {
   const ch = await ev(() => __G.chapter); await ev(([st, x, z, y]) => { document.body.classList.add('playing'); const G = __G; G.test.start(st); G.enemies.clear(); G.player.god = true; G.test.step(.3); G.enemies.clear(); G.test.pose(x, 0, z, y, -.25); window.got = []; window.land = 0; G.events.on('ammo:get', e => got.push([e.r, e.s])); G.events.on('ammo:land', () => land++); }, AT[ch]);
   const r = []; const ok = (n, c, x = '') => { r.push(c); console.log((c ? 'ok   ' : 'FAIL ') + n, x); };
