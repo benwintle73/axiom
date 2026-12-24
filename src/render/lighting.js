@@ -31,7 +31,7 @@ export async function createLighting(G) {
   let Wd = innerWidth, Hd = innerHeight, tier = 'high', scale = 1, first = true, calls = 0, tris = 0, exp = 1.42;
   function apply(t, s) { tier = t; scale = s; const q = TIERS[t]; refl.full = !G.mobile && q.refl >= .5; if (metro) refl.far = refl.full ? 60 : 26; U.uTier.value.set(q.lights, q.sh, q.soft || 0, 0); if (post.tem) post.tem.on = !!q.taa; set.setDyn(q.dyn); U.uWetK.value = wet && q.refl > 0 ? 1 : 0; post.cfg.ao = q.ao; post.cfg.vol = q.vol; post.cfg.volRes = q.volRes; sized(); }
   function sized() { const q = TIERS[tier], cap = Math.min(1, Math.sqrt(q.maxPx / (Wd * Hd))), k = scale * q.scale * cap; post.resize(Wd, Hd, k, q.samples); const [w, h] = post.size; refl.resize(w, h, q.refl || .05); }
-  const gov = new Governor(R.getContext(), apply, G.mobile), inv = new THREE.Matrix4(), v = new THREE.Vector3(); G.events.on('settings', e => { if (e.key === 'quality') gov.set(G.settings.quality); });
+  const gov = new Governor(R.getContext(), apply, G.mobile, G.gpu), inv = new THREE.Matrix4(), v = new THREE.Vector3(); G.events.on('settings', e => { if (e.key === 'quality') gov.set(G.settings.quality); });
   // the Hesitation: in within a tenth of a second, held, and out over half a second
   const hes = { t: 99, dur: 0, k: 0 }; G.events.on('hesitate', e => { hes.t = 0; hes.dur = Math.max(.3, e.dur || .55); }); G.events.on('mission:respawn', () => { hes.t = 99; });
   G.events.on('mission:reaper', () => set.kill(2.2)); // the hall goes dark for a second when the Reaper arrives
@@ -59,11 +59,11 @@ export async function createLighting(G) {
     if (!set.actors.length) for (const e of G.enemies.pool || []) { const [a, b] = e.body?.lods || []; if (a && b) a.forEach((m, i) => { set.actors.push([m, m.geometry, b[i].geometry]); refl.lod.push([m, m.geometry, b[i].geometry]); }); }
     adopt(scene); adopt(viewScene); const undo = [], force = () => { for (const s of [scene, viewScene]) s.traverse(o => { const v = o.visible, f = o.frustumCulled; undo.push(() => { o.visible = v; o.frustumCulled = f; }); o.visible = true; o.frustumCulled = false; }); };
     const seen = new Set(), jobs = []; for (const [s, c] of [[scene, G.camera], [viewScene, G.viewCamera]]) s.traverse(o => { if (!o.material) return; const k = [].concat(o.material).map(m => m.uuid).join() + (o.isInstancedMesh ? 'i' : '') + (o.isSkinnedMesh ? 's' : '') + (o.instanceColor ? 'c' : ''); if (!seen.has(k)) { seen.add(k); jobs.push([o, c, s]); } });
-    force(); R.setRenderTarget(post.world); let n = 0, wait = []; 
-    try { for (const [o, c, s] of jobs) { const kids = o.children; o.children = []; try { wait.push(R.compileAsync(o, c, s)); } finally { o.children = kids; } if (++n % 4 === 0) { progress(.2 * n / jobs.length); await tick(); } } await Promise.race([Promise.all(wait), new Promise(r => setTimeout(r, 20000))]); } catch (e) { console.log('warmup compile', e.message); }
+    force(); R.setRenderTarget(post.world); let n = 0, done = 0, wait = [];
+    try { for (const [o, c, s] of jobs) { const kids = o.children; o.children = []; try { wait.push(R.compileAsync(o, c, s).then(() => { done++; }, () => { done++; })); } finally { o.children = kids; } if (++n % 4 === 0) { progress(.2 * n / jobs.length); await tick(); } } for (const end = performance.now() + 24e4; done < wait.length && performance.now() < end;) { progress(.2 + .4 * done / wait.length); await new Promise(r => setTimeout(r, 120)); } /* Windows translates every shader the first time: minutes on some PCs. The bar has to be seen moving */ } catch (e) { console.log('warmup compile', e.message); }
     for (const u of undo.splice(0)) u(); mark('compile');
     // drivers finish linking on first use: do that here, a few at a time, instead of in one frozen frame
-    const ps = R.info.programs.slice(); for (let i = 0; i < ps.length; i++) { ps[i].getUniforms(); if (i % 2) { progress(.2 + .5 * i / ps.length); await tick(); } } mark('link'); progress(.7); await tick();
+    const ps = R.info.programs.slice(); for (let i = 0; i < ps.length; i++) { ps[i].getUniforms(); if (i % 2) { progress(.6 + .1 * i / ps.length); await tick(); } } mark('link'); progress(.7); await tick();
     await env.capture(tick); mark('env'); progress(.85); await tick();
     // one tiny real frame with everything visible: uploads textures and buffers, links the depth variants
     force(); if (dawn || layout.id > 5) set.warm(); zones.lock = true; const w = Wd, h = Hd; Wd = 64; Hd = 36; sized(); set.flash({ pos: G.camera.position, intensity: .01, dur: .02 }); render(.016); for (const u of undo) u(); zones.lock = false; Wd = w; Hd = h; sized(); if (spawned) G.enemies.clear(); first = true; mark('frame'); progress(1);

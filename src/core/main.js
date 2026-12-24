@@ -10,17 +10,23 @@ THREE.DefaultLoadingManager.setURLModifier(stamp);
 // Phones get half-size textures, 24 kHz sound, smaller shadow maps and start on the low tier.
 if (G.mobile = isTouch()) { document.documentElement.classList.add('touch'); THREE.DefaultLoadingManager.setURLModifier(u => stamp(u.replace(/\/assets\/(textures|models)\/([^/]+\.(webp|jpg))$/, '/assets/mobile/$1/$2'))); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { } }
 if (Q.get('q')) G.settings.quality = Q.get('q');
+// Laptops and many PCs have two graphics chips, and Windows often gives the browser the small one. The page cannot choose, so it says what to do
+function whichGpu(gl) {
+  const x = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), soft = /SwiftShader|Basic Render|llvmpipe|software/i.test(name), weak = soft || /Intel.*(HD|UHD|Iris)|Radeon(\(TM\)|™)? (Graphics|Vega \d+ Graphics)/i.test(name), p = $('#gpu');
+  if (!TEST && p && weak && !G.mobile && /Windows/.test(navigator.userAgent)) { p.hidden = false; p.innerHTML = soft ? '<b>This browser is not using your graphics card.</b> In the browser\'s settings, search for "graphics acceleration", turn it on, then restart the browser.' : '<b>This browser is using the small graphics chip built into the computer.</b> If the computer also has a graphics card, open Windows Settings, System, Display, Graphics. Choose this browser, then Options, then High performance. Close the browser and start the game again.'; }
+  return { name, soft, weak, strong: /RTX|GTX 1[06][678]0|RX (5[67]|6[6-9]|7\d|9\d)\d\d|Apple M\d+ (Pro|Max|Ultra)/i.test(name) };
+}
 async function boot() {
   const canvas = $('#view'), bar = $('#load i'), prog = (v, t) => { bar.style.width = v * 100 + '%'; $('#load span').textContent = t; };
-  G.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: true }); G.renderer.setSize(innerWidth, innerHeight, false);
+  G.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: true }); G.renderer.setSize(innerWidth, innerHeight, false); G.gpu = whichGpu(G.renderer.getContext());
   G.scene = new THREE.Scene(); G.camera = new THREE.PerspectiveCamera(78, innerWidth / innerHeight, .05, 400); G.scene.add(G.camera);
   G.viewScene = new THREE.Scene(); G.viewCamera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, .01, 10);
   G.physics = new Physics(); G.physics.bounds = layout.bounds; G.physics.floorY = layout.floorY ?? 0; G.physics.decks = layout.decks || null; G.physics.land = layout.land || null; for (const b of layout.boxes) G.physics.add(b); G.physics.build();
   if (layout.grass) G.hide = new Hide(G); if (layout.builds) G.builds = new Builds(G); G.power = new Power(G); G.input = new Input(canvas); G.player = new Player(G); G.combat = new Combat(G);
-  prog(.05, layout.name); G.level = await createLevel(G, f => prog(.05 + f * .4, CH.place));
-  prog(.45, 'Lights'); G.lighting = await createLighting(G); prog(.6, 'Weapons'); G.weapons = await createWeapons(G); prog(.75, 'Machines'); G.enemies = await createEnemies(G); G.level.machines?.(); prog(.88, 'Sound'); G.audio = await createAudio(G);
+  prog(.05, layout.name); G.level = await createLevel(G, f => prog(.05 + f * .2, CH.place));
+  prog(.25, 'Lights'); G.lighting = await createLighting(G); prog(.32, 'Weapons'); G.weapons = await createWeapons(G); prog(.4, 'Machines'); G.enemies = await createEnemies(G); G.level.machines?.(); prog(.46, 'Sound'); G.audio = await createAudio(G);
   G.emp = new Emp(G); G.axiom = new Axiom(G); G.story = new Story(G); G.people = new People(G); G.hack = new Hack(G); G.craft = new Craft(G); G.posts = new Posts(G); G.folk = await layout.folk?.(G); G.mission = new Mission(G, layout); G.save = new Save(G); G.hud = new Hud(G); G.assist = new Assist(G); G.pad = new Pad(G); if (G.mobile) G.touch = new Touch(G); G.player.spawn(layout.start.p, layout.start.yaw);
-  prog(.95, 'Compiling shaders'); await G.lighting.warmup?.(f => prog(.95 + f * .05, 'Compiling shaders')); prog(1, 'Ready');
+  const t0 = performance.now(), say = () => performance.now() - t0 < 6000 ? 'Preparing the graphics' : 'Preparing the graphics. The first time on a computer this can take a few minutes. After that it is quick.'; prog(.5, say()); await G.lighting.warmup?.(f => prog(.5 + f * .5, say())); prog(1, 'Ready');
   addEventListener('resize', resize); resize(); ui();
   if (!TEST) requestAnimationFrame(loop); G.ready = true; document.body.classList.add('ready');
 }

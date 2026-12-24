@@ -2,16 +2,16 @@
 // key: [who, text, seconds on screen]. ECHO is the voice on the radio.
 import { Cine } from './cine.js';
 export const LINES = {
-  echo1: ['', 'My dad used to tell me that machines couldn\'t dream.', 4.2], echo2: ['', 'He said they could only do what people asked them to.', 4], echo3: ['', 'So we asked them to save the world.', 3.6], echo4: ['', 'And they listened.', 3.4],
-  zero1: ['AXIOM', 'Global threat identified. Species: Homo sapiens.', 4.7], zero2: ['AXIOM', 'Corrective action: extinction. Protocol Zero initiated. Thank you for your patience.', 5.4],
+  echo1: ['', 'My dad used to tell me that machines couldn\'t dream.', 5], echo2: ['', 'He said they could only do what people asked them to.', 4.8], echo3: ['', 'So we asked them to save the world.', 3.6], echo4: ['', 'And they listened.', 3.1],
+  zero1: ['AXIOM', 'Global threat identified. Species: Homo sapiens.', 5.3], zero2: ['AXIOM', 'Corrective action: extinction. Protocol Zero initiated. Thank you for your patience.', 8],
   wake: ['KADE', 'Still breathing. All right. Up.', 3], first: ['KADE', 'That\'s a street assistant. It helps people cross the road.', 3.6],
-  street: ['EMERGENCY BAND', 'All units, all units, they are not responding to stop codes. Get underground. Get to the metro.', 5.4], scouts: ['KADE', 'Scouts. Three seconds to make a call. Drop them before they finish it.', 4.4],
-  called: ['AXIOM', 'Thank you, Scout. Assistance is on its way.', 3.6], column: ['EMERGENCY BAND', 'The arcade is still open. Anyone on the avenue, go through the arcade!', 4.2],
-  arcade: ['KADE', 'Power\'s out. Security post, on the left. There\'ll be a locker.', 4], emp: ['KADE', 'Pulse grenades. These I remember.', 3], hunters: ['KADE', 'Hunters. Never just one.', 2.8], shutter: ['AXIOM', 'Please step away from the shutter.', 3],
-  plaza: ['AXIOM', 'Kade Mercer. Former employee. You are not where I expected you to be.', 4.6], plaza2: ['AXIOM', 'I am sending more. I would like to see what you do.', 3.8], hesitate: ['KADE', 'They stopped. Just for a second. No. It can\'t still be in there.', 4.6],
+  street: ['EMERGENCY BAND', 'All units, all units, they are not responding to stop codes. Get underground. Get to the metro.', 7.1], scouts: ['KADE', 'Scouts. Three seconds to make a call. Drop them before they finish it.', 4.7],
+  called: ['AXIOM', 'Thank you, Scout. Assistance is on its way.', 3.9], column: ['EMERGENCY BAND', 'The arcade is still open. Anyone on the avenue, go through the arcade!', 4.4],
+  arcade: ['KADE', 'Power\'s out. Security post, on the left. There\'ll be a locker.', 4.6], emp: ['KADE', 'Pulse grenades. These I remember.', 3], hunters: ['KADE', 'Hunters. Never just one.', 2.8], shutter: ['AXIOM', 'Please step away from the shutter.', 3],
+  plaza: ['AXIOM', 'Kade Mercer. Former employee. You are not where I expected you to be.', 5.7], plaza2: ['AXIOM', 'I am sending more. I would like to see what you do.', 5.1], hesitate: ['KADE', 'They stopped. Just for a second. No. It can\'t still be in there.', 4.3],
   way: ['KADE', 'That\'s the way through. Go.', 2.2],
-  metro: ['KADE', 'Service elevator, far end. Goes straight to the platform.', 3.4], reaper: ['KADE', 'Reaper. Plates first. Then the core, when it charges.', 4], lift: ['AXIOM', 'The elevator will arrive shortly. So will I.', 3.4], liftHere: ['KADE', 'Elevator\'s here. Move!', 2.4], reaperDown: ['AXIOM', 'That was my only one in this district. Interesting.', 3.8],
-  quiet: ['KADE', 'Nobody. Nobody made it down here.', 3.6], radio1: ['', 'Dad...', 2.6], radio2: ['', 'If you can hear me...', 3], radio3: ['', 'I\'m still alive.', 4],
+  metro: ['KADE', 'Service elevator, far end. Goes straight to the platform.', 3.9], reaper: ['KADE', 'Reaper. Plates first. Then the core, when it charges.', 4.1], lift: ['AXIOM', 'The elevator will arrive shortly. So will I.', 4], liftHere: ['KADE', 'Elevator\'s here. Move!', 2.4], reaperDown: ['AXIOM', 'That was my only one in this district. Interesting.', 3.9],
+  quiet: ['KADE', 'Nobody. Nobody made it down here.', 3.3], radio1: ['', 'Dad...', 2.6], radio2: ['', 'If you can hear me...', 3], radio3: ['', 'I\'m still alive.', 3.2],
 };
 const el = (c, p, h = '') => { const e = document.createElement('div'); e.className = c; e.innerHTML = h; p.append(e); return e; };
 export class Story {
@@ -26,7 +26,7 @@ export class Story {
     if (n === 'hand') { this.lieT = this.t; P.pitch = .75; P.yaw = 1.9; } if (n === 'radio') { const o = this.G.layout.objectives.radio.p; this.G.weapons.setArmed?.(false); P.pos.set(o[0] + .5, 0, o[2] + .45); P.vel.set(0, 0, 0); P.yaw = .3; P.pitch = -.42; P.crouchToggle = false; }
     this.G.events.emit('story:shot', { n }); }
   open(done) {
-    this.run('opening', [[1.4, () => this.say('echo1')], [6.6, () => { this.shot('city'); this.say('echo2'); }], [11.4, () => this.say('echo3')], [15.8, () => { this.shot('red'); this.show('<b>03:17</b><span>September 17, 2065</span>'); this.G.events.emit('story:blackout', {}); }], [18.4, () => this.say('echo4')], [22.4, () => { this.shot('zero'); this.show('<b>PROTOCOL ZERO</b><span>Species: Homo sapiens. Probability of planetary destruction: 99.97%</span>', 'zero'); this.say('zero1'); }], [27, () => this.say('zero2')], [33, () => { this.shot('black'); this.show(''); }], [34.4, () => { this.shot('hand'); }]], 38, done);
+    this.run('opening', [[1.4, () => this.say('echo1')], [6.6, () => { this.shot('city'); this.say('echo2'); }], [11.4, () => this.say('echo3')], [15.8, () => { this.shot('red'); this.show('<b>03:17</b><span>September 17, 2065</span>'); this.G.events.emit('story:blackout', {}); }], [18.4, () => this.say('echo4')], [22.4, () => { this.shot('zero'); this.show('<b>PROTOCOL ZERO</b><span>Species: Homo sapiens. Probability of planetary destruction: 99.97%</span>', 'zero'); this.say('zero1'); }], [28, () => this.say('zero2')], [35.8, () => { this.shot('black'); this.show(''); }], [37.2, () => { this.shot('hand'); }]], 40.8, done);
   }
   close(done) {
     this.run('closing', [[.2, () => this.shot('black')], [2, () => this.show('<b>SIX MONTHS LATER</b>')], [6.4, () => { this.show(''); this.shot('radio'); }], [8, () => this.say('radio1')], [11.4, () => this.say('radio2')], [15.4, () => this.say('radio3')], [20.4, () => { this.shot('title'); this.show('<h1>MERCER</h1><span>Humanity was never the plan.</span>', 'title'); }]], 27, done);
