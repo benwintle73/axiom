@@ -2,7 +2,7 @@
 // Re-run whenever boxes, lights, doors or lightdefs.js change (the game falls back to a flat ambient if the hash differs). Needs nothing but the layout, so scenery can change freely.
 // Probe = rgb bounce, sky seen, direction, and how much of the burning end of the city it sees.
 import fs from 'fs'; import { tracer } from './tracer.mjs'; import { fileURLToPath } from 'url'; import { execFileSync } from 'child_process'; import { buildLights, atten, gridsOf, groupsOf, lightHash, giFile, keyOf, sweepAt, free } from '../../../src/render/lightdefs.js';
-if (process.argv[2] === '3' || process.argv[2] === '0') { await import('./bake_metro.mjs'); process.exit(0); } // rooms with their own power: see there
+if (['3', '0', '6'].includes(process.argv[2])) { await import('./bake_metro.mjs'); process.exit(0); } // rooms with their own power: see there
 const { layout } = await import({ 2: '../../../src/level/suburb/layout.js', 4: '../../../src/level/country/layout.js', 5: '../../../src/level/road/layout.js' }[process.argv[2]] || '../../../src/level/layout.js'), { GI, GRID } = gridsOf(layout), groups = groupsOf(layout);
 const B = layout.boxes.filter(b => !b.see).map(b => ({ x: b.x, y: b.y, z: b.z, hx: b.hx, hy: b.hy, hz: b.hz, c: Math.cos(b.yaw), s: Math.sin(b.yaw), kind: b.kind, r: Math.hypot(b.hx, b.hz) }));
 for (const d of Object.values(layout.doors || {})) if (/cab/i.test(d.kind)) B.push({ x: d.x, y: d.y, z: d.z, hx: d.hx, hy: d.hy, hz: d.hz, c: 1, s: 0, kind: d.kind, r: Math.hypot(d.hx, d.hz) }); // cab doors shut, so both cabs of a pair match

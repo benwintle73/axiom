@@ -18,7 +18,7 @@ vec3 c = vec3( .16, .42, 1. ) * ( rim * .9 + g * ( .03 + .10 * sweep * f ) ) * u
   G.events.on('goliath:field', ({ point }) => { if (!point || !G.goliath) return; const T = G.goliath; a.set(point.x - T.bx, point.y - T.y, point.z - T.bz).normalize(); uH.value[hi++ % 6].set(a.x, a.y, a.z, 0); });
   // a bone: +y runs along it, +z is the outside of the bend
   const bone = (o, from, to, hinge) => { y.subVectors(to, from).normalize(); z.crossVectors(hinge, y).normalize(); x.crossVectors(y, z); o.matrix.makeBasis(x, y, z).setPosition(from); o.matrixWorldNeedsUpdate = true; }, eu = new THREE.Euler(0, 0, 0, 'YXZ'), q = new THREE.Quaternion(); let look = 0;
-  return { group: g, body, update(T, dt) {
+  return { group: g, body, parts: P, update(T, dt) {
     g.visible = T.mode !== 'off'; if (!g.visible) return; const dead = T.mode === 'dead', P = G.player.pos, want = Math.max(-.4, Math.min(.4, -Math.atan2(Math.sin(Math.atan2(-(P.x - T.bx), -(P.z - T.bz)) - T.yaw), Math.cos(Math.atan2(-(P.x - T.bx), -(P.z - T.bz)) - T.yaw)) * .5)); look += (want - look) * (1 - Math.exp(-4 * dt)); uE.value.set(look, T.lit, dead ? 0 : T.mode === 'rise' ? Math.min(1, T.t / 3) : 1, 0);
     body.matrix.compose(a.set(T.bx, T.y, T.bz), q.setFromEuler(eu.set(T.pitch, T.yaw, T.roll)), one); body.matrixWorldNeedsUpdate = true; slit.matrix.multiplyMatrices(body.matrix, m4.makeTranslation(0, .2, -3.6)); slit.matrixWorldNeedsUpdate = true;
     const gy = T.yaw + T.gunYaw; a.set(T.muzzle.x + Math.sin(gy) * 2.9, T.muzzle.y, T.muzzle.z + Math.cos(gy) * 2.9); a.x += Math.sin(gy) * (T.kick || 0) * .5; a.z += Math.cos(gy) * (T.kick || 0) * .5; gun.matrix.compose(a, q.setFromEuler(eu.set(T.gunPitch || 0, gy, 0)), one); gun.matrixWorldNeedsUpdate = true;

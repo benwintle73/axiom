@@ -5,9 +5,9 @@ export function createFoundry(G, { list, pool }) {
   let t = 0; for (const e of pool) if (e.pool === 'stalker') e.turn = e.turnSide;
   const api = {
     // every head turns: they stand, and look at you, and do nothing. off: they begin
-    stare(on) { t = 0; for (const e of list) if (e.alive) { e.watch = on; if (!on) continue; G.enemies.dir.release(e); e.leaveCover?.(); e.goal = null; e.cancelPath?.(); e.burst = e.charge = e.aimT = 0; e.turnWait = .15 + ((e.id * .618) % 1) * 1.1; } }, 
+    stare(on) { t = 0; for (const e of list) if (e.alive && !e.turned) { e.watch = on; if (!on) continue; G.enemies.dir.release(e); e.leaveCover?.(); e.goal = null; e.cancelPath?.(); e.burst = e.charge = e.aimT = 0; e.turnWait = .15 + ((e.id * .618) % 1) * 1.1; } }, 
     // n of those that stand and look begin after all, the nearest first
-    release(n) { const P = G.player.pos, q = list.filter(e => e.alive && e.watch).sort((a, b) => Math.hypot(a.pos.x - P.x, a.pos.z - P.z) - Math.hypot(b.pos.x - P.x, b.pos.z - P.z)).slice(0, n); for (const e of q) { e.watch = false; e.alert?.(P); } return q.length; },
+    release(n) { const P = G.player.pos, q = list.filter(e => e.alive && e.watch && !e.turned).sort((a, b) => Math.hypot(a.pos.x - P.x, a.pos.z - P.z) - Math.hypot(b.pos.x - P.x, b.pos.z - P.z)).slice(0, n); for (const e of q) { e.watch = false; e.alert?.(P); } return q.length; },
   };
   return {
     api, init(e, o) { e.watch = !!o.watch; e.turnWait = .1; }, clear() { for (const e of list) e.watch = false; }, update(dt) { t += dt; },

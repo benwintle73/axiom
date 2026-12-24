@@ -21,7 +21,7 @@ export class Assist {
     const G = this.G, P = G.player; if (!P.alive) { this.see = null; return; }
     if (this.n++ % 6 === 0) {
       let best = null, ba = .1;
-      for (const e of G.enemies.list) { if (!e.alive || e.turned || e.cloak > .6) continue; const v = this.v.set(e.pos.x, e.pos.y + mid(e), e.pos.z).sub(P.eyePos), d = v.length(); if (d > 38) continue; const a = P.forward.angleTo(v); if (a < ba + .25 / d && G.physics.clear(P.eyePos, this.f.set(e.pos.x, e.pos.y + (e.aimY ?? 1.45), e.pos.z))) { best = e; ba = a; } }
+      for (const e of G.goliath?.mode === 'fight' && G.goliath.phase === 'stab' ? [...G.goliath.stabs, ...G.enemies.list] : G.enemies.list) { if (!e.alive || e.turned || e.cloak > .6) continue; const v = this.v.set(e.pos.x, e.pos.y + mid(e), e.pos.z).sub(P.eyePos), d = v.length(); if (d > 38) continue; const a = P.forward.angleTo(v); if (a < ba + .25 / d && G.physics.clear(P.eyePos, this.f.set(e.pos.x, e.pos.y + (e.aimY ?? 1.45), e.pos.z))) { best = e; ba = a; } }
       this.see = best;
     }
     const e = this.see; if (!e || !e.alive || e.turned || e.cloak > .6 || !(P.ads > .4 || G.input.has('Mouse0'))) return;

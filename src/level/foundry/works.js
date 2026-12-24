@@ -1,5 +1,5 @@
 // The hall and the casting hall: what stands still in them. What moves is in moving.js.
-import { BELTS, CROSS, PIT, PLATE, TRAIN, ALCOVES } from './layout.js';
+import * as THREE from 'three'; import { BELTS, CROSS, PIT, PLATE, TRAIN, ALCOVES } from './layout.js';
 const H = Math.PI / 2;
 export const PORTALS = [[-23, 44], [-23, 30], [-23, 6], [-23, -6], [-23, -21], [-8.6, 46.6], [-8.6, 26], [-8.6, 17.4], [-8.6, 6], [-8.6, -20], [8.6, 44], [8.6, 31.6], [8.6, 17], [8.6, 6], [8.6, -4], [8.6, -20], [23, 47], [23, 26], [23, 17.4], [23, 7.4], [23, -8.4], [23, -20.6]];
 export const RAIL = { y: 7, z0: -34, z1: 59 };
@@ -45,6 +45,8 @@ export function buildCast(K) {
   K.at('pit', 0, 0, (PIT.z0 + PIT.z1) / 2); { const cx = (PLATE.x0 + PLATE.x1) / 2, cz = (PLATE.z0 + PLATE.z1) / 2; for (const [x, z, sx, sz] of [[cx, PLATE.z0 - .15, 22.6, .3], [cx, PLATE.z1 + .15, 22.6, .3], [PLATE.x0 - .15, cz, .3, 16], [PLATE.x1 + .15, cz, .3, 16]]) K.box(x, -.05, z, sx, .12, sz, 'metal', { tint: '#4a4d4c' }); for (const e of [1, -1]) { K.box(cx, -3.5, cz + e * 8.1, 22.4, 7, .2, 'concrete', { tint: '#8f8a80' }); K.box(cx + e * 11.1, -3.5, cz, .2, 7, 16, 'concrete', { tint: '#8f8a80' }); } }
   K.sign('pit', 0, .02, -42.6, 0, 9, { flat: true, tint: '#c9b890' }); K.sign('pit', 0, .02, -67.4, Math.PI, 9, { flat: true, tint: '#c9b890' });
   let q = 0; for (const b of L.boxes) { if (b.x > 60 || b.z > -34.4) continue; if (b.kind === 'ingots') K.at(q++ % 3 === 1 ? 'ingoth' : 'ingots', b.x, 0, b.z, b.yaw); if (b.kind === 'coil') K.at('coil', b.x, 0, b.z); if (b.kind === 'alcove') K.at('alcove', b.x, 0, b.z); if (b.kind === 'mold') K.at('mold', b.x, 0, b.z); }
+  // a delivery beside the line: the next one's legs
+  for (const [n, x, y, z, yaw, roll] of [['gshin', 25.0, .52, -43.7, .03, .4], ['gthigh', 25.2, .55, -42.2, -.05, 2.2], ['gshin', 24.9, .52, -40.7, .06, 4.1], ['gthigh', 25.1, 1.42, -43.0, .10, 1.1], ['gshin', 25.0, 1.40, -41.4, -.08, 5.2]]) K.mat(n, new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, yaw, -H)).multiply(new THREE.Matrix4().makeRotationY(roll)).setPosition(x, y, z), x, z, { skip: ['lamp'] }); K.at('gfoot', 30.2, .74, -40.6, .6); K.at('gfoot', 30.1, .74, -43.6, 2.4);
   // over every alcove a box for its shutter, and the number of the hole
   ALCOVES.left.forEach(([x, z], i) => { K.box(-29.05, 4.95, z, .7, .8, 5.0, 'paint', { tint: '#4a5650' }); K.sign('n' + (i + 1), -28.68, 5.0, z, H, .55); K.box(-31.4, 4.7, z, 5.2, .2, 4.4, 'concrete', { tint: '#8f8a80' }); }); ALCOVES.right.forEach(([x, z]) => K.box(17.8, 3.25, z, .6, .5, 4.6, 'paint', { tint: '#4a5650' }));
   // bay two
