@@ -7,7 +7,7 @@ export const DECKS = [['a', -29], ['b', -13.5], ['c', 2], ['d', 17.5], ['e', 33]
 const solid = (kind, x, z, hx, hz, h, o) => box(kind, x, z, hx, hz, h, { nocover: true, ...o });
 // ---- what carries everything
 solid('tractor', 0, -40.6, 1.6, 5.05, 5.3, { y0: ROADY }); for (const [id, z] of DECKS) solid('deck', 0, z, HALF, 7, 1, { y0: -1, surface: W, id: 'deck' + id });
-for (const z of GAPS) { solid('gang', 0, z, .73, 1, .1, { y0: -.1 }); for (const s of [1, -1]) solid('grail', s * .72, z, .03, .95, 1.0, { see: true }); }
+for (const z of GAPS) { solid('gang', 0, z, .73, .82, .1, { y0: -.1 }); for (const s of [1, -1]) solid('grail', s * .72, z, .03, .76, 1.0, { see: true }); }
 // ---- A: what the Foundry is going to get
 box('tarp', -.5, -33, 1.2, 1.66, 1.28, { surface: C, m: 'tarp0' }); box('tarp', .85, -34.8, .82, 1.2, 1.08, { surface: C, m: 'tarp1' }); box('tarp', .5, -28.6, 1.17, 1.66, 1.28, { surface: C, m: 'tarp0' });
 box('crate', 1.05, -31, .61, .61, 1.21, { surface: W, m: 'crate0' }); box('crate', -.62, -25.7, 1.05, .56, 1.03, { surface: W, m: 'crate1' }); box('crate', 1.02, -23.2, .61, .61, 1.21, { surface: W, m: 'crate0' });
@@ -15,13 +15,13 @@ box('crate', 1.05, -31, .61, .61, 1.21, { surface: W, m: 'crate0' }); box('crate
 for (const s of [1, -1]) { solid('slat', s * 1.66, -13.5, .05, 6.95, 1.1, { surface: W }); solid('slat', s * 1.66, -13.5, .05, 6.95, 1.52, { y0: 1.1, see: true, surface: W }); solid('bench', s * 1.31, -13.5, .23, 6.1, .45, { surface: W }); for (const e of [1, -1]) solid('slat', s * 1.19, -13.5 + e * 6.93, .47, .05, 2.62, { surface: 'metal' }); }
 for (const e of [1, -1]) solid('slat', 0, -13.5 + e * 6.93, .72, .05, .36, { y0: 2.26 }); solid('roof', 0, -13.5, 1.72, 7, .27, { y0: 2.62 });
 // ---- C: two pickups, the clamp
-const pick = (x, z, m) => { box('pickup', x, z, .97, 2.68, 1.16, { m }); solid('pickup', x, z - .19, .84, .83, .59, { y0: 1.16, see: true }); }; pick(-.55, -1.8, 'pick0'); pick(.5, 5.9, 'pick1');
-solid('clamp', .85, 2.1, .75, .62, .12); solid('clamp', .85, 2.44, .70, .12, 2.0); solid('clamp', 1.72, 2.6, .14, .18, 1.0); box('sacks', -1.45, 1.75, .2, 1.25, .82, { surface: 'dirt', m: 'sacks' });
+const pick = (x, z, m) => { box('pickup', x, z, .97, 2.68, 1.16, { m }); solid('pickup', x, z - .19, .84, .83, .59, { y0: 1.16, see: true }); }; pick(-.6, -1.45, 'pick0'); pick(.66, 5.5, 'pick1'); // between any two corners there is .8 m: a person fits, and so does a machine
+solid('clamp', .85, 2.1, .75, .62, .09); solid('clamp', .85, 2.44, .70, .12, 2.0); solid('clamp', 1.72, 2.6, .14, .18, 1.0); box('sacks', -1.45, 1.75, .2, 1.25, .82, { surface: 'dirt', m: 'sacks' });
 // ---- D: tanker
-solid('tank', 0, 17.5, .82, 6.45, 1.98); solid('walk', 0, 17.5, .46, 5.8, .07, { y0: 1.98 });
+solid('tank', 0, 17.5, .82, 6.16, 1.98); solid('walk', 0, 17.5, .46, 5.55, .07, { y0: 1.98 });
 // ---- E: the school bus. The last one
 solid('bus', -.45, 32.06, 1.14, 3.86, 1.32); solid('bus', -.45, 32.06, 1.14, 3.86, .95, { y0: 1.32, see: true }); solid('bus', -.45, 32.06, 1.14, 3.86, .35, { y0: 2.27 }); solid('bus', -.45, 27.6, .86, .62, 1.46); box('winch', .85, 38.9, .62, .38, .92, { m: 'winch' });
-export const HATCH = [13.3, 17.5, 21.7], LADDERS = [[0, 10.84, 1], [0, 24.16, -1]], BRAKES = [[1.5, 26.9], [1.5, 31.6], [1.5, 36.4]], PIN = [0, 24.9];
+export const HATCH = [13.49, 17.5, 21.51], LADDERS = [[0, 11.14, 1], [0, 23.86, -1]], BRAKES = [[1.5, 26.9], [1.5, 31.6], [1.5, 36.4]], PIN = [0, 24.9];
 const amber = '#ff9a2e', warm = '#ffb468', L = [];
 // ---- lamps. They are the train's own, so they stand still. dark: the ones that go out when the driver says so
 const lamp = (id, zone, type, p, t, color, o = {}) => L.push({ id, zone, type, p, t, color, dark: true, ...o });

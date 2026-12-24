@@ -3,7 +3,7 @@
 //   warnings (Reaper charging, a Scout's call) skip the health lowpass and the ducking, and duck everything else
 //   sends  -> one convolver per kind of room, blended by where the player stands
 //   the Hesitation closes every bus but `ui`: one breath and one note are all that is left
-// What a chapter sounds like (rooms, beds, machines, small life, score, cinematics) lives in its scape: city.js for chapter 1, suburb.js for chapter 2, metro.js for chapter 3, country.js for chapter 4, cold.js for the prologue. A scape may also answer `foot land shell hit tread bark voice radio mute` (true = handled there) and set `air hear thin` (how far treble carries, m; how far away a source is still placed by ear, m; how much a wall takes, 0..1).
+// What a chapter sounds like (rooms, beds, machines, small life, score, cinematics) lives in its scape: city.js for chapter 1, suburb.js for chapter 2, metro.js for chapter 3, country.js for chapter 4, road.js for chapter 5, cold.js for the prologue. A scape may also answer `foot land shell hit tread bark voice radio mute` (true = handled there) and set `air hear thin` (how far treble carries, m; how far away a source is still placed by ear, m; how much a wall takes, 0..1).
 // Mix levels live in tools/audio/build.py (loudness table); numbers here are only context: distance, state, variation.
 import { Bank } from './bank.js'; import { clamp, lerp, smooth, rnd } from './util.js'; import { city } from './city.js';
 const BUSES = ['weapons', 'enemies', 'world', 'ambience', 'music', 'ui', 'voice', 'warn'];
@@ -210,4 +210,4 @@ class AudioEngine {
   at(p, dy = 0) { return p ? Array.isArray(p) ? { x: p[0], y: (p[1] || 0) + (dy || (p[1] ? 0 : 1.2)), z: p[2] } : p : { x: this.G.player.pos.x, y: 1.2, z: this.G.player.pos.z }; }
   spot(p, up) { const q = p.pos || p.enemy?.pos; return q ? { x: q.x, y: q.y < .6 ? q.y + up : q.y, z: q.z } : null; }
 }
-export async function createAudio(G) { try { return new AudioEngine(G, G.chapter === 0 ? (await import('./cold.js')).cold : G.chapter === 4 ? (await import('./country.js')).country : G.chapter === 3 ? (await import('./metro.js')).metro : G.chapter === 2 ? (await import('./suburb.js')).suburb : city); } catch (e) { console.warn('audio disabled:', e.message); return { update() { }, resume() { }, pause() { } }; } }
+export async function createAudio(G) { try { return new AudioEngine(G, G.chapter === 0 ? (await import('./cold.js')).cold : G.chapter === 5 ? (await import('./road.js')).road : G.chapter === 4 ? (await import('./country.js')).country : G.chapter === 3 ? (await import('./metro.js')).metro : G.chapter === 2 ? (await import('./suburb.js')).suburb : city); } catch (e) { console.warn('audio disabled:', e.message); return { update() { }, resume() { }, pause() { } }; } }

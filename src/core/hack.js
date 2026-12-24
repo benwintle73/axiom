@@ -4,7 +4,7 @@ export const HACK = { range: 22, hold: 1.3, dur: 18, refill: 24, cone: .16 };
 export class Hack {
   constructor(G) { this.G = G; this.have = false; this.charge = 1; this.lock = 0; this.target = null; this.v = new G.THREE.Vector3(); this.on = false; G.events.on('mission:respawn', () => { this.charge = 1; this.drop(); }); }
   aim() { // the machine nearest the middle of the view
-    const G = this.G, P = G.player; let best = null, bs = HACK.cone * (this.target ? 1.6 : 1); for (const e of G.enemies.list) { if (!e.alive || e.turned || e.kind === 'reaper') continue; const v = this.v.set(e.pos.x, e.pos.y + (e.aimY || 1.2), e.pos.z).sub(P.eyePos), d = v.length(); if (d > HACK.range || d < .3) continue; const a = Math.acos(Math.min(1, v.dot(P.forward) / d)) * (e === this.target ? .6 : 1); if (a > bs) continue; v.set(e.pos.x, e.pos.y + (e.aimY || 1.2), e.pos.z); if (!G.physics.clear(P.eyePos, v)) continue; bs = a; best = e; } return best;
+    const G = this.G, P = G.player; let best = null, bs = HACK.cone * (this.target ? 1.6 : 1); for (const e of G.enemies.list) { if (!e.alive || e.turned || e.kind === 'reaper' || e.ride && !e.held) continue; const v = this.v.set(e.pos.x, e.pos.y + (e.aimY || 1.2), e.pos.z).sub(P.eyePos), d = v.length(); if (d > HACK.range || d < .3) continue; const a = Math.acos(Math.min(1, v.dot(P.forward) / d)) * (e === this.target ? .6 : 1); if (a > bs) continue; v.set(e.pos.x, e.pos.y + (e.aimY || 1.2), e.pos.z); if (!G.physics.clear(P.eyePos, v)) continue; bs = a; best = e; } return best;
   }
   drop() { if (this.target) this.G.events.emit('hack:stop', { target: this.target }); this.target = null; this.lock = 0; }
   update(dt) {

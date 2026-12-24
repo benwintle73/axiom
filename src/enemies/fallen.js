@@ -67,7 +67,7 @@ export function createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) {
   // the nearest thing worth fighting: one that holds somebody first of all
   function seek(e, dt) {
     if ((e.foeT -= dt) > 0 && e.foe && foeOf(e.foe)) return e.foe; e.foeT = .35; const p = P().pos, here = nav.regionAt(e.pos.x, e.pos.z); let b = null, bs = 1e9; for (const q of list) {
-      if (!foeOf(q) || e.pool === 'hunter' && q.kind === 'scout' && q.alt > 1) continue; const d = hyp(q.pos.x - e.pos.x, q.pos.z - e.pos.z); if (d > 34) continue; const los = nav.los(e.pos.x, 1.3, e.pos.z, q.pos.x, Math.max(.7, q.pos.y + (q.aimY || 1.2)), q.pos.z); if (!los && (d > 20 && !q.alerted || nav.regionAt(q.pos.x, q.pos.z) !== here)) continue;
+      if (!foeOf(q) || e.pool === 'hunter' && q.kind === 'scout' && q.alt > 1) continue; const d = hyp(q.pos.x - e.pos.x, q.pos.z - e.pos.z); if (d > 34 || e.soft && (d > e.soft.range || q.ride?.hold)) continue; const los = nav.los(e.pos.x, 1.3, e.pos.z, q.pos.x, Math.max(.7, q.pos.y + (q.aimY || 1.2)), q.pos.z); if (!los && (d > 20 && !q.alerted || nav.regionAt(q.pos.x, q.pos.z) !== here)) continue;
       const s = d + (los ? 0 : 8) + hyp(q.pos.x - p.x, q.pos.z - p.z) * .35 - (q.hold ? 16 : q.take ? 7 : 0) - (q === e.foe ? 3 : 0) - (q.duel === e ? 2 : 0) + (q.kind === 'scout' ? 5 : 0) + (q.by ? 6 : 0); if (s < bs) { bs = s; b = q; }
     } return e.foe = b;
   }
@@ -92,13 +92,13 @@ export function createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) {
   }
   // machine against machine. Never the player: the shot is worked out here, not by the thing that can hurt you
   function engage(e, f, dt, side) {
-    calm(e); const T = side ? FALLEN.ally : FALLEN.foe, dx = f.pos.x - e.pos.x, dz = f.pos.z - e.pos.z, d = hyp(dx, dz), ky = Math.atan2(-dx, -dz), fy = f.pos.y + (f.by ? .7 : f.aimY || 1.2); aim.set(f.pos.x, fy, f.pos.z);
+    calm(e); const T = side ? e.soft || FALLEN.ally : FALLEN.foe, dx = f.pos.x - e.pos.x, dz = f.pos.z - e.pos.z, d = hyp(dx, dz), ky = Math.atan2(-dx, -dz), fy = f.pos.y + (f.by ? .7 : f.aimY || 1.2); aim.set(f.pos.x, fy, f.pos.z);
     if ((e.chkT -= dt) <= 0) { e.chkT = .12; const m = e.muzzle; e.shotOk = d < 30 && nav.los(m.x, m.y, m.z, aim.x, aim.y, aim.z) && nav.los(e.pos.x, 1.3, e.pos.z, aim.x, aim.y, aim.z) && !crosses(m.x, m.z, aim.x, aim.z, .75); }
     if ((e.strafeT -= dt) <= 0) { e.strafeT = rr(.9, 1.8); e.strafe = -e.strafe; } const firing = e.charge > 0 || e.burst > 0;
     if (!e.shotOk || d > 14) { steer(e, f.pos.x, f.pos.z, dt, 4); W.sp = d > 15 ? 4.5 : 3; } else { const s = e.strafe * .7, w = d < 4 ? -1 : 0; e.want.set(-Math.cos(ky) * s - Math.sin(ky) * w, 0, Math.sin(ky) * s - Math.cos(ky) * w); if (!nav.ok(e.pos.x + e.want.x * .8, e.pos.z + e.want.z * .8)) { e.strafe = -e.strafe; e.want.set(0, 0, 0); } W.sp = firing ? .9 : 2; }
     if (side && clearView(e)) W.sp = Math.max(W.sp, 3); W.at = aim; W.aim = e.shotOk || d < 16 ? 1 : .3; W.face = W.aim > .5 || e.want.lengthSq() < .01 ? ky : Math.atan2(-e.want.x, -e.want.z); W.turn = 11; W.crouch = .2; legs(e, dt);
     if (e.stag > .05 || e.down > 0) { e.charge = e.burst = 0; return; }
-    if (e.burst > 0) { e.shotT -= dt; while (e.shotT <= 0 && e.burst > 0 && e.alive) { e.shotT += .111; e.burst--; shoot(e, f, T, d, side); } if (e.burst <= 0) { e.charge = 0; e.aimT = -rr(.35, .8); } return; }
+    if (e.burst > 0) { e.shotT -= dt; while (e.shotT <= 0 && e.burst > 0 && e.alive) { e.shotT += .111; e.burst--; shoot(e, f, T, d, side); } if (e.burst <= 0) { e.charge = 0; e.aimT = -rr(.35, .8) - (side && T.rest || 0); } return; }
     e.aimT += dt; const on = e.anim.aimW > .86 && Math.abs(wrap(Math.atan2(-e.anim.muzzleDir.x, -e.anim.muzzleDir.z) - ky)) < .16; if (!e.shotOk || !on || e.aimT < 0) { e.charge = Math.max(0, e.charge - dt * 3); return; } e.charge += dt / .36; if (e.charge >= 1) { e.charge = 1; e.burst = 4 + (R() * 3 | 0); e.shotT = 0; }
   }
   function shoot(e, f, T, d, side) {
@@ -242,7 +242,7 @@ export function createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) {
   // ------------------------------------------------
   function reset(e) { Object.assign(e, { turned: 0, turnT: 0, hard: 0, hold: null, take: null, takeT: 0, shyT: 0, lured: null, forgot: false, quit: false, enter: null, out: null, duel: null, duelCd: 0, off: 0, ghost: false, by: null, grab: null, foe: null, foeT: 0, ears: 0, leadT: 0, wait: e.wait, stopT: undefined, restT: 0, dirK: 1, smell: 0, wet: false, wetT: 0, enterK: null, pingT: -9 }); e.body.hue = null; Object.assign(e.inp, { wade: 0, rear: 0, gripW: 0 }); }
   return {
-    kit: { engage, hound, steer, calm, legs, bound, W, free, sparks }, gear, edgeAt, wetAt, warmDone() { gear.warmDone(); }, gone(e) { gear.drop(e); e.body.hue = null; e.duel = null; if (e.turned) e.turned = 0; }, clear() { stopCarry(); gear.clear(); takeCd = FALLEN.take.first; for (const e of pool) if (e.ghost !== undefined) reset(e); },
+    kit: { engage, hound, steer, calm, legs, bound, W, free, sparks }, gear, edgeAt, wetAt, warmDone() { gear.warmDone(); }, gone(e) { gear.drop(e); e.body.hue = null; e.duel = null; if (e.turned) e.turned = 0; e.soft = null; }, clear() { stopCarry(); gear.clear(); takeCd = FALLEN.take.first; for (const e of pool) if (e.ghost !== undefined) reset(e); },
     init(e, o) {
       if (e.pool === 'architect') return; reset(e); if (e.pool === 'reaper') return; const m = o.mods || {}; if (m.keep > 1) e.mods = { ...m, keep: 1 }; // nobody can keep further off than they can see
       if (m.harden && o.squad !== 'first' && (++seq * .618034) % 1 < FALLEN.share[Math.min(3, m.harden)] && gear.fit(e)) e.hard = m.harden; if (o.how) arrive(e, o.how);

@@ -1,11 +1,11 @@
 // 0.5 m nav grid baked from the layout boxes, resumable A* with string pulling, a rolling "what can the player see" field,
 // and an allocation-free line of sight test.
-const S = .5, SQ = Math.SQRT2;
+let S = .5; const SQ = Math.SQRT2;
 export class Nav {
   constructor(G) {
-    this.G = G; const b = G.layout.bounds; this.x0 = b.x0; this.z0 = Math.ceil(b.z0 / S) * S; this.w = Math.ceil((b.x1 - b.x0) / S); this.h = Math.ceil((b.z1 - this.z0) / S); const n = this.n = this.w * this.h;
+    this.G = G; const fine = !!G.layout.decks; S = fine ? .125 : .5; this.S = S; const b = fine ? { ...G.layout.bounds, x0: -1.75, x1: 1.75 } : G.layout.bounds; /* a train is all corners: a finer grid, and nothing beside it */ this.x0 = b.x0; this.z0 = Math.ceil(b.z0 / S) * S; this.w = Math.ceil((b.x1 - b.x0) / S); this.h = Math.ceil((b.z1 - this.z0) / S); const n = this.n = this.w * this.h;
     this.walk = new Uint8Array(n); this.clear = new Float32Array(n); this.seen = new Uint8Array(n); this.occ = new Uint8Array(n);
-    const R = .40; for (let k = 0; k < this.h; k++) for (let i = 0; i < this.w; i++) { const x = this.cx(i), z = this.cz(k); this.clear[k * this.w + i] = Math.min(9, x - b.x0, b.x1 - x, z - b.z0, b.z1 - z); if (G.layout.decks) this.clear[k * this.w + i] = Math.min(this.clear[k * this.w + i], edge(G.layout.decks, x, z)); }
+    const R = fine ? .33 : .40; for (let k = 0; k < this.h; k++) for (let i = 0; i < this.w; i++) { const x = this.cx(i), z = this.cz(k); this.clear[k * this.w + i] = Math.min(9, x - b.x0, b.x1 - x, z - b.z0, b.z1 - z); if (G.layout.decks) this.clear[k * this.w + i] = Math.min(this.clear[k * this.w + i], edge(G.layout.decks, x, z)); }
     for (const q of G.physics.boxes) { // each box writes its distance into the cells it can matter to
       if (q.y - q.hy > 1.95 || q.y + q.hy < .3) continue; const r = Math.hypot(q.hx, q.hz) + 9, i0 = Math.max(0, Math.floor((q.x - r - this.x0) / S)), i1 = Math.min(this.w - 1, Math.ceil((q.x + r - this.x0) / S)), k0 = Math.max(0, Math.floor((q.z - r - this.z0) / S)), k1 = Math.min(this.h - 1, Math.ceil((q.z + r - this.z0) / S));
       for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) { const c = k * this.w + i, d = this.dist(q, this.cx(i), this.cz(k)); if (d < this.clear[c]) this.clear[c] = d; }
@@ -26,12 +26,13 @@ export class Nav {
   label() { const { region: g, walk, w, n, stack: q } = this; g.fill(0); let id = 0; for (let s = 0; s < n; s++) { if (!walk[s] || g[s]) continue; g[s] = ++id; let h = 0; q[h++] = s; while (h) { const c = q[--h], x = c % w; if (x > 0 && walk[c - 1] && !g[c - 1]) { g[c - 1] = id; q[h++] = c - 1; } if (x < w - 1 && walk[c + 1] && !g[c + 1]) { g[c + 1] = id; q[h++] = c + 1; } if (c >= w && walk[c - w] && !g[c - w]) { g[c - w] = id; q[h++] = c - w; } if (c + w < n && walk[c + w] && !g[c + w]) { g[c + w] = id; q[h++] = c + w; } } } }
   gates() { let ch = false; for (const D of this.doors) if (!!D.d.solid !== D.shut) { D.shut = !!D.d.solid; ch = true; for (const [c, b] of D.cells) { this.walk[c] = D.shut ? 0 : 1; if (this.walkB) this.walkB[c] = D.shut ? 0 : b; } } if (ch) this.label(); }
   regionAt(x, z) { const c = this.near(x, z); return c < 0 ? 0 : this.region[c]; }
-  near(x, z, W = this.walk) { const i0 = Math.floor((x - this.x0) / S), k0 = Math.floor((z - this.z0) / S); for (let r = 0; r < 8; r++) { let b = -1, bd = 1e9; for (let k = k0 - r; k <= k0 + r; k++) for (let i = i0 - r; i <= i0 + r; i++) { if (Math.max(Math.abs(i - i0), Math.abs(k - k0)) !== r || i < 0 || k < 0 || i >= this.w || k >= this.h || !W[k * this.w + i]) continue; const d = Math.hypot(this.cx(i) - x, this.cz(k) - z); if (d < bd) { bd = d; b = k * this.w + i; } } if (b >= 0) return b; } return -1; }
+  near(x, z, W = this.walk) { const i0 = Math.floor((x - this.x0) / S), k0 = Math.floor((z - this.z0) / S); const far = Math.round(4 / S); for (let r = 0; r < far; r++) { let b = -1, bd = 1e9; for (let k = k0 - r; k <= k0 + r; k++) for (let i = i0 - r; i <= i0 + r; i++) { if (Math.max(Math.abs(i - i0), Math.abs(k - k0)) !== r || i < 0 || k < 0 || i >= this.w || k >= this.h || !W[k * this.w + i]) continue; const d = Math.hypot(this.cx(i) - x, this.cz(k) - z); if (d < bd) { bd = d; b = k * this.w + i; } } if (b >= 0) return b; } return -1; }
   // straight walkable line (used for string pulling and steering)
-  line(ax, az, bx, bz, big) { const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / .22); for (let i = 1; i < n; i++) { const t = i / n; if (!this.ok(ax + (bx - ax) * t, az + (bz - az) * t, big)) return false; } return true; }
+  line(ax, az, bx, bz, big) { const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / Math.min(.22, S * .7)); for (let i = 1; i < n; i++) { const t = i / n; if (!this.ok(ax + (bx - ax) * t, az + (bz - az) * t, big)) return false; } return true; }
   // req: {x0,z0,x1,z1, danger: cost for cells the player sees, cb(points Float32Array-like [x,z,...] | null)}
   request(r) { if (r.live) return r; r.live = true; r.dead = false; this.queue.push(r); return r; }
   update(budget) {
+    if (this.S < .5) budget *= 3;
     if (this.doors.length) this.gates();
     while (budget > 0) {
       if (!this.job) { let r; while ((r = this.queue.shift()) && r.dead) r.live = false; if (!r) return; this.begin(r); }
@@ -60,7 +61,7 @@ export class Nav {
     if (this.ok(r.x1, r.z1, r.big)) { if (out.length >= 2) { out[out.length - 2] = r.x1; out[out.length - 1] = r.z1; } else out.push(r.x1, r.z1); } r.danger01 = danger / Math.max(1, n); r.cb(out, n * S);
   }
   // refresh part of the visibility field around the player each frame
-  see(px, py, pz, count) { const V = this.vis, R = 60, D = R * 2 + 1; if (V.i === 0) { V.x = px; V.y = py; V.z = pz; V.ci = Math.floor((px - this.x0) / S); V.ck = Math.floor((pz - this.z0) / S); } for (let q = 0; q < count; q++) { const i = V.ci - R + V.i % D, k = V.ck - R + ((V.i / D) | 0); if (++V.i >= D * D) V.i = 0; if (i < 0 || k < 0 || i >= this.w || k >= this.h) continue; const c = k * this.w + i; if (this.walk[c]) this.seen[c] = this.los(V.x, V.y, V.z, this.cx(i), 1.35, this.cz(k)) ? 1 : 0; if (V.i === 0) break; } }
+  see(px, py, pz, count) { const V = this.vis, R = Math.round(30 / S), Q = Math.min(R, this.w), D = Q * 2 + 1, N = D * (R * 2 + 1); if (V.i === 0) { V.x = px; V.y = py; V.z = pz; V.ci = Math.floor((px - this.x0) / S); V.ck = Math.floor((pz - this.z0) / S); } for (let q = 0; q < count; q++) { const i = V.ci - Q + V.i % D, k = V.ck - R + ((V.i / D) | 0); if (++V.i >= N) V.i = 0; if (i < 0 || k < 0 || i >= this.w || k >= this.h) continue; const c = k * this.w + i; if (this.walk[c]) this.seen[c] = this.los(V.x, V.y, V.z, this.cx(i), 1.35, this.cz(k)) ? 1 : 0; if (V.i === 0) break; } }
   // true when nothing solid (that blocks sight) is between the points
   los(ax, ay, az, bx, by, bz) {
     const ph = this.G.physics, grid = ph.grid; if (!grid) return true; const dx = bx - ax, dy = by - ay, dz = bz - az, id = ++ph.stamp; let i = Math.floor(ax / 4), k = Math.floor(az / 4); const si = dx > 0 ? 1 : -1, sk = dz > 0 ? 1 : -1, ix = 1 / (dx || 1e-9), iz = 1 / (dz || 1e-9), iy = 1 / (dy || 1e-9), sx = 4 * Math.abs(ix), sz = 4 * Math.abs(iz); let tx = ((i + (si > 0)) * 4 - ax) * ix, tz = ((k + (sk > 0)) * 4 - az) * iz, tc = 0;

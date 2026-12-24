@@ -3,8 +3,8 @@ usage: python build4.py [sheet ...]     (no args = all; -e = new bit rates only)
 import sys, os, json; import build as B
 from build import v, one; from score4 import *; from voices4 import *
 B.OUT = os.environ.get('AUDIO_OUT') or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/audio/c4')); B.TMP = B.TMP + '_c4'; os.makedirs(B.OUT, exist_ok=True); os.makedirs(B.TMP, exist_ok=True)
-SHARE = ['feedback', 'guns', 'handling', 'sentinel', 'impacts', 'moves', 'ui', 'scout', 'hunter', 'pulse']; ALSO = {'c2/': ['clicker', 'button']}
-ORDER = ['feedback', 'guns', 'cine4', 'talk4', 'handling', 'moves', 'steps4', 'beds4', 'loops4', 'm_dew', 'birds4', 'sentinel', 'impacts', 'ui', 'ir4', 'tails4', 'mason4', 'herd4', 'scout', 'hunter', 'pulse', 'clicker', 'button', 'ax4', 'm_wood', 'm_fight4', 'stings4', 'm_build', 'titan4', 'm_plain0', 'm_plain1', 'mast4', 'm_mast', 'm_road']
+SHARE = ['feedback', 'guns', 'handling', 'sentinel', 'impacts', 'moves', 'ui', 'scout', 'hunter', 'pulse']; ALSO = {'c2/': ['clicker', 'button', 'machines2']}
+ORDER = ['feedback', 'guns', 'cine4', 'talk4', 'handling', 'moves', 'steps4', 'beds4', 'loops4', 'm_dew', 'birds4', 'sentinel', 'impacts', 'ui', 'ir4', 'tails4', 'mason4', 'herd4', 'scout', 'hunter', 'pulse', 'clicker', 'button', 'ax4', 'machines2', 'm_wood', 'm_fight4', 'stings4', 'm_build', 'titan4', 'm_plain0', 'm_plain1', 'mast4', 'm_mast', 'm_road']
 SAY = dict(kade=-18, axiom=-18.5, okoro=-18, echo=-21); SAYK = dict(co_open1=-19, co_open2=-19, co_open3=-20, t_still=-22, t_under=-19.5, z_end=-19, e_3=-19)
 W = lambda ks: {'v_' + k: (SAYK.get(k, SAY.get(C4.WHO[k] or 'echo', -21)), (lambda k: lambda: [voice4(k)])(k)) for k in ks}; AX = [k for k in C4.L if C4.WHO[k] == 'axiom']; T1 = [k for k in C4.L if k not in AX]
 e = lambda f, n, *a: (lambda: [f(*a, i) for i in range(n)])

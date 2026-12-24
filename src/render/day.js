@@ -16,14 +16,15 @@ float swSun1(vec3 p){ vec3 c; int i = swCas(p, c); if (i < 0) return 1.; return 
 `;
 export const CLOUD = `float swCloud(vec2 p){ return mix(.42, 1., smoothstep(.30, .52, textureLod(uNoise, p * .0031 + uTime * vec2(.0011, .0006), 0.).r)); }`;
 const MIST = `float swMist(vec3 p){ float r = p.z + 107.5, w = smoothstep(-96., -84., p.z) * smoothstep(-36., -50., p.z); return (.55 * exp(-r * r * .006) + .30 * w + .10) * exp(-max(p.y, 0.) * .55); }`;
-const PARS = `${SUN}
-uniform sampler2D uCan; uniform vec4 uCanR; ${CLOUD}
-float swCanopy(vec3 p){ return texture(uCan, (p.xz - uCanR.xy) * uCanR.zw).r * smoothstep(10., 3., p.y); }
-// taps on a disc whose size is in metres, so a shadow is equally soft in every cascade that can show it; the seam between two cascades is dithered
+export const SUNSH = `// taps on a disc whose size is in metres, so a shadow is equally soft in every cascade that can show it; the seam between two cascades is dithered
 float swSunSh(vec3 p, vec3 gn, float nl, float far, int taps){ vec3 c; float ig = swIGN(gl_FragCoord.xy); int i = -1; for (int k = 0; k < ${NC}; k++) { if (uSunT[k].z <= 0.) continue; vec3 q = p + gn * uSunT[k].w * (1.1 + 2.2 * (1. - nl)); c = (uSunM[k] * vec4(q, 1.)).xyz; vec3 e = abs(c - .5); if (max(e.x, e.y) < .49 - .05 * ig && e.z < .5) { i = k; break; } }
   if (i < 0) return far; vec4 T = uSunT[i]; vec2 lo = T.xy + .0006, hi = T.xy + T.z - .0006, uv = T.xy + c.xy * T.z; float z = c.z - .00022, wp = i == 0 ? .030 : i == 1 ? .075 : .24, rad = max(wp / (T.w * float(textureSize(uSunS, 0).x)), 1.1 / float(textureSize(uSunS, 0).x));
   if (taps <= 1) return texture(uSunS, vec3(clamp(uv, lo, hi), z)); taps = min(taps + 2, 14); float ph = ig * 6.2832, s = 0.; for (int k = 0; k < taps; k++) { float r = sqrt((float(k) + .5) / float(taps)) * rad, a = float(k) * 2.399963 + ph; s += texture(uSunS, vec3(clamp(uv + vec2(cos(a), sin(a)) * r, lo, hi), z)); } return s / float(taps); }
 `;
+const PARS = `${SUN}
+uniform sampler2D uCan; uniform vec4 uCanR; ${CLOUD}
+float swCanopy(vec3 p){ return texture(uCan, (p.xz - uCanR.xy) * uCanR.zw).r * smoothstep(10., 3., p.y); }
+${SUNSH}`;
 export const edits = {
   pick: ['uSunS', 'uSunM', 'uSunT', 'uSunC', 'uSunD'],
   haze: HAZE_DAY,
@@ -63,26 +64,26 @@ function canopy(L) {
   const u = new Uint8Array(W * H); for (let i = 0; i < u.length; i++) u[i] = 255 * (1 - Math.exp(-a[i] * 1.1)); const t = new THREE.DataTexture(u, W, H, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 // ---- the sun's shadow maps ----
-export function createSun(G, U) {
-  const R = G.renderer, S = G.mobile ? 1024 : 2048, RAD = G.mobile ? [17, 62, 0] : [13, 44, 150], EVERY = G.mobile ? [1, 3, 9] : [1, 2, 7], D = U.uSunD.value, depth = new THREE.DepthTexture(S * 2, S * 2, THREE.UnsignedIntType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
+export function createSun(G, U, o = {}) { // o: another chapter's reach (rad), rhythm (every), and a light that can stand anywhere (free)
+  const R = G.renderer, S = G.mobile ? 1024 : 2048, RAD = o.rad || (G.mobile ? [17, 62, 0] : [13, 44, 150]), EVERY = o.every || (G.mobile ? [1, 3, 9] : [1, 2, 7]), D = U.uSunD.value, depth = new THREE.DepthTexture(S * 2, S * 2, THREE.UnsignedIntType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter;
   const rt = new THREE.WebGLRenderTarget(S * 2, S * 2, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthTexture: depth, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); rt.scissorTest = true; U.uSunS.value = depth;
   const plain = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, fog: false }), cuts = new Map(), bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
   const matOf = m => { const one = q => q.userData.sunMat || (!q.alphaTest ? plain : cuts.get(q) || (cuts.set(q, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, map: q.map, alphaTest: q.alphaTest * .8, fog: false })), cuts.get(q))); return Array.isArray(m) ? m.map(one) : one(m); };
-  const cams = RAD.map(r => { const c = new THREE.OrthographicCamera(-r, r, r, -r, 1, 420); c.layers.set(11); return c; }), c0 = new THREE.Vector3(), rx = new THREE.Vector3(), uy = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), clear = new THREE.Color(); rx.crossVectors(up, D).normalize(); uy.crossVectors(D, rx).normalize();
+  const cams = RAD.map(r => { const c = new THREE.OrthographicCamera(-r, r, r, -r, 1, 420); c.layers.set(11); return c; }), c0 = new THREE.Vector3(), rx = new THREE.Vector3(), uy = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), clear = new THREE.Color(), axes = () => { rx.crossVectors(up, D).normalize(); uy.crossVectors(D, rx).normalize(); }; axes();
   let list = [], scanT = 0, n = 0; const far = new Set();
   function scan() { for (const o of list) o.layers.disable(11); /* what no longer casts must not be drawn with its own material into the map it reads */ list = []; const walk = o => { if (o === G.camera) return; if (o.isMesh && o.castShadow && !(!o.material.length && o.material.transparent)) { o.layers.enable(11); list.push(o); } for (const c of o.children) walk(c); }; walk(G.scene); }
   function cascade(i) {
-    const r = RAD[i], T = U.uSunT.value[i]; if (!r) { T.z = 0; return; } const C = G.camera, cam = cams[i], tx = r * 2 / S, f = G.player.forward; c0.set(C.position.x + f.x * r * .62, 0, C.position.z + f.z * r * .62); if (i === 2) c0.z = Math.max(-150, Math.min(-20, c0.z));
+    const r = RAD[i], T = U.uSunT.value[i]; if (!r) { T.z = 0; return; } const C = G.camera, cam = cams[i], tx = r * 2 / S, f = G.player.forward; c0.set(C.position.x + f.x * r * .62, 0, C.position.z + f.z * r * .62); if (i === 2 && !o.free) c0.z = Math.max(-150, Math.min(-20, c0.z));
     const a = Math.round(c0.dot(rx) / tx) * tx, b = Math.round(c0.dot(uy) / tx) * tx, d = c0.dot(D); cam.position.set(0, 0, 0).addScaledVector(rx, a).addScaledVector(uy, b).addScaledVector(D, d + 210); cam.up.copy(uy); cam.lookAt(cam.position.x - D.x, cam.position.y - D.y, cam.position.z - D.z); cam.updateMatrixWorld();
     G.level.shade?.(cam); const x = (i & 1) * S, y = (i >> 1) * S; rt.viewport.set(x, y, S, S); rt.scissor.copy(rt.viewport); R.setRenderTarget(rt); R.render(G.scene, cam); U.uSunM.value[i].multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).premultiply(bias); T.set(x / S / 2, y / S / 2, .5, tx);
   }
-  const can = U.uCan.value.image, shade = (x, z) => { const i = Math.round((x + 48) * 2), k = Math.round((z + 206) * 2); return i < 0 || k < 0 || i >= can.width || k >= can.height ? 0 : can.data[k * can.width + i] / 255; };
+  const can = U.uCan?.value.image, shade = (x, z) => { const i = Math.round((x + 48) * 2), k = Math.round((z + 206) * 2); return i < 0 || k < 0 || i >= can.width || k >= can.height ? 0 : can.data[k * can.width + i] / 255; };
   return {
     // an eye under trees opens: how much, by how thick the leaves are here and where one looks
     eye() { const p = G.camera.position, f = G.player.forward; let s = 0; for (const [d, w] of [[0, .3], [4, .3], [9, .25], [16, .15]]) for (const q of [-2, 2]) s += w * .5 * shade(p.x + f.x * d - f.z * q, p.z + f.z * d + f.x * q); return 1 + .95 * Math.min(1, s * 1.25); },
     rt, scan, cams, now: true,
     render(dt, all) {
-      if ((scanT -= dt) <= 0 || all || this.now) { scanT = .6; scan(); } const todo = RAD.map((_, i) => all || this.now || n % EVERY[i] === (i ? 1 : 0)); n++; this.now = false; const was = list.map(o => { const m = o.material; o.material = matOf(m); return m; });
+      if ((scanT -= dt) <= 0 || all || this.now) { scanT = .6; scan(); } const todo = RAD.map((_, i) => all || this.now || n % EVERY[i] === (i ? 1 : 0)); n++; this.now = false; if (o.free) axes(); const was = list.map(o => { const m = o.material; o.material = matOf(m); return m; });
       const au = G.scene.matrixWorldAutoUpdate; try { todo.forEach((v, i) => { if (v) { cascade(i); G.scene.matrixWorldAutoUpdate = false; } }); } finally { list.forEach((o, i) => { o.material = was[i]; }); G.scene.matrixWorldAutoUpdate = au; }
     },
   };

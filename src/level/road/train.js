@@ -27,9 +27,9 @@ export async function roadMaterials(G, noise) {
 }
 export async function buildTrain(G, zones, M, as, P) {
   const W = new Merger((c, m) => c), groups = { a: new THREE.Group(), b: new THREE.Group(), c: new THREE.Group(), d: new THREE.Group(), e: new THREE.Group() }, Z = { a: zones.flat, b: zones.stock, c: zones.cars, d: zones.tank, e: zones.tail }; for (const k in groups) { groups[k].name = 'car_' + k; Z[k].add(groups[k]); }
-  const put = (n, c, x, y, z, yaw = 0, o = {}) => W.put(P[n], mat4(x, y, z, yaw), c, { as, ...o });
-  put('tractor', 'a', 0, 0, -40.5); DECKS.forEach(([id, z], i) => put(i ? 'deck1' : 'deck0', id, 0, 0, z, 0, { tint: { paint: PAINT[id] } })); GAPS.forEach((z, i) => { const c = 'abcd'[i]; put('hitch', c, 0, 0, z); put('gang', c, 0, 0, z); });
-  put('stock', 'b', 0, 0, -13.5); put('tank', 'd', 0, 0, 17.5); put('school', 'e', -.45, 0, 31.2); put('clamp', 'c', .85, 0, 2.1); put('spare', 'e', -1.1, 0, 38.8); for (const [x, z] of BRAKES) put('brakepost', 'e', x, 0, z);
+  const put = (n, c, x, y, z, yaw = 0, o = {}) => W.put(P[n], mat4(x, y, z, yaw, 1, 1, o.sz || 1), c, { as, ...o });
+  put('tractor', 'a', 0, 0, -40.5); DECKS.forEach(([id, z], i) => put(i ? 'deck1' : 'deck0', id, 0, 0, z, 0, { tint: { paint: PAINT[id] } })); GAPS.forEach((z, i) => { const c = 'abcd'[i]; put('hitch', c, 0, 0, z); put('gang', c, 0, 0, z, 0, { sz: .8 }); });
+  put('stock', 'b', 0, 0, -13.5); put('tank', 'd', 0, 0, 17.5, 0, { sz: .955 }); put('school', 'e', -.45, 0, 31.2); put('clamp', 'c', .85, 0, 2.1); put('spare', 'e', -1.1, 0, 38.8); for (const [x, z] of BRAKES) put('brakepost', 'e', x, 0, z);
   for (const b of G.layout.boxes) if (b.m) put(b.m, OF(b.z), b.x, 0, b.z, b.m === 'sacks' ? Math.PI / 2 : b.yaw || 0);
   W.build(M, c => groups[c]);
   // parts that a hand moves

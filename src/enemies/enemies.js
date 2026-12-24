@@ -33,7 +33,7 @@ export async function createEnemies(G) {
   const boostOf = e => 1 + 4.5 * Math.min(1, Math.max(0, (cam.distanceTo(e.pos) - 9) / 20));
   // which of a squad carry what. Even spread, not dice: two in a row never both hide behind a screen at level 1
   const carry = m => { const n = ++seq, u = (n * .618034) % 1, w = (n * .754878 + .31) % 1, shield = u < KIT.shield.share[m.shield || 0]; return { shield, plate: w < KIT.plate.share[m.plate || 0], thrower: !shield && (n * .569840 + .1) % 1 < KIT.flush.share[m.flush || 0] * 1.3 }; };
-  const extra = new Set(), X = G.chapter > 1 ? (await import('./fallen.js')).createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) : null; dir.x = X; const X3 = S3 ? (await import('./resistance.js')).createResistance(G, { dir, nav, pool, list, rm, X }) : S4 ? (await import('./country.js')).createCountry(G, { dir, list }) : null;
+  const extra = new Set(), X = G.chapter > 1 ? (await import('./fallen.js')).createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) : null; dir.x = X; const X3 = S3 ? (await import('./resistance.js')).createResistance(G, { dir, nav, pool, list, rm, X }) : S4 ? (await import('./country.js')).createCountry(G, { dir, list }) : G.layout.decks ? (await import('./riders.js')).createRiders(G, { dir, nav, pool, list, rm, X }) : null;
   const api = {
     list, dir, nav, rigs, rig: rigs.sentinel, pool, charges, perf: { ai: 0, anim: 0, doll: 0 },
     spawn(o) {
@@ -56,7 +56,7 @@ export async function createEnemies(G) {
         }
         best *= S;
       }
-      const c = charges.raycast(o, d, best); if (c) return { enemy: c.hit, part: 'torso', dist: c.dist, point: o.clone().addScaledVector(d, c.dist), normal: d.clone().negate() };
+      const x = X3?.ray?.(o, d, best); if (x) return { ...x, point: o.clone().addScaledVector(d, x.dist), normal: d.clone().negate() }; const c = charges.raycast(o, d, best); if (c) return { enemy: c.hit, part: 'torso', dist: c.dist, point: o.clone().addScaledVector(d, c.dist), normal: d.clone().negate() };
       return hit ? { enemy: hit, part, dist: best, point: o.clone().addScaledVector(d, best), normal: hn.clone() } : null;
     },
     update(dt) {
@@ -64,7 +64,7 @@ export async function createEnemies(G) {
       for (let i = 0; i < list.length; i++) { const e = list[i]; if (e.alive) X3?.tick?.(e, dt) || e.tick(dt); else bodies++; } X?.update(dt); X3?.update(dt); charges.update(dt); const T1 = performance.now();
       G.camera.getWorldPosition(cam); frustum.setFromProjectionMatrix(pm.multiplyMatrices(G.camera.projectionMatrix, G.camera.matrixWorldInverse)); const zoom = G.camera.fov / 78, F = G.weapons?.fx;
       for (let i = list.length - 1; i >= 0; i--) {
-        const e = list[i], d = cam.distanceTo(e.pos) * zoom, kh = e.kind === 'reaper' ? 2 : 1; if (e.off) { if (X.falling(e, dt)) rm(e); continue; }
+        const e = list[i], d = cam.distanceTo(e.pos) * zoom, kh = e.kind === 'reaper' ? 2 : 1; if (e.off) { if ((e.sw ? X3 : X).falling(e, dt)) rm(e); continue; }
         if (e.alive) { e.doll.anchors(e.prev); e.pdt = dt; e.anim.update(e.inp, dt); e.body.commit(e.pos); }
         else { // power down: the lights stutter out, sparks run over it, it falls, it sleeps; it sinks when there are too many or it is old and unseen
           e.bodyT += dt; const t = e.bodyT, g = t < .9 ? (Math.random() < .5 ? 6 * (1 - t) : .3) : t < 2.6 ? 1.1 * (1 - (t - .9) / 1.7) * (.7 + .3 * Math.sin(t * 40)) : 0; e.body.glow(g); e.body.heat = g * (kh > 1 ? 1.6 : .5); if (t < 1.6 * kh && F?.spark) e.shock(dt); const moving = !e.doll.asleep; if (moving) e.doll.step(dt, G.physics); else if (e.anim.plates.list.some(q => q.loose && q.rest < .5) && t < 9) { e.anim.plates.update(dt); e.body.commit(e.pos, e.sink); } const h = e.body.P[0], S = e.body.s; e.pos.set(h.x * S, 0, h.z * S); const w = e.body.P[e.pool === 'hunter' || e.pool === 'scout' || e.pool === 'stalker' || e.pool === 'architect' ? 0 : B.chest]; (e.wreckPos ||= V()).set(w.x * S, Math.max(0, w.y * S - .35 * kh), w.z * S); // smoke follows the fall
@@ -82,5 +82,5 @@ export async function createEnemies(G) {
     a.subVectors(Z, A); const L2 = a.lengthSq(), wx = o.x - A.x, wy = o.y - A.y, wz = o.z - A.z, de = d.x * a.x + d.y * a.y + d.z * a.z, dw = d.x * wx + d.y * wy + d.z * wz, ew = a.x * wx + a.y * wy + a.z * wz; let s = 0; if (L2 > 1e-8) { const den = L2 - de * de; s = den > 1e-8 ? (ew - dw * de) / den : 0; s = Math.min(1, Math.max(0, s)); }
     let t = s * de - dw; if (t < 0) return -1; if (L2 > 1e-8) { s = Math.min(1, Math.max(0, (ew + t * de) / L2)); t = s * de - dw; } b.copy(A).addScaledVector(a, s); const r = r0 + (r1 - r0) * s, x = o.x + d.x * t - b.x, y = o.y + d.y * t - b.y, z = o.z + d.z * t - b.z, q = x * x + y * y + z * z; if (q > r * r) return -1; t -= Math.sqrt(r * r - q); if (t < 0) return -1; hp.copy(o).addScaledVector(d, t); return t;
   }
-  if (S4) api.country = X3.api; else if (X3) Object.assign(api, X3.api); return api;
+  if (S4) api.country = X3.api; else if (G.layout.decks) api.riders = X3.api; else if (X3) Object.assign(api, X3.api); return api;
 }

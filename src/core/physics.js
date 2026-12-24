@@ -45,7 +45,7 @@ export class Physics {
       }
     }
     const B = this.bounds; pos.x = Math.min(B.x1 - radius, Math.max(B.x0 + radius, pos.x)); pos.z = Math.min(B.z1 - radius, Math.max(B.z0 + radius, pos.z));
-    const oy = pos.y; pos.y += vel.y * dt;
+    if (this.decks && vel.y <= .01 && Math.abs(pos.y) < .1) this.keep(pos, vel); const oy = pos.y; pos.y += vel.y * dt;
     const g = this.groundHeight(pos.x, pos.z, oy + 0.05, radius * 0.75);
     if (pos.y <= g + (vel.y <= 0 && oy - g < 0.3 && oy - g > -0.01 && this._wasG ? 0.3 : 0)) { if (vel.y <= 0) { pos.y = g; vel.y = 0; grounded = true; } }
     this._wasG = grounded;
@@ -56,6 +56,8 @@ export class Physics {
     const dx = x - b.x, dz = z - b.z, lx = Math.abs(dx * b.c - dz * b.s) - b.hx, lz = Math.abs(dx * b.s + dz * b.c) - b.hz;
     const ax = Math.max(0, lx), az = Math.max(0, lz); return ax * ax + az * az < r * r;
   }
+  // the edge of a deck catches whoever is standing on it: over the side only by jumping
+  keep(p, v) { let b = 1e9, X = 0, Z = 0; for (const d of this.decks) { const m = d.narrow ? .04 : .08, x = Math.min(d.x1 - m, Math.max(d.x0 + m, p.x)), z = Math.min(d.z1, Math.max(d.z0, p.z)), l = Math.abs(x - p.x) + Math.abs(z - p.z); if (l < b) { b = l; X = x; Z = z; if (!l) return; } } if (b > .6) return; if (X !== p.x) v.x = 0; if (Z !== p.z) v.z = 0; p.x = X; p.z = Z; }
   blockedAt(x, z, y, r, h, skip) { for (const b of this.near(x, z)) if (b !== skip && b.y + b.hy > y + 0.02 && b.y - b.hy < y + h && this.overlap(b, x, z, r)) return true; return false; }
   groundHeight(x, z, maxY = 1e9, r = 0.2) { let g = this.floorY; for (const b of this.near(x, z)) { const t = b.y + b.hy; if (t > g && t <= maxY && this.overlap(b, x, z, r)) g = t; } return g; }
   surfaceAt(x, z, y) { let g = this.floorY, s = 'wet'; for (const b of this.near(x, z)) { const t = b.y + b.hy; if (t > g && t <= y + 0.1 && this.overlap(b, x, z, 0.1)) { g = t; s = b.surface; } } return s; }

@@ -67,6 +67,7 @@ export const dawnOf = L => L.id === 2 ? DAWN : null;
 // chapter 4: probes store how much of the sun itself they see; the sun is drawn by day.js and not from the light table
 export const DAY = { key: { az: 2.007, el: .44, wide: .05, high: .05 } };
 export const dayOf = L => L.id === 4 ? DAY : null;
+export const stormOf = L => L.id === 5; // chapter 5: rain and lightning, see storm.js
 export const keyOf = L => dayOf(L)?.key || dawnOf(L)?.key || KEY;
 export const MOON = [.456, .743, -.489]; // towards the moon: north-east, high enough to reach half of the road
 export const giFile = L => `textures/render_gi${L.id === 1 ? '' : L.id}.bin`;
