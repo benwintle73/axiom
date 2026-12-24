@@ -33,7 +33,7 @@ for (int i = 0; i < NF; i++) { if (uFC`),
 // ---- bounced light: one set of probes for what always burns and one per region, added together as the lamps come and go ----
 const LMAX = 4, LPOW = 2.4, PL = 7; // planes per layer: brightness, red share, green share, direction x y z, share of what this probe sees that belongs to the region (first layer: openness)
 export async function loadGI(G, U) {
-  const L = G.layout, { GI, GRID } = gridsOf(L), N = GI.n[0] * GI.n[1] * GI.n[2], b = await (await fetch(G.assetBase + giFile(L))).arrayBuffer(), h = new Uint32Array(b, 0, 5); if (h[0] !== lightHash(L)) { console.log('render: GI bake is stale, run tools/dev/render/bake_gi.mjs 3'); return null; }
+  const L = G.layout, { GI, GRID } = gridsOf(L), N = GI.n[0] * GI.n[1] * GI.n[2], b = await (await fetch(G.assetBase + giFile(L))).arrayBuffer(), h = new Uint32Array(b, 0, 5); if (h[0] !== lightHash(L)) { console.log('render: GI bake is stale, run tools/dev/render/bake_gi.mjs with the chapter'); return null; }
   const raw = new Uint8Array(await new Response(new Blob([new Uint8Array(b, 20)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), nl = h[1], M = h[2]; let o = 0; const at = new Uint32Array(M); { let m = 0; for (let q = 0; q < N; q++) if (raw[q >> 3] >> (q & 7) & 1) at[m++] = q; o = Math.ceil(N / 8); }
   const lum = new Float32Array(256); for (let i = 0; i < 256; i++) lum[i] = (i / 255) ** LPOW * LMAX;
   const half = THREE.DataUtils.toHalfFloat, tex = new Uint16Array(N * 8), acc = new Float32Array(M * 8), layers = [], P = k => raw.subarray(o + k * M, o + k * M + M);
@@ -55,7 +55,7 @@ export async function loadGI(G, U) {
 // ---- the driver ----
 export function createMetro(G, U, set, grids, gi, post) {
   const { layout, scene } = G, R = layout.regions, L = set.L, C = G.camera, V3 = () => new THREE.Vector3(), reg = {}, lampOf = {}; for (const l of L) { lampOf[l.id] = l; l.c0 = [...l.color]; }
-  const from = { works: layout.objectives.desk.p, hall: [0, 0, -26], line: [0, 0, 44], ...Object.fromEntries(Object.entries(layout.switches).map(([k, s]) => [k, s.p])) };
+  const from = { works: layout.objectives.desk?.p, hall: [0, 0, -26], line: [0, 0, 44], ...Object.fromEntries(Object.entries(layout.switches || {}).map(([k, s]) => [k, s.p])) };
   for (const r of R) { const own = L.filter(l => l.pw === r.id), red = L.filter(l => l.dk === r.id), f = from[r.id] || [0, 0, 0]; own.forEach((l, i) => { l.o = l.ord ?? Math.hypot(l.p[0] - f[0], l.p[2] - f[2]); }); own.sort((a, b) => a.o - b.o); const sum = own.reduce((s, l) => s + l.I, 0) || 1, far = own.at(-1)?.o || 1, near = own[0]?.o || 0;
     // a lamp catches when the relay in front of it has closed: nearest first, about three seconds to the last one
     const span = r.id === 'works' ? 2.6 : 1.9; own.forEach((l, i) => { l.at0 = .30 + span * (l.o - near) / Math.max(1, far - near) * .8 + span * .2 * i / own.length + .05 * h1(i * 7.3); l.seed = h1(i * 3.7 + r.id.length); l.big = l.I > 100; }); reg[r.id] = { id: r.id, own, red, sum, want: own.length ? 0 : 1, t: 99, lv: own.length ? 0 : 1, n: 0, pre: 0 }; }
@@ -83,16 +83,16 @@ export function createMetro(G, U, set, grids, gi, post) {
   // ---- how a place looks: between its dark and its lit look. What lies in the other room is left to the probes ----
   const LA = {}, eyeLit = { v: 0 }, look = (id, zone) => mixLook(LOOKS[id], LIT[id] || LOOKS[id], id === 'terminus' ? eyeLit.v : clamp(level(id)), LA[id] ||= {});
   // ---- headlamp ----
-  const T = G.torch = { on: 0, pos: V3(), dir: new THREE.Vector3(0, 0, -1) }, f = V3(), r3 = V3(), up = V3(), tmp = V3(), hit = {}, spot = V3(), cam = new THREE.PerspectiveCamera(104, 1, .12, 34), inCab = (x, z) => grids.cabs.some(c => Math.abs(x - c[0]) < 1.7 && Math.abs(z - c[1]) < 1.95);
-  let want = 0, tOn = 9, reach = 6, bounce = 0; const pw = 640;
+  const T = G.torch = Object.assign(G.torch || {}, { on: 0, pos: V3(), dir: new THREE.Vector3(0, 0, -1) }), HAND = layout.id === 0, f = V3(), r3 = V3(), up = V3(), tmp = V3(), hit = {}, spot = V3(), cam = new THREE.PerspectiveCamera(104, 1, .12, 34), inCab = (x, z) => grids.cabs.some(c => Math.abs(x - c[0]) < 1.7 && Math.abs(z - c[1]) < 1.95);
+  let want = 0, tOn = 9, reach = 6, bounce = 0; const pw = HAND ? 470 : 640;
   function head(dt, cutTo) {
     const e = C.matrixWorld.elements, p = C.position; r3.set(e[0], e[1], e[2]); up.set(e[4], e[5], e[6]); f.set(-e[8], -e[9], -e[10]); const near = cutTo || dt === 0, k = near ? 1 : 1 - Math.exp(-17 * dt);
-    T.dir.lerp(f, k).normalize(); T.pos.copy(p).addScaledVector(up, .17).addScaledVector(r3, -.19).addScaledVector(f, -.02);
-    const lit = inCab(p.x, p.z) ? 1 : litAt(p.x, p.z) * .62 + litAt(p.x + f.x * 7, p.z + f.z * 7) * .38, w = want ? lit < .58 : lit < .36; if (near) { want = w ? 1 : 0; tOn = 9; T.on = want; } else if (w !== !!want) { want = w ? 1 : 0; tOn = w ? -.42 : 0; if (!w) E.emit('torch:off', {}); }
-    const o = tOn; tOn += dt; if (want && o < 0 && tOn >= 0) E.emit('torch:on', {}); T.on = want ? tOn < 0 ? 0 : tOn < .05 ? .7 : tOn < .1 ? .1 : tOn < .5 ? .75 + tOn * .5 : 1 : near ? 0 : Math.max(0, T.on - dt * 2.6);
+    T.dir.lerp(f, k).normalize(); if (HAND) T.pos.copy(p).addScaledVector(up, -.17).addScaledVector(r3, .17).addScaledVector(f, .16); else T.pos.copy(p).addScaledVector(up, .17).addScaledVector(r3, -.19).addScaledVector(f, -.02);
+    const lit = inCab(p.x, p.z) ? 1 : litAt(p.x, p.z) * .62 + litAt(p.x + f.x * 7, p.z + f.z * 7) * .38, w = HAND ? !!T.want : want ? lit < .58 : lit < .36; if (near) { want = w ? 1 : 0; tOn = 9; T.on = want; } else if (w !== !!want) { want = w ? 1 : 0; tOn = w ? HAND ? 0 : -.42 : 0; if (!w && !HAND) E.emit('torch:off', {}); }
+    const o = tOn; tOn += dt; if (!HAND && want && o < 0 && tOn >= 0) E.emit('torch:on', {}); T.on = want ? tOn < 0 ? 0 : tOn < .05 ? .7 : tOn < .1 ? .1 : tOn < .5 ? .75 + tOn * .5 : 1 : near ? 0 : Math.max(0, T.on - dt * 2.6);
     // how far the core reaches: dimmed close to a wall, as an eye would do it
     const h = T.on > 0 ? G.physics.raycast(T.pos, T.dir, 30, hit) : null, d = h ? h.dist : 30; reach += (d - reach) * (near ? 1 : 1 - Math.exp(-(d < reach ? 16 : 7) * dt)); const g = .42 + .58 * smooth(.3, 7.5, reach), S = pw * T.on * g;
-    const lens = G.craft?.has?.('lens'); U.uHeadP.value.set(T.pos.x, T.pos.y, T.pos.z, S > .5 ? S : 0); U.uHeadC.value.set(.95, .98, 1.04, lens ? 1.15 : 1); const sh = T.on > 0 && post.cfg.ao > 0; // shadows from the high tier up
+    const lens = G.craft?.has?.('lens'); U.uHeadP.value.set(T.pos.x, T.pos.y, T.pos.z, S > .5 ? S : 0); if (HAND) U.uHeadC.value.set(1.06, .90, .66, 1.2); else U.uHeadC.value.set(.95, .98, 1.04, lens ? 1.15 : 1); const sh = T.on > 0 && post.cfg.ao > 0; // shadows from the high tier up
     U.uHeadD.value.set(T.dir.x, T.dir.y, T.dir.z, sh ? 2 * Math.tan(52 * Math.PI / 180) / (G.mobile ? 512 : 1024) : -1); if (sh) { cam.position.copy(T.pos); cam.up.copy(Math.abs(T.dir.y) > .95 ? r3 : tmp.set(0, 1, 0)); cam.lookAt(tmp.copy(T.pos).add(T.dir)); cam.updateMatrixWorld(); }
     if (h) { tmp.copy(h.point).addScaledVector(h.normal, .5).addScaledVector(T.dir, -.35); spot.lerp(tmp, near ? 1 : 1 - Math.exp(-9 * dt)); bounce += ((h.dist < 24 ? 1 : 0) - bounce) * (near ? 1 : 1 - Math.exp(-8 * dt)); } else bounce *= near ? 0 : Math.exp(-8 * dt);
     const wid = clamp(reach * .22, .3, 2.4), bk = S * bounce * .0105 * reach * reach / (reach * reach * .72 + 10); U.uHeadB.value.set(spot.x, spot.y, spot.z, 1.2 + wid * wid); U.uHeadBC.value.set(bk * 1.0, bk * .97, bk * .92, 0); return sh;

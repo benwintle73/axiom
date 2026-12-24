@@ -12,7 +12,7 @@ export class ColdMission extends Mission {
   line(k) { const [who, text, dur] = LINES[k]; this.G.events.emit('mission:radio', { who, text, dur, line: k }); }
   once(k) { if (this.told[k]) return; this.told[k] = 1; this.line(k); }
   talk(...ks) { let t = .1; for (const k of ks) { this.later(t, () => this.line(k)); t += LINES[k][2] + .35; } return t; }
-  light(on) { if (this.torch === on) return; this.torch = on; this.G.torch.on = on ? 1 : 0; this.G.events.emit(on ? 'torch:on' : 'torch:off', {}); }
+  light(on) { if (this.torch === on) return; this.torch = on; this.G.torch.want = on; this.G.torch.on = on ? 1 : 0; this.G.events.emit(on ? 'torch:on' : 'torch:off', {}); }
   // no harm done: it has you by the coat, the picture fades, and you stand where the stage began
   taken() { if (this.takeT > 0) return; this.takeT = 2.2; this.times = (this.times || 0) + 1; this.G.player.frozen = true; this.line('p_take'); this.G.hud && (this.G.hud.fadeTo = 1); }
   begin(i, G) {
@@ -65,7 +65,7 @@ export class ColdMission extends Mission {
   }
   tick(dt, z, s) {
     const G = this.G, T = G.torch, P = G.player; if (this.takeT > 0) { if ((this.takeT -= dt) <= 0) { this.takeT = 0; this.jumpTo(s); } return; }
-    if (this.have && s < 4 && !P.frozen && G.input.hit('KeyF')) this.light(!this.torch); T.pos.copy(P.eyePos); T.pos.y -= .22; T.dir.copy(P.forward); this.porters.update(dt);
+    if (this.have && s < 4 && !P.frozen && G.input.hit('KeyF')) this.light(!this.torch); this.porters.update(dt);
     [this.wardTick, this.corridorTick, this.kitchenTick, this.plantTick, this.askingTick][s].call(this, dt, z);
   }
 }

@@ -25,6 +25,7 @@ export const LOOKS = {
 };
 // chapter 3 with the lamps on: gold light, green shade. `sky` is the light a lit room gives to whatever sees it (per probe, so a dark platform next to it stays dark)
 export const LIT = {
+  ward: look({ amb: [.10, .095, .08], sky: [.22, .19, .13], gloss: .4, fog: [.002, .002, .3, 1.25], room: [.045, .038, .026], vol: .5, exp: 1.2, rim: [.72, .60, .42], fill: [.42, .42, .38] }), corridor: look({ amb: [.09, .09, .08], sky: [.20, .18, .13], gloss: .6, fog: [.003, .003, .3, 1.25], room: [.04, .036, .028], vol: .6, exp: 1.25, rim: [.70, .60, .44], fill: [.42, .42, .38] }), plant: look({ amb: [.075, .080, .07], sky: [.17, .14, .09], gloss: .2, fog: [.004, .005, .3, 1.25], room: [.036, .030, .020], vol: .9, exp: 1.3, rim: [.70, .58, .40], fill: [.42, .42, .38] }),
   line: look({ amb: [.085, .115, .125], sky: [.15, .15, .11], gloss: .35, fog: [.008, .010, .35, 1.25], room: [.040, .036, .026], vol: 1.9, exp: 1.45, rim: [.62, .54, .40], fill: [.40, .42, .38] }), works: look({ amb: [.075, .100, .100], sky: [.17, .16, .11], gloss: .25, fog: [.005, .006, .3, 1.25], room: [.036, .031, .020], vol: .9, exp: 1.35, rim: [.70, .58, .40], fill: [.42, .43, .38] }), terminus: look({ amb: [.085, .120, .115], sky: [.20, .23, .19], gloss: .55, fog: [.0038, .004, .3, 1.25], room: [.022, .026, .021], vol: .5, exp: 1.24, rim: [.72, .62, .46], fill: [.42, .45, .40] }),
 };
 // The sky of each group. z zenith, h horizon, g glow low towards the fires, r rose above it, dark/lit smoke deck, k sharpness and height of the glow

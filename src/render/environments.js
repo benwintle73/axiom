@@ -20,7 +20,7 @@ export function createEnvironments(G, U, { hide, zones, set, metro, refresh }) {
   return {
     async capture(tick = async () => {}) {
       const pos = G.camera.position.clone();
-      for (const k of [...Object.keys(SPOTS), ...(metro ? ['works', 'terminus'].map(q => q + '+') : [])]) { const id = k.replace('+', ''), at = SPOTS[id]; metro?.hold(q => q === 'landing' || k !== id ? 1 : 0); // with +: the place with its lamps on
+      for (const k of [...Object.keys(SPOTS), ...(metro ? (G.layout.envLit || ['works', 'terminus']).map(q => q + '+') : [])]) { const id = k.replace('+', ''), at = SPOTS[id]; metro?.hold(q => q === 'landing' || k !== id ? 1 : 0); // with +: the place with its lamps on
         G.camera.position.fromArray(at); G.camera.updateMatrixWorld(); refresh(); zones.update(0, true); refresh(); const undo = zones.showGroup(set.group);
         const was = hide.map(m => m.visible), rw = U.uTier.value.w; hide.forEach(m => { m.visible = false; }); U.uCheap.value = 1; U.uTier.value.w = 0; U.uVM.value = 0; cube.position.fromArray(at);
         // CubeCamera renders six times with different cameras; keep view->world in sync through a hook on each face camera
@@ -29,7 +29,7 @@ export function createEnvironments(G, U, { hide, zones, set, metro, refresh }) {
       }
       metro?.hold(null); G.camera.position.copy(pos); G.camera.updateMatrixWorld(); refresh(); zones.update(0, true); refresh(); last = ''; this.update(0, true);
     },
-    update(dt, now) { const id = zones.zone.id, k = now ? 1 : 1 - Math.exp(-3 * dt); let key = ''; const lit = metro && caps[id + '+'] ? Math.round(Math.min(1, id === 'works' ? metro.level('works') : metro.eyeLit.v) * 20) / 20 : 0; for (const c in caps) { w[c] = (w[c] || 0) + ((c === id ? 1 - lit : c === id + '+' ? lit : 0) - (w[c] || 0)) * k; key += Math.round(w[c] * 60) + ','; } if (key !== last && Object.keys(caps).length && (now || ++skip % 2 === 0)) { last = key; blend(); } },
+    update(dt, now) { const id = zones.zone.id, k = now ? 1 : 1 - Math.exp(-3 * dt); let key = ''; const lit = metro && caps[id + '+'] ? Math.round(Math.min(1, id === 'terminus' ? metro.eyeLit.v : metro.level(id)) * 20) / 20 : 0; for (const c in caps) { w[c] = (w[c] || 0) + ((c === id ? 1 - lit : c === id + '+' ? lit : 0) - (w[c] || 0)) * k; key += Math.round(w[c] * 60) + ','; } if (key !== last && Object.keys(caps).length && (now || ++skip % 2 === 0)) { last = key; blend(); } },
     caps, w,
   };
 }
