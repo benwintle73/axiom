@@ -1,7 +1,7 @@
 // Grass: real blades, in clumps, on the parts of the ground that are meadow; tall in the patches you can hide in. Tiles of 8 m share two clump shapes. Every clump knows when it is far enough away to go, so nothing pops.
 // It bends in gusts that travel over the valley, and away from whatever walks through it.
 import * as THREE from 'three'; import { hook, clock } from '../materials.js'; import { height, cover, fbm } from './height.js';
-const T = 8, PUSH = 8;
+const PUSH = 8;
 let seed = 5; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 function clump(blades, segs, wide, spread) {
   const P = [], N = [], B = [], I = []; for (let b = 0; b < blades; b++) { const a = b * 2.399 + R() * .8, r = Math.sqrt((b + .5) / blades) * spread, x = Math.cos(a) * r, z = Math.sin(a) * r, f = a + (R() - .5) * 2.2, lean = .16 + R() * .5, h = .55 + R() * .45, w = wide * (.7 + R() * .6), dx = Math.cos(f), dz = Math.sin(f), o = P.length / 3;
@@ -11,7 +11,7 @@ function clump(blades, segs, wide, spread) {
 }
 const seeds = [[.33, .30, .13], [.40, .34, .17]];
 export function buildGrass(G, zone, noise) {
-  const L = G.layout, lo = G.mobile, near = clump(lo ? 6 : 13, lo ? 2 : 4, .020, .24), far = clump(lo ? 4 : 7, lo ? 1 : 2, .036, .27), uPush = { value: Array.from({ length: PUSH }, () => new THREE.Vector4(0, -99, 0, 1)) }, uCam = { value: new THREE.Vector3() }, uR = { value: new THREE.Vector2(lo ? 22 : 52, lo ? 60 : 135) }, uN = { value: noise };
+  const L = G.layout, lo = G.mobile, T = lo ? 13 : 8, near = clump(lo ? 6 : 13, lo ? 2 : 4, .020, .24), far = clump(lo ? 4 : 7, lo ? 1 : 2, .036, .27), uPush = { value: Array.from({ length: PUSH }, () => new THREE.Vector4(0, -99, 0, 1)) }, uCam = { value: new THREE.Vector3() }, uR = { value: new THREE.Vector2(lo ? 22 : 52, lo ? 60 : 135) }, uN = { value: noise };
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .62, side: THREE.DoubleSide }); m.name = 'grass'; m.userData.swKind = 'leaf'; m.userData.thin = 1; m.envMapIntensity = .5;
   hook(m, 'grass', sh => { Object.assign(sh.uniforms, { uPush, uCam, uR, uGN: uN, uClk: clock }); let v = sh.vertexShader; const rep = (a, b) => { if (!v.includes(a)) console.warn('grass: missing', a); v = v.replace(a, () => b); };
     rep('#include <common>', `#include <common>\nattribute vec4 iA, iB; attribute vec2 aB; uniform vec4 uPush[${PUSH}]; uniform vec3 uCam; uniform vec2 uR; uniform sampler2D uGN; uniform float uClk; varying vec3 vG; varying float vT;`);
@@ -32,7 +32,7 @@ export function buildGrass(G, zone, noise) {
     const ia = new THREE.InstancedBufferAttribute(A, 4), ib = new THREE.InstancedBufferAttribute(B, 4), ms = [near, far].map(c => { const e = new THREE.InstancedBufferGeometry(); e.setAttribute('position', c.P); e.setAttribute('normal', c.N); e.setAttribute('aB', c.B); e.setIndex(c.I); e.setAttribute('iA', ia); e.setAttribute('iB', ib); e.instanceCount = n; e.boundingSphere = new THREE.Sphere(new THREE.Vector3(mx, B[0] + .6, mz), T * .8 + 1); const o = new THREE.Mesh(e, m); o.name = 'grass'; o.visible = false; g.add(o); return o; }); tiles.push({ x: mx, z: mz, n, tall, ms }); }
   zone.add(g); const v = new THREE.Vector3();
   return { group: g, material: m, uPush, update() {
-    const c = G.camera.position; uCam.value.copy(c); for (const t of tiles) { const d = Math.hypot(t.x - c.x, t.z - c.z) - 5.6, r = t.tall ? uR.value.y : uR.value.x, on = d < r, cl = d < (lo ? 5 : t.tall ? 15 : 11), k = Math.min(1, Math.max(0, ((1 - Math.max(0, d) / r) * 3.2 + .35) / 2.2)); t.ms[0].renderOrder = t.ms[1].renderOrder = -40 + Math.min(39, d * .3); /* nearest first, and before the ground it hides */ t.ms[0].visible = on && cl; t.ms[1].visible = on && !cl; t.ms[cl ? 0 : 1].geometry.instanceCount = Math.max(1, Math.ceil(t.n * k)); }
+    const c = G.camera.position; uCam.value.copy(c); for (const t of tiles) { const d = Math.hypot(t.x - c.x, t.z - c.z) - T * .7, r = t.tall ? uR.value.y : uR.value.x, on = d < r, cl = d < (lo ? 5 : t.tall ? 15 : 11), k = Math.min(1, Math.max(0, ((1 - Math.max(0, d) / r) * 3.2 + .35) / 2.2)); t.ms[0].renderOrder = t.ms[1].renderOrder = -40 + Math.min(39, d * .3); /* nearest first, and before the ground it hides */ t.ms[0].visible = on && cl; t.ms[1].visible = on && !cl; t.ms[cl ? 0 : 1].geometry.instanceCount = Math.max(1, Math.ceil(t.n * k)); }
     let i = 0; const P = uPush.value, p = G.player.pos; P[i++].set(p.x, 0, p.z, .75); const near2 = (G.enemies?.list || []).filter(e => e.alive && e.pool !== 'scout').map(e => [e, (e.pos.x - c.x) ** 2 + (e.pos.z - c.z) ** 2]).sort((a, b) => a[1] - b[1]); for (const [e] of near2) { if (i > 5) break; P[i++].set(e.pos.x, 0, e.pos.z, e.pool === 'architect' ? 2.2 : e.pool === 'hunter' ? 1.25 : .8); }
     if (G.titan && G.titan.mode !== 'off') for (const l of G.titan.legs) if (i < PUSH && Math.hypot(l.p.x - c.x, l.p.z - c.z) < 60) P[i++].set(l.p.x, 0, l.p.z, 4.2 - Math.min(3.8, l.p.y)); while (i < PUSH) P[i++].set(0, 0, 9999, 1);
   } };

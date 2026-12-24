@@ -193,15 +193,18 @@ export function installHook(U, grids, haze, layout, metro) { // metro: chapter 3
     indirect = cut(indirect, '  // a body between lamp', DAWN_PUDDLE_BLOCK + '  // a body between lamp'); fog = FOG.slice(0, FOG.indexOf('if (uVM < .5) { float f = swFogAmt')) + DAWN_FOG + FOG.slice(FOG.indexOf('#endif\nif (any(isnan')); }
   THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG\n float fogFactor = 1. - exp(-fogDensity * vFogDepth); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);\n#endif`; // unlit sprites: plain exponential
   const clear = m => m.name === 'in_craze' ? 2 : m.transparent && /glass/i.test(m.name) ? 1 : 0; // 1 window panes, 2 crazed safety glass that glows with the fire outside
+  // shade, roughness and metal come from one picture: read it through one slot, not three. Graphics cards promise only sixteen
+  const same = (a, b) => a && b && a.source === b.source, one = m => (same(m.aoMap, m.roughnessMap) ? 1 : 0) + (same(m.metalnessMap, m.roughnessMap) ? 2 : 0);
   const patch = (sh, m) => {
     if (sh.fragmentShader.includes(' sampler2D uTab;')) return; // a level may chain two hooks, and each one ends here
     for (const k in U) sh.uniforms[k] = U[k]; const def = (m.userData.swKind === 'ground' ? '#define SW_GROUND\n' : m.userData.swKind === 'leaf' ? `#define SW_LEAF\n#define SW_THIN ${(m.userData.thin ?? 1).toFixed(2)}\n` : '') + (m.userData.swStatic ? '#define SW_STATIC\n' : '') + (clear(m) ? `#define SW_GLASS vec2(${clear(m) > 1 ? '.45, .62' : '.3, .45'})\n` : '');
     const rep = (a, b) => { if (!sh.fragmentShader.includes(a)) console.warn('render hook: missing', a, m.name); sh.fragmentShader = sh.fragmentShader.replace(a, () => b); };
     sh.fragmentShader = def + sh.fragmentShader; rep('#include <lights_pars_begin>', '#include <lights_pars_begin>\n' + pars);
+    { const n = one(m); if (n) rep('void main() {', (n & 1 ? '#define aoMap roughnessMap\n' : '') + (n & 2 ? '#define metalnessMap roughnessMap\n' : '') + 'void main() {'); }
     rep('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + surf); rep('#include <lights_fragment_begin>', '#include <lights_fragment_begin>\n' + lights); rep('#include <lights_fragment_maps>', indirect); rep('#include <fog_fragment>', fog);
     // metalness is needed by the surface block, so it must be declared earlier than three does it: order is already roughness, metalness, normal
   };
-  const key = m => 'sw' + (m.userData.swKind || '') + (m.userData.thin ?? '') + (m.userData.swStatic ? 's' : '') + (clear(m) ? 'g' + clear(m) : '');
+  const key = m => 'sw' + (m.userData.swKind || '') + (m.userData.thin ?? '') + (m.userData.swStatic ? 's' : '') + (clear(m) ? 'g' + clear(m) : '') + (one(m) ? 'o' + one(m) : '');
   const P = THREE.MeshStandardMaterial.prototype; P.onBeforeCompile = function (sh) { patch(sh, this); }; P.customProgramCacheKey = function () { return key(this); };
   // materials that carry their own onBeforeCompile (level tint/AO): run theirs, then ours
   const done = new WeakSet();
