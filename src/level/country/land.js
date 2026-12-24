@@ -1,7 +1,7 @@
 // The ground of the valley and the hills around it: one height field, seven photographed layers in two texture arrays, mixed by a painted map and by slope.
 import * as THREE from 'three'; import { hook } from '../materials.js'; import { height, cover } from './height.js';
-const NL = 7, TILE = [2.6, 2.4, 2.2, 5.5, 2.6, 3, 2.6], ROUGH = [.92, .90, .82, .86, .66, .88, .94];
-async function arrays(G) {
+export const NL = 7, TILE = [2.6, 2.4, 2.2, 5.5, 2.6, 3, 2.6], ROUGH = [.92, .90, .82, .86, .66, .88, .94];
+export async function arrays(G) {
   const S = G.mobile ? 512 : 1024, dir = `${G.assetBase}${G.mobile ? 'mobile/' : 'hd/'}textures/mc4_g`, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d', { willReadFrequently: true }), load = async k => { const d = new Uint8Array(S * S * 4 * NL), im = await Promise.all(Array.from({ length: NL }, (_, i) => fetch(`${dir}${i}_${k}.webp`).then(r => r.blob()).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })))); im.forEach((b, i) => { c.drawImage(b, 0, 0, S, S); d.set(c.getImageData(0, 0, S, S).data, i * S * S * 4); b.close(); });
     const t = new THREE.DataArrayTexture(d, S, S, NL); t.format = THREE.RGBAFormat; if (k === 'a') t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = G.mobile ? 2 : 8; t.needsUpdate = true; return t; };
   const [a, n] = [await load('a'), await load('n')]; return { a, n };

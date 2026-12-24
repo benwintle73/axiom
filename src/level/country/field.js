@@ -12,7 +12,7 @@ export function createField(G, name, kinds, { level, casts = () => true, step = 
   }
   const put = (meshes, picks) => meshes.forEach((parts, l) => { const a = picks[l], n = a.length; parts.forEach((o, w) => { o.count = n; o.visible = n > 0; if (!n) return; const M = o.instanceMatrix, A = M.array; if (w) A.set(parts[0].instanceMatrix.array.subarray(0, n * 16)); else for (let i = 0; i < n; i++) a[i].m.toArray(A, i * 16); M.clearUpdateRanges(); M.addUpdateRange(0, n * 16); M.needsUpdate = true; }); });
   const near = (a, b) => a.d - b.d;
-  return { group,
+  return { group, items: kinds.flatMap(k => k.items),
     // which shape each copy takes from here
     update(force) { const c = G.camera.position; if (last && !force && last.distanceToSquared(c) < step * step) return; last = (last || new THREE.Vector3()).copy(c); for (const k of kinds) for (const a of k.items) a.l = level(a, c); },
     // for the eye. No camera: everything

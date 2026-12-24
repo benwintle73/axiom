@@ -68,7 +68,7 @@ export class Scout extends Enemy {
   }
   bang(p) { const F = this.G.weapons?.fx; this.G.events.emit('scout:crash', { enemy: this, pos: p }); if (F?.spark) for (let k = 0; k < 9; k++) F.spark(p, t1.set(rr(-3, 3), rr(1, 4), rr(-3, 3)), .5, .004, .02, 12, 5, 1.4); }
   slump(dt) { const I = this.inp, s = this.stunT -= dt; this.age += dt; I.power = 0; this.fall = (this.fall || 0) + 9 * dt; this.alt = Math.max(.28, this.alt - this.fall * dt); if (this.alt <= .28 && this.fall > 1) { this.bang(t2.set(this.pos.x, .2, this.pos.z)); this.fall = 0; } this.vel.multiplyScalar(Math.exp(-3 * dt)); this.move(dt); I.alt = this.aimY = this.alt; I.lit = 0; this.body.glow(R() < .5 ? R() * 4 : .1); this.beam.set(this.anim.eye, this.anim.dir, 0, 1, 1, 1, dt); this.shock(dt); }
-  move(dt) { this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; collide(this.G.physics, this.pos, .42); }
+  move(dt) { this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; collide(this.G.physics, this.pos, .42, true); }
   update(dt) {
     this.age += dt; this.stats.t += dt; const D = this.D, I = this.inp, P = D.player, pl = this.G.player, e = this.anim.eye, dx = P.x - this.pos.x, dz = P.z - this.pos.z, d = Math.hypot(dx, dz), ky = Math.atan2(-dx, -dz), sweep = this.mods.sweep || 0, inside = this.indoor(); I.power = 1; if (this.st === 'react' && (this.reactT -= dt) <= 0) this.st = 'open';
     // senses: a wide eye, but it has to look at you

@@ -5,7 +5,7 @@ export class Nav {
   constructor(G) {
     this.G = G; const b = G.layout.bounds; this.x0 = b.x0; this.z0 = Math.ceil(b.z0 / S) * S; this.w = Math.ceil((b.x1 - b.x0) / S); this.h = Math.ceil((b.z1 - this.z0) / S); const n = this.n = this.w * this.h;
     this.walk = new Uint8Array(n); this.clear = new Float32Array(n); this.seen = new Uint8Array(n); this.occ = new Uint8Array(n);
-    const R = .40; for (let k = 0; k < this.h; k++) for (let i = 0; i < this.w; i++) { const x = this.cx(i), z = this.cz(k); this.clear[k * this.w + i] = Math.min(9, x - b.x0, b.x1 - x, z - b.z0, b.z1 - z); }
+    const R = .40; for (let k = 0; k < this.h; k++) for (let i = 0; i < this.w; i++) { const x = this.cx(i), z = this.cz(k); this.clear[k * this.w + i] = Math.min(9, x - b.x0, b.x1 - x, z - b.z0, b.z1 - z); if (G.layout.decks) this.clear[k * this.w + i] = Math.min(this.clear[k * this.w + i], edge(G.layout.decks, x, z)); }
     for (const q of G.physics.boxes) { // each box writes its distance into the cells it can matter to
       if (q.y - q.hy > 1.95 || q.y + q.hy < .3) continue; const r = Math.hypot(q.hx, q.hz) + 9, i0 = Math.max(0, Math.floor((q.x - r - this.x0) / S)), i1 = Math.min(this.w - 1, Math.ceil((q.x + r - this.x0) / S)), k0 = Math.max(0, Math.floor((q.z - r - this.z0) / S)), k1 = Math.min(this.h - 1, Math.ceil((q.z + r - this.z0) / S));
       for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) { const c = k * this.w + i, d = this.dist(q, this.cx(i), this.cz(k)); if (d < this.clear[c]) this.clear[c] = d; }
@@ -74,9 +74,12 @@ export class Nav {
   }
 }
 // push a vertical cylinder out of the boxes. Returns true if it touched something.
-export function collide(ph, p, r) {
+// how far inside a deck a point is (negative: over the edge). Where decks touch, the way across counts by its width alone
+const edge = (D, x, z) => { let m = -9; for (const d of D) { const a = Math.min(x - d.x0, d.x1 - x), c = Math.min(z - d.z0, d.z1 - z); m = Math.max(m, d.narrow && c > 0 ? a + .0 : Math.min(a, c)); } return m; };
+function aboard(D, p, r) { let b = null, bd = 1e9; for (const d of D) { const q = d.narrow ? Math.min(r, .3) : r, x = Math.min(d.x1 - q, Math.max(d.x0 + q, p.x)), z = Math.min(d.z1 - (d.narrow ? 0 : q * .3), Math.max(d.z0 + (d.narrow ? 0 : q * .3), p.z)), l = Math.hypot(x - p.x, z - p.z); if (l < bd) { bd = l; b = [x, z]; } } if (bd > 0) { p.x = b[0]; p.z = b[1]; } return bd > .001; }
+export function collide(ph, p, r, free = false) {
   let hit = false; for (let it = 0; it < 3; it++) {
     let mv = false; for (let gx = -1; gx <= 1; gx += 2) for (let gz = -1; gz <= 1; gz += 2) { const a = ph.near(p.x + gx * r, p.z + gz * r); for (let i = 0; i < a.length; i++) { const b = a[i]; if (b.y - b.hy > 1.9 || b.y + b.hy < .1) continue; const dx = p.x - b.x, dz = p.z - b.z, lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c, qx = Math.max(-b.hx, Math.min(b.hx, lx)), qz = Math.max(-b.hz, Math.min(b.hz, lz)); let ex = lx - qx, ez = lz - qz; const d2 = ex * ex + ez * ez; if (d2 >= r * r) continue; let nx, nz, pen; if (d2 > 1e-9) { const l = Math.sqrt(d2); nx = ex / l; nz = ez / l; pen = r - l; } else if (b.hx - Math.abs(lx) < b.hz - Math.abs(lz)) { nx = Math.sign(lx) || 1; nz = 0; pen = b.hx - Math.abs(lx) + r; } else { nx = 0; nz = Math.sign(lz) || 1; pen = b.hz - Math.abs(lz) + r; } p.x += (nx * b.c + nz * b.s) * pen; p.z += (-nx * b.s + nz * b.c) * pen; mv = hit = true; } }
     if (!mv) break;
-  } const B = ph.bounds; p.x = Math.min(B.x1 - r, Math.max(B.x0 + r, p.x)); p.z = Math.min(B.z1 - r, Math.max(B.z0 + r, p.z)); return hit;
+  } const B = ph.bounds; p.x = Math.min(B.x1 - r, Math.max(B.x0 + r, p.x)); p.z = Math.min(B.z1 - r, Math.max(B.z0 + r, p.z)); if (ph.decks && !free) hit = aboard(ph.decks, p, r) || hit; return hit;
 }

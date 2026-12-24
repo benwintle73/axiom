@@ -15,7 +15,7 @@ async function boot() {
   G.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: true }); G.renderer.setSize(innerWidth, innerHeight, false);
   G.scene = new THREE.Scene(); G.camera = new THREE.PerspectiveCamera(78, innerWidth / innerHeight, .05, 400); G.scene.add(G.camera);
   G.viewScene = new THREE.Scene(); G.viewCamera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, .01, 10);
-  G.physics = new Physics(); G.physics.bounds = layout.bounds; for (const b of layout.boxes) G.physics.add(b); G.physics.build();
+  G.physics = new Physics(); G.physics.bounds = layout.bounds; G.physics.floorY = layout.floorY ?? 0; G.physics.decks = layout.decks || null; for (const b of layout.boxes) G.physics.add(b); G.physics.build();
   if (layout.grass) G.hide = new Hide(G); if (layout.builds) G.builds = new Builds(G); G.power = new Power(G); G.input = new Input(canvas); G.player = new Player(G); G.combat = new Combat(G);
   prog(.05, layout.name); G.level = await createLevel(G, f => prog(.05 + f * .4, CH.place));
   prog(.45, 'Lights'); G.lighting = await createLighting(G); prog(.6, 'Weapons'); G.weapons = await createWeapons(G); prog(.75, 'Machines'); G.enemies = await createEnemies(G); prog(.88, 'Sound'); G.audio = await createAudio(G);

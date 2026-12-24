@@ -5,6 +5,7 @@ export const CHAPTERS = {
   2: { name: 'The Fallen', place: 'Alder Reach', load: async () => ({ layout: (await import('./level/suburb/layout.js')).layout, createLevel: (await import('./level/suburb/level.js')).createLevel, Mission: (await import('./core/mission_fallen.js')).FallenMission }) },
   3: { name: 'Resistance', place: 'Under the city', load: async () => ({ layout: (await import('./level/metro/layout.js')).layout, createLevel: (await import('./level/metro/level.js')).createLevel, Mission: (await import('./core/mission_resistance.js')).ResistanceMission }) },
   4: { name: 'Machine Country', place: 'The valley', load: async () => ({ layout: (await import('./level/country/layout.js')).layout, createLevel: (await import('./level/country/level.js')).createLevel, Mission: (await import('./core/mission_country.js')).CountryMission }) },
+  5: { name: 'The Long Road', place: 'The interstate', load: async () => ({ layout: (await import('./level/road/layout.js')).layout, createLevel: (await import('./level/road/level.js')).createLevel, Mission: (await import('./core/mission_road.js')).RoadMission }) },
 };
 export const LAST = 4;
 const KEY = 'axiom.done';

@@ -24,6 +24,8 @@ export const LOOKS = {
   platform: look({ amb: [.12, .17, .205], gloss: .7, fog: [.006, .008, .3, 1.2], room: [.032, .046, .062], vol: 1.8, exp: 1.7, rim: [.4, .5, .6], fill: [.36, .44, .54] }),
   // chapter 4: a clear early morning
 cutting: look({ sky: [.40, .55, .80], amb: [.030, .034, .040], out: 0, fog: [.002, .002, .3, 1.2], room: [.05, .055, .06], vol: 1, exp: 1.5, fill: [.5, .55, .6] }), valley: look({ sky: [1.30, 1.50, 1.82], amb: [.06, .068, .078], out: 1, fog: [.00125, .0012, .10, 1.2], room: [.3, .4, .5], vol: 1, exp: 1.18, rim: [1.1, 1., .8], fill: [.62, .70, .80] }),
+  // chapter 5: a night road in the rain. The train carries its own light; the country beyond it is only a shape until the sky is lit
+  ...Object.fromEntries(Object.entries({ flat: {}, stock: { amb: [.085, .088, .095], sky: [.05, .06, .08], out: .6, fog: [.004, .003, .3, 1.35], room: [.05, .042, .034], vol: 1.8, exp: 1.6 }, cars: {}, tank: {}, tail: {} }).map(([k, o]) => [k, look({ sky: [.115, .150, .200], amb: [.030, .037, .048], out: 1, gloss: .5, fog: [.0052, .0030, .16, 1.25], room: [.03, .036, .045], vol: 1.5, exp: 1.72, rim: [.55, .62, .72], fill: [.36, .42, .52], key: [.10, .13, .19], ...o })])),
 };
 // chapter 3 with the lamps on: gold light, green shade. `sky` is the light a lit room gives to whatever sees it (per probe, so a dark platform next to it stays dark)
 export const LIT = {
@@ -40,6 +42,7 @@ export const SKIES = {
   plaza: { z: [.011, .026, .062], h: [.036, .070, .088], g: [.88, .28, .045], r: [.14, .066, .034], dark: [.012, .016, .026], lit: [.062, .090, .14], k: [2.8, 3.8] },
 };
 SKIES.valley = { z: [.10, .19, .36], h: [.29, .36, .45], g: [.34, .24, .10], r: [.42, .32, .18], dark: [1, 1, 1], lit: [1, 1, 1], k: [5, 14] };
+SKIES.flat = SKIES.stock = { z: [.014, .020, .032], h: [.040, .052, .070], g: [.10, .085, .070], r: [.05, .045, .045], dark: [.012, .016, .024], lit: [.060, .074, .098], k: [2.2, 3.2] };
 export const LOWFOG = -8; // chapter 2, roof: the fog layer lies on the streets eight metres below
 // a little standing water where a pipe has broken: x, z, radius, amount
 export const POOL = { metro: [-5.4, -182.4, 2.1, 1] };
