@@ -1,5 +1,5 @@
 # /opt/bl/v/bin/python tools/blender/weapons_mobile.py  -> assets/mobile/models/weapons*  : the phone copies of all gun textures and meshes. Run after a bake or a pack.
-# Textures: half size, stronger compression. Meshes: same triangles, coarser steps, stored as byte planes of differences (src/weapons/assets.js `unpack` turns them back into a GLB).
+# Textures: half size, never over 1024, stronger compression. Meshes: same triangles, coarser steps, stored as byte planes of differences (src/weapons/assets.js `unpack` turns them back into a GLB).
 import gzip, json, struct, numpy as np
 from pathlib import Path
 from PIL import Image
@@ -28,7 +28,7 @@ def mesh(name):
 if __name__ == '__main__':
     tot = 0
     for f in sorted((D / 'models').glob('weapons_*.webp')):
-        im = Image.open(f); w, h = im.size; o = M / f.name; im.resize((w // 2, h // 2), Image.LANCZOS).save(o, quality=Q[f.stem.split('_')[-1]], method=6); tot += o.stat().st_size
+        im = Image.open(f); w, h = im.size; o = M / f.name; k = max(2, w // 1024); im.resize((w // k, h // k), Image.LANCZOS).save(o, quality=Q[f.stem.split('_')[-1]], method=6); tot += o.stat().st_size
     print('textures', tot // 1024, 'KB')
     for n in ('weapons',): s = mesh(n).stat().st_size; tot += s; print(n, s // 1024, 'KB')
     print('all', tot // 1024, 'KB')

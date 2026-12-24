@@ -243,6 +243,10 @@ def bake_material(name, d, sheets):
     e = g.plus(g.plus(edge, g.mul(g.sub(mid, .5), .55)), g.mul(g.sub(big, .5), .5)); w = g.mul(g.ss(e, .34, .60), A, True)
     sc = g.mul(g.ss(g.m('MAXIMUM', scr, g.sub(scr2, .02)), .70, .745), g.ss(big, .46, .62)); w = g.mx(w, g.mul(sc, .55 * min(1, A)))
     if d['bump'] == 'pit': w = g.mx(w, g.mul(g.ss(g.plus(g.mul(mid, .7), g.mul(big, .5)), .74, .80), .35 * A))
+    prim = hair = 0.
+    if d['bump'] == 'chip':  # glaze breaks at the corners: a pale primer ring round each bare chip; and the hairlines of years of cloths and tables
+        cr = g.plus(g.plus(g.mul(edge, .95), g.mul(g.noise(P, 420., 6., .7), .55)), g.mul(big, .25)); bare = g.ss(cr, .80, .825); pock = g.mul(g.ss(g.noise(P, 820., 2., .5), .735, .75), g.ss(big, .50, .60)); prim = g.mx(g.ss(cr, .745, .77), pock); w = g.mx(w, bare)
+        hair = g.mul(g.mx(g.ss(g.noise(P, 1500., 2., .5, (1, .035, 1)), .66, .70), g.ss(g.noise(P, 1300., 2., .5, (.5, .06, .07)), .67, .71)), g.ss(mid, .42, .60), True)
     grime = g.mul(g.sub(1., g.ss(tight, .35, .95)), g.ss(big, .3, .6), True)
     sep = g.add('ShaderNodeSeparateXYZ', {0: mm}); ns = g.add('ShaderNodeSeparateXYZ', {0: geo.outputs['Normal']}); engr = paint = yel = 0.
     for side, (img, b) in ({} if d.get('plain') else sheets).items():
@@ -259,15 +263,18 @@ def bake_material(name, d, sheets):
             q = g.add('ShaderNodeVectorMath', {0: mm, 1: (x, y, z)}, operation='DISTANCE').outputs[1]; burn = g.mx(burn, g.ss(g.plus(g.sub(1., g.m('DIVIDE', q, float(rad))), g.mul(g.sub(lick, .5), 1.3)), .05, .85))
         burn = g.mul(burn, .88 * d['burn'], True)
     col = g.scale(g.mix(w, d['base'], d['wear']), g.plus(*((.86, g.mul(big, .28)) if d['bump'] == 'chip' else (.72, g.mul(big, .56)))))
+    if d['bump'] == 'chip': col = g.mix(g.mul(g.mul(prim, g.sub(1., w), True), .85), col, (.27, .255, .235)); col = g.mix(g.mul(hair, .30), col, (.30, .29, .28))
     if d['bump'] == 'chip': col = g.mix(g.mul(g.ss(g.noise(P, 90., 5., .65, (1, .35, 1)), .50, .72), .34), col, (.23, .21, .185))   # hand grime and dust film
     col = g.mix(g.mul(grime, .75), col, (.05, .038, .028) if d['metal'] else (.020, .017, .013)); col = g.mix(g.mul(paint, .9), col, d.get('ink', (.52, .53, .50))); col = g.mix(g.mul(yel, .94), col, (.66, .35, .012)); col = g.mix(burn, col, (.016, .014, .013)); col = g.mix(g.mul(engr, .7), col, (.018, .017, .016))
     r = g.plus(g.plus(d['rough'], g.mul(g.sub(big, .5), .34)), g.mul(g.sub(mid, .5), .30)); r = g.fmix(g.mul(w, .75), r, .27 if d['wmetal'] else .42)
+    if d['bump'] == 'chip': smear = g.noise(P, 170., 4., .6, (1, .5, .7)); r = g.plus(g.plus(r, g.mul(g.ss(smear, .48, .66), .20)), g.plus(g.mul(hair, .22), g.mul(prim, .25)))   # where hands have been
     r = g.fmix(paint, g.plus(r, g.mul(grime, .28)), .55); r = g.fmix(burn, r, .74); r = g.mx(g.fmix(engr, r, .75), .16)
     me = g.mul(g.fmix(w, float(d['metal']), float(d['wmetal'])), g.sub(1., g.mul(g.mx(grime, g.mx(burn, g.mx(yel, g.mx(paint, engr)))), .8)), True)
     h = g.mul(engr, -.45)  # millimetres
     if d['bump'] == 'grain': h = g.plus(h, g.mul(fine, .035))
     if d['bump'] == 'pit': h = g.plus(g.plus(h, g.mul(g.ss(mid, .62, .74), -.09)), g.mul(fine, .02))
     if d['bump'] == 'chip': h = g.plus(g.plus(h, g.mul(w, -.22)), g.mul(fine, .008))
+    if d['bump'] == 'chip': h = g.plus(h, g.plus(g.mul(prim, -.10), g.mul(hair, -.030)))
     if d['bump'] == 'brush': h = g.plus(h, g.mul(scr, .03))
     if d['bump'] == 'stipple': vo = g.add('ShaderNodeTexVoronoi', {'Vector': mm, 'Scale': .52, 'Smoothness': .2}, feature='SMOOTH_F1'); h = g.plus(h, g.mul(g.ss(vo.outputs[0], .55, .1), .55))
     h = g.plus(h, g.mul(g.plus(sc, w), -.05)); bp = g.add('ShaderNodeBump', {'Strength': 1., 'Distance': .001, 'Height': h})

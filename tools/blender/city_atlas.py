@@ -23,11 +23,11 @@ class Atlas:
     def __init__(s, w, h, mode, bg): s.im = Image.new(mode, (w, h), bg); s.q = []; s.rects = {}
     def add(s, n, im): s.q.append((n, im))
     def pack(s, pad=4):
-        W, H = s.im.size; top = np.full(W, pad)  # skyline: every picture goes to the lowest place it fits
+        W, H = s.im.size; top = s.top = getattr(s, 'top', None) if getattr(s, 'top', None) is not None else np.full(W, pad)  # skyline: every picture goes to the lowest place it fits
         for n, im in sorted(s.q, key=lambda t: (-t[1].size[1], -t[1].size[0])):
             w, h = im.size; ys = [(top[x:x + w + pad].max(), x) for x in range(pad, W - w - pad + 1, 4)]; y, x = min(ys); assert y + h + pad <= H, (n, 'atlas full')
             top[x:x + w + pad] = y + h + pad; y = int(y); s.im.paste(im, (x, y)); s.rects[n] = [round(v, 5) for v in (x / W, 1 - (y + h) / H, (x + w) / W, 1 - y / H)]
-        print('used', top.max() / H)
+        s.q = []; print('used', top.max() / H)
 def put(key, rects):
     j = json.load(open(JS)) if os.path.exists(JS) else {}; j[key] = rects; json.dump(j, open(JS, 'w'), separators=(',', ':'))
 def eye(d, x, y, r, col=RED):  # AXIOM's mark: a ring broken at the bottom around a dot
@@ -54,7 +54,14 @@ def signs():
     im, d = new(220, 90, (0, 60, 28)); text(d, (110, 45), 'EXIT', F('Black', 58), (190, 255, 214)); A.add('exit', im)
     im, d = new(320, 64, (0, 0, 0)); d.rounded_rectangle([4, 14, 316, 50], 18, fill=(255, 250, 240)); A.add('bar', im)
     for n, c in dict(white=(255, 250, 240), warm=(255, 196, 120), red=(255, 26, 10), amber=(255, 140, 20), cyan=(110, 220, 255), green=(90, 255, 150), fire=(255, 110, 24), dim=(40, 32, 26), black=(0, 0, 0)).items(): A.add('c_' + n, Image.new('RGB', (24, 24), c))
-    A.pack(); A.im.save(f'{OUT}/city_signs.webp', quality=86, method=6); put('signs', A.rects)
+    A.pack()
+    # real shops, small, for whoever looks up. Packed after the rest: the models carry the places of the pictures above, which must never move
+    glow = lambda n, im: A.add(n, im8(np.asarray(im) / 255. + np.asarray(im.filter(ImageFilter.GaussianBlur(7))).astype(float) / 255 * .4)); D = os.path.dirname(os.path.abspath(__file__)) + '/signs/'
+    im, d = new(620, 166); g = Image.open(D + 'nolimits.png'); im.paste(g, (12, 10), g); glow('s_nolimits', im)
+    im, d = new(456, 184); im.paste(Image.new('RGB', (428, 165), (255, 226, 196)), (14, 9), Image.open(D + 'rejuven8.png').convert('L').resize((428, 165), Image.LANCZOS)); glow('s_rejuven8', im)
+    im, d = new(496, 196, (255, 255, 255)); g = Image.open(D + 'glass.png'); im.paste(g, (5, 3)); A.add('s_glass', im8(np.asarray(im) / 255. * np.array([.50, .53, .56])))  # a white light box, its lamps low
+    im, d = new(452, 92); g = Image.open(D + 'dynamic.png'); im.paste(g.resize((432, 67), Image.LANCZOS), (10, 12)); glow('s_dynamic', im); A.pack()
+    A.im.save(f'{OUT}/city_signs.webp', quality=86, method=6); put('signs', A.rects)
 def rgba(rgb, a): h, w = a.shape; o = np.zeros((h, w, 4)); o[..., :3] = rgb; o[..., 3] = a; return Image.fromarray((np.clip(o, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA')
 def dil(im, n=8):  # colour under transparent texels, so mips do not go black
     a = np.asarray(im).astype(float); m = a[..., 3] > 8; i = N.distance_transform_edt(~m, return_distances=False, return_indices=True); a[..., :3] = a[..., :3][i[0], i[1]]; return Image.fromarray(a.astype(np.uint8), 'RGBA')

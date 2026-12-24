@@ -3,6 +3,7 @@
 // skin matrix = T(P - root) * R(Q) * T(-bind). That keeps animation, IK and wrecks in one simple space. A hidden bone gets a zero matrix: its part is not there.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { wear } from './wear.js';
 // The first 21 bones of anything on two legs, in this order. B: their numbers
 const NAMES = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'uarmL', 'farmL', 'handL', 'clavR', 'uarmR', 'farmR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'gun', 'mag'];
 export const B = Object.fromEntries(NAMES.map((n, i) => [n, i]));
@@ -39,6 +40,7 @@ export async function loadRig(G, kind) {
   for (const k of ['glow', 'heat']) { const s = lod[1][k]; if (!s) continue; const P = s.geometry.attributes.position, n = s.geometry.attributes.normal, F = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { F[i * 3] = P.getX(i) + n.getX(i) * spec.far; F[i * 3 + 1] = P.getY(i) + n.getY(i) * spec.far; F[i * 3 + 2] = P.getZ(i) + n.getZ(i) * spec.far; } s.geometry.setAttribute('position', new THREE.BufferAttribute(F, 3)); }
   const an = Math.min(8, G.renderer.capabilities.getMaxAnisotropy()); for (const t of [col, orm, nrm]) t.anisotropy = an;
   const mat = new THREE.MeshStandardMaterial({ name: 'machine', map: col, normalMap: nrm, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, emissive: 0xc8d4e8, emissiveMap: col, emissiveIntensity: .022 }), far = mat.clone(); far.emissiveIntensity = .17; far.normalScale.multiplyScalar(.35); far.roughness = 1.35; far.envMapIntensity = .7; // calm highlights far away: a shape, not sparkle
+  if (!G.mobile && G.settings.quality !== 'low') await wear(G, mat, kind, spec.s);
   const glow = new THREE.MeshStandardMaterial({ name: 'machine_glow', color: 0x100404, roughness: .35, metalness: 0, emissive: RED.clone(), emissiveIntensity: 3 }), heat = glow.clone(); heat.name = 'machine_heat'; heat.emissive.copy(HEAT);
   const hand = s => { const a = mech['hand_' + s]; if (!a) return new THREE.Quaternion(); const f = i => new THREE.Vector3(a[i], a[i + 2], -a[i + 1]); return new THREE.Quaternion().setFromRotationMatrix(basis(f(0), f(3))).invert(); }; // blender -> three axes
   return { kind, spec, s: spec.s, names, idx, bind, at, mech, lod, mat, far, glow, heat, handL: hand('L'), handR: hand('R') };

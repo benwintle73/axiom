@@ -20,6 +20,7 @@ export class Pad {
     addEventListener('mousemove', e => { if (this.on && !G.input.locked && Math.hypot(e.movementX, e.movementY) > 6) this.leave(); });
     const out = () => { if (this.on && G.input.locked && !document.pointerLockElement) this.pause(); }; addEventListener('blur', () => G.mobile || out()); document.addEventListener('visibilitychange', () => document.hidden && out());
     G.events.on('weapon:fire', () => { const big = /BREAKER/i.test(G.weapons.hud().name); big ? this.rumble(170, 1, .8) : this.rumble(45, .35, .55); });
+    G.events.on('enemy:hit', e => { const far = 1 - clamp((e.dist || 0) / 90) * .5; if (e.killed) this.rumble(120, .55 * far, .9); else if (e.part === 'head' || e.enemy?.lastHit?.zone === 'core') this.rumble(55, .15, .85 * far); }); // a hit you can feel: a short tick for a weak spot, a thump for a kill
     G.events.on('hesitate', () => this.rumble(260, .2, .7)); G.events.on('emp:burst', () => this.rumble(220, .9, .5)); G.events.on('player:damage', e => this.rumble(140, clamp((e.amount || 10) / 26, .35, 1), .3)); G.events.on('player:land', () => this.rumble(60, .25, 0));
     // the machines are felt before they are seen: a Reaper's tread grows as it comes, and each of its moves has its own beat
     const by = (p, far) => { const q = G.player.pos, k = 1 - Math.hypot(p.x - q.x, p.z - q.z) / far; return k > 0 ? k * k * (3 - 2 * k) : 0; };
@@ -29,7 +30,8 @@ export class Pad {
     G.events.on('mission:complete', () => { this.free(); if (this.on) { G.input.locked = false; setTimeout(() => this.focus(document.querySelector('#next:not([hidden])') || document.querySelector('#again')), 60); } });
   }
   pad() { let best = null; for (const p of navigator.getGamepads?.() || []) if (p?.connected && p.buttons.length > 9 && (!best || p.timestamp > best.timestamp)) best = p; return best; }
-  rumble(duration, strongMagnitude, weakMagnitude) { if (!this.on || !this.G.settings.rumble) return; try { this.pad()?.vibrationActuator?.playEffect?.('dual-rumble', { duration, strongMagnitude, weakMagnitude, startDelay: 0 })?.catch?.(() => { }); } catch { } }
+  rumble(duration, strongMagnitude, weakMagnitude) { // the pad plays one effect at a time and a new one cuts the old: things felt in the same instant (the shot, the hit, the kill) are joined, the stronger of each
+    if (!this.on || !this.G.settings.rumble) return; const R = this.rum || (this.rum = { t: -1e4, d: 0, s: 0, w: 0 }), now = performance.now(); if (now - R.t < 40) { duration = Math.max(duration, R.d); strongMagnitude = Math.max(strongMagnitude, R.s); weakMagnitude = Math.max(weakMagnitude, R.w); } else R.t = now; R.d = duration; R.s = strongMagnitude; R.w = weakMagnitude; try { this.pad()?.vibrationActuator?.playEffect?.('dual-rumble', { duration, strongMagnitude, weakMagnitude, startDelay: 0 })?.catch?.(() => { }); } catch { } }
   enter(p) {
     this.on = true; this.ps = !/xbox|xinput|045e/i.test(p.id); document.body.classList.add('pad', 'haspad'); this.help();
   }

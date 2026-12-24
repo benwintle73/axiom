@@ -66,6 +66,12 @@ def build():
     H_ = lambda w, h, e=3.0: sup(w, Z - h, Z + h, e, 44); ringprism('hoop', H_(33, 27.8), H_(29.4, 24.2), 50, 74, 'polymer', 1.2, 2); ringprism('hoop2', H_(33.8, 28.6), H_(31, 26), 57, 67, 'gunmetal', .9, 2)
     lathe('em', (0, 52, Z - 26), (0, -1, .5), [(0, 3.4), (2.4, 3.4), (3, 2.6)], 'dark', 14, .2, 1)
     q = H_(29.8, 24.6); new('lens', [(x, SIGHT_Y, z) for x, z in q], [tuple(range(len(q)))], 'black', 'lens')
+    # ---- fixings and small parts on the big smooth faces, so they read as made of pieces
+    for x, y, z in ((-19, -44, 81.6), (19, -44, 81.6), (-17.6, -4, 80.2), (17.6, -4, 80.2)): screw((x, y, z), (x * .006, 0, 1), 3.1, h=1.1)
+    both(lambda: [lathe('pivot', (-33.2, -16, 71.5), (-1, 0, 0), [(0, 6.6), (1.5, 6.6), (2.1, 5.8), (1.3, 3.4)], 'steel', 28, .3), screw((-34, -16, 71.5), (-1, 0, 0), 3, h=1.5), lathe('pivot2', (-33.2, 58, 116), (-1, 0, 0), [(0, 3.6), (1.2, 3.6), (1.6, 2.8)], 'steel', 20, .25)])
+    both(lambda: prism('inlay', curve([(2, 74.6), (26, 83.4), (44, 95.4), (49, 104), (46, 104.6), (40.6, 97.4), (24.6, 86.6), (1, 77.4)], 4), -33.0, -34.1, 'rubber', .4, 2))
+    both(lambda: [screw((-31.0, y, z), (-1, 0, 0), 2.7, h=1.0) for y, z in ((-22, 38), (8, 2), (222, 8), (222, 34))])
+    ringprism('seal', [(x, z) for x, z in rrect(25.4, 14.6, 4.4, 4, 0, 62.6)], [(x, z) for x, z in rrect(22.6, 11.8, 3, 4, 0, 62.6)], -75.6, -72.4, 'rubber', .7, 2)
     # ---- status light: one fine line on each flank
     for s in (-1, 1): prism('glow', pill(168, 222, 38.6, 2.6), s * 27, s * 31.0, 'black', .5, 1, part='glow'); prism('glowb', pill(164, 226, 38.6, 6), s * 24, s * 30.4, 'black', .6, 1)
     # ---- moving parts
@@ -83,12 +89,18 @@ def build():
     # ---- markings
     L = Sheet(-370, 650, -240, 130, True); R = Sheet(-370, 650, -240, 130)
     for s in (L, R):
-        s.text(-52, 21, 'VK-7', 19, s.PNT); s.text(-51, 3.5, 'VANTAGE', 7.6, s.PNT); s.text(-296, 31, 'CITY SAFETY', 5.4, s.PNT); s.text(168, 14, 'CAL 7   SER 2089-0417', 3.3, s.ENG); s.text(168, 6, 'KEEP THE PEACE', 3.3, s.PNT)
+        s.text(-52, 21, 'VK-7', 19, s.PNT); s.text(-51, 3.5, 'VANTAGE', 7.6, s.PNT); s.text(-296, 31, 'CITY SAFETY', 5.4, s.PNT); s.text(168, 14, 'CAL 7   SER 2065-0417', 3.3, s.ENG); s.text(168, 6, 'KEEP THE PEACE', 3.3, s.PNT)
         s.line([(20, 32), (20, -2), (26, -8), (150, -8), (157, -2), (157, 10)] if s is L else [(20, 40), (20, -2), (26, -8), (116, -8), (122, -2), (122, 40)], .8, s.ENG); s.line([(-118, -1), (-60, -3)], .7, s.ENG)
         s.text(-42, -40, 'S   1   A', 4.2, s.PNT); s.text(84, -104, '30', 7, s.PNT); s.poly([(-224, 34), (-208, 34), (-212, 26), (-228, 26)], s.YEL)
         for i in range(3): s.poly([(176 + i * 7, -5), (179.4 + i * 7, -5), (176.4 + i * 7, 1), (173 + i * 7, 1)], s.PNT)
         s.text(560, 6, 'HOT', 7, s.PNT)
-    return {'L': L.save('vk_L'), 'R': R.save('vk_R')}
+        s.text(-42, 34, 'CERAMIC SHELL  NO SOLVENT', 2.5, s.PNT); s.text(60, 6, 'UNIT 0417   INSPECT 09-65', 2.6, s.PNT); s.text(-240, 29, 'PROPERTY OF THE CITY', 2.8, s.PNT)
+        for i, w in enumerate((1, .5, 1.6, .5, .8, 1.4, .5, 1, .5, 2, .6, .6, 1.3, .5, 1, .5, 1.6)): s.poly([(60 + i * 2, 10), (60 + i * 2 + w, 10), (60 + i * 2 + w, 16), (60 + i * 2, 16)], s.PNT)
+        s.poly([(240, 41), (247, 41), (243.5, 47)], s.YEL); s.text(250, 44, 'HOT SURFACE', 2.8, s.PNT); s.line([(238, -9), (404, -5)], .5, s.ENG)
+    T = Sheet(-60, 60, -100, 60)   # seen from above by the eye behind the gun
+    T.line([(-14, -50), (-10, -54), (10, -54), (14, -50), (14, -41), (10, -38), (-10, -38), (-14, -41), (-14, -50)], .5, T.ENG); T.text(-11.4, -43.4, 'VK-7 OPTIC UNIT', 2.5, T.PNT); T.text(-11.4, -47, 'NO PARTS TO SERVICE', 1.7, T.PNT); T.text(-11.4, -50, 'KEEP THE PEACE', 1.7, T.PNT)
+    T.poly([(-3, 1), (3, 1), (0, 6)], T.YEL); T.line([(-21, -30), (-21, 6)], .45, T.ENG); T.line([(21, -30), (21, 6)], .45, T.ENG)
+    return {'L': L.save('vk_L'), 'R': R.save('vk_R'), 'T': T.save('vk_T')}
 
 
 # Named frames in gun millimetres, consumed by the grasp solver and by src/weapons.
