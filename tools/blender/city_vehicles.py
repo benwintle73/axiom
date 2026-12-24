@@ -64,7 +64,7 @@ def car(n, hz, hy, bz, by, wf=.78, wr=.83, roofw=.76, doors=(.66, -.42, -1.3), g
 # The same two cars for the desktop: panels with real shut lines, a cabin you can look into, glass that breaks, lamps with lenses, wheels with spokes and brakes. Paint is 'cpaint' (clear coat).
 def rim(m, x, z, R=.335, w=.215):
     s = np.sign(x); rot = (0, 0, -s * np.pi / 2); at = (x, R, z); h = w / 2
-    m.lathe([(R * .70, -h), (R - .03, -h), (R - .010, -h + .014), (R, -h + .035), (R, h - .035), (R - .010, h - .014), (R - .028, h), (R - .040, h + .004), (R - .052, h - .002), (R - .066, h + .002), (R * .725, h - .006)], 40, 'rubber', at=at, rot=rot, ang=30)
+    m.lathe([(R * .70, -h), (R - .03, -h), (R - .010, -h + .014), (R, -h + .035), (R, h - .035), (R - .010, h - .014), (R - .028, h), (R - .040, h + .004), (R - .052, h - .002), (R - .066, h + .002), (R * .725, h - .006)], 40, 'rubber', at=at, rot=rot, ang=30, capt=False)
     for y in (-.05, 0, .05): m.lathe([(R + .0004, y - .004), (R + .0012, y), (R + .0004, y + .004)], 40, 'rubber', '#555555', at, rot, capb=False, capt=False)
     m.lathe([(R * .735, h - .002), (R * .745, h + .004), (R * .715, h + .003), (R * .69, h - .016), (R * .67, -h * .4)], 40, 'paint', '#d0d4d6', at, rot, capb=False, capt=False)
     m.lathe([(R * .70, -h * .55), (.001, -h * .5)], 24, 'rubber', '#444444', at, rot, capb=False); m.lathe([(R * .56, h * .12), (R * .56, h * .22), (R * .20, h * .24)], 32, 'metal', '#8f9294', at, rot, capb=False, capt=False)
@@ -171,7 +171,21 @@ def car_hi(n, hz, hy, bz, by, wf=.78, wr=.83, roofw=.76, doors=(.66, -.42, -1.3)
 if not LO: car = car_hi
 car('car0', [-2.25, -2.05, -1.72, -1.2, -.4, .3, 1.0, 1.55, 2.0, 2.25], [.80, .93, 1.0, 1.20, 1.335, 1.33, 1.12, .87, .74, .60], [-2.25, -1.8, 0, 1.5, 2.25], [.78, .87, .83, .80, .58])
 car('car1', [-2.25, -2.12, -1.9, -1.4, 0, .8, 1.5, 1.95, 2.25], [.86, 1.05, 1.2, 1.31, 1.34, 1.31, 1.10, .84, .64], [-2.25, -1.8, 0, 1.6, 2.25], [.84, .86, .82, .80, .60], .82, .88, .84, (.92, -.2, -1.2), (1.86, -2.06), True)
+def heavy(m, x, z, R=.46, w=.28):  # bus and lorry wheel: tall tyre, dished steel disc with hand holes, nuts, hub
+    s = np.sign(x); rot = (0, 0, -s * np.pi / 2); at = (x, R, z); h = w / 2; y0 = lambda q: (x + s * q)
+    m.lathe([(R * .60, -h), (R - .03, -h), (R - .008, -h + .02), (R, -h + .05), (R, h - .05), (R - .008, h - .02), (R - .035, h), (R - .06, h + .006), (R - .085, h - .002), (R - .11, h + .004), (R * .66, h - .01)], 44, 'rubber', at=at, rot=rot, ang=30, capt=False)
+    for y in (-.075, -.025, .025, .075): m.lathe([(R + .0004, y - .006), (R + .0014, y), (R + .0004, y + .006)], 44, 'rubber', '#555555', at, rot, capb=False, capt=False)
+    m.lathe([(R * .665, h - .012), (R * .675, h + .004), (R * .645, h + .004), (R * .625, h - .02), (R * .60, h - .06), (R * .50, h - .085), (R * .40, h - .085), (R * .345, h - .045), (R * .24, h - .035)], 44, 'paint', '#c3c7c8', at, rot, capb=False, capt=False, ang=35)
+    m.lathe([(R * .245, h - .036), (R * .235, h + .004), (R * .17, h + .012), (R * .165, h + .030), (R * .12, h + .038), (.001, h + .038)], 28, 'metal', '#8b9092', at, rot, capb=False)
+    for i in range(10):
+        t = i * np.pi / 5; c, q = np.cos(t), np.sin(t); m.lathe([(.001, 0), (.030, 0)], 12, 'rubber', '#222222', (y0(h - .078), R + q * R * .50, z + c * R * .50), rot, capb=False, capt=False); m.lathe([(.030, -.004), (.034, .004), (.038, -.004)], 12, 'paint', '#a9adae', (y0(h - .080), R + q * R * .50, z + c * R * .50), rot, capb=False, capt=False)
+        t += np.pi / 10; m.cyl((y0(h - .04), R + np.sin(t) * R * .292, z + np.cos(t) * R * .292), (y0(h - .012), R + np.sin(t) * R * .292, z + np.cos(t) * R * .292), .013, 6, 'chrome')
+def lamps(m, x, y, z, e, w=.36, h=.17, cols=('white', 'white', 'amber')):  # lamp cluster on a flat end
+    m.box((x, y, z + e * .004), (w, h, .02), 'dglass', b=.008); m.box((x, y, z - e * .002), (w + .03, h + .03, .02), 'rubber', '#666666', .01)
+    for i, c in enumerate(cols):
+        p = (x + np.sign(x) * (-.115 + i * .115), y, z + e * .012); m.lathe([(.046, 0), (.050, .006), (.044, .006), (.030, .001), (.001, .001)], 20, 'chrome', '#c8cccd', p, (np.pi / 2 * e, 0, 0), capb=False); m.sw((p[0], y, p[2] + e * .004), (.034, .034, .008), c, 'blink' if c == 'amber' else 'lamp', b=.003)
 # ---- bus and tram share the body builder
+CP = 'paint' if LO else 'cpaint'
 def coach(n, hw, hl, H, axles, Rw, band, ends, dest, nose, seg=(), floor=.36, doors=(), lit=False):
     m = new(n)
     def w(z): t = max(0, (abs(z) - (hl - .75)) / .75); return hw * (1 - .22 * t ** 2.4)
@@ -183,10 +197,10 @@ def coach(n, hw, hl, H, axles, Rw, band, ends, dest, nose, seg=(), floor=.36, do
     def mat(i, j, z, y):
         if i >= 0 and isseg(z): return ('fabric', DK)
         if j == 0: return ('rubber', '#ffffff')
-        if j == 1: return ('paint', band)
-        if j == 2 or j == 4: return ('rubber', '#ffffff') if j == 4 else ('paint', '#ffffff')
+        if j == 1: return (CP, band)
+        if j == 2 or j == 4: return ('rubber', '#ffffff') if j == 4 else (CP, '#ffffff')
         if j == 3: return ('rubber', '#ffffff') if i >= 0 and ispost(z) else 'cglass'
-        return ('paint', '#ffffff')
+        return (CP, '#ffffff')
     # windows are cut to whole panes between posts, so split only where the body needs it
     loft(m, Z, sec, mat, 40)
     for z in seg:
@@ -202,7 +216,7 @@ def coach(n, hw, hl, H, axles, Rw, band, ends, dest, nose, seg=(), floor=.36, do
     for d in doors:
         for o in (-.60, 0, .60): m.b2((hw * .985, .34, d + o - .03), (hw + .012, H - .66, d + o + .03), 'rubber', b=.004)
         m.sw((hw + .004, H - .68, d), (.02, .03, 1.1), 'green' if lit else 'dim')
-    for a in axles: m.b2((-hw * .9, .25, a - Rw - .1), (hw * .9, 1.0, a + Rw + .1), 'rubber', b=0); [wheel(m, s * (hw - .16), a, Rw, .28) for s in (-1, 1)]
+    for a in axles: m.b2((-hw * .9, .25, a - Rw - .1), (hw * .9, 1.0, a + Rw + .1), 'rubber', b=0); [(wheel if LO else heavy)(m, s * (hw - .16), a, Rw, .28) for s in (-1, 1)]
     for e in (1, -1) if ends == 2 else (1,):
         m.quad((0, H - .42, e * (hl - .02)), hw * 1.45, .24, 'sign', dest, (0, 0 if e > 0 else np.pi, 0), off=.045)
         xs = np.linspace(-hw * .74, hw * .74, 5 if LO else 9); f = lambda x: hl + .012 - .0 * abs(x); strip(m, [(x, .80, e * f(x)) for x in xs], .05, .02, 'white' if e > 0 else 'red'); m.b2((-hw * .7, .28, e * (hl - .05)), (hw * .7, .60, e * (hl + .015)), 'rubber', b=.03)
@@ -210,18 +224,52 @@ def coach(n, hw, hl, H, axles, Rw, band, ends, dest, nose, seg=(), floor=.36, do
     for z in (-hl * .5, hl * .28): m.b2((-hw * .62, H - .06, z - 1.05), (hw * .62, H - .0, z + 1.05), 'paint', TR, .03); LO or [m.b2((-hw * .5, H - .01, z - .8 + k * .4), (hw * .5, H + .004, z - .74 + k * .4), 'rubber', b=0) for k in range(5)]
     return m
 m = coach('bus', 1.3, 5.4, 3.1, (3.35, -3.1), .46, '#6fa89a', 1, 'l_bus', 0, doors=(1.6, -1.2)); [m.quad((s * 1.312, .74, -.4), 2.6, .42, 'decal', 't_city', (0, s * np.pi / 2, 0)) for s in (-1,)]
+if not LO:  # what makes it a bus and not a box: seams, hatches, arch lips, lamps, mirrors, wipers, bumpers, door gear
+    hw, hl, H, Rw = 1.3, 5.4, 3.1, .46; w = lambda z: hw * (1 - .22 * max(0, (abs(z) - (hl - .75)) / .75) ** 2.4); ax = (3.35, -3.1); inarch = lambda z: any(abs(z - a) < Rw + .10 for a in ax); SM = '#3a3a3a'
+    for s in (-1, 1):
+        for a in ax: t = np.linspace(-.05, np.pi + .05, 24); m.tube([(s * (w(a + (Rw + .08) * np.cos(q)) + .004), Rw + (Rw + .08) * np.sin(q), a + (Rw + .08) * np.cos(q)) for q in t], .016, 6, 'rubber', '#888888')
+        zz = np.linspace(-hl + .1, hl - .1, 40); m.tube([(s * (w(z) + .006), 1.035, z) for z in zz], .016, 6, 'rubber', '#888888'); m.tube([(s * (w(z) + .004), 1.115, z) for z in zz], .007, 5, 'chrome', '#8a8e90')
+        for z in np.arange(-4.7, 4.8, .94):
+            if not inarch(z): m.strut((s * (w(z) + .001), .27, z), (s * (w(z) + .001), 1.02, z), .006, .006, 'rubber', SM)
+        for z in (-4.25, -1.9, .35) if s < 0 else (-4.25, -2.2, 2.65):  # hatches with a lock
+            for y in (.47, .88): m.strut((s * (w(z) + .002), y, z - .30), (s * (w(z) + .002), y, z + .30), .006, .006, 'rubber', SM)
+            for o in (-.30, .30): m.strut((s * (w(z) + .002), .47, z + o), (s * (w(z) + .002), .88, z + o), .006, .006, 'rubber', SM)
+            m.cyl((s * w(z), .80, z + .22), (s * (w(z) + .010), .80, z + .22), .016, 10, 'chrome')
+        for z in np.arange(-4.4, 4.5, 1.22): m.strut((s * (hw * .986 + .004), 2.02, z - .48), (s * (hw * .986 + .004), 2.02, z + .48), .02, .012, 'rubber', '#777777')
+        for z in (-4.9, -2.4, 0., 2.2, 4.6): m.sw((s * (w(z) + .010), .97, z), (.012, .03, .075), 'amber', 'lamp')
+        m.tube([(s * .95, 2.72, hl - .12), (s * 1.12, 2.70, hl + .10), (s * 1.24, 2.52, hl + .16), (s * 1.25, 2.36, hl + .16)], .020, 8, 'rubber', '#777777'); m.box((s * 1.25, 2.12, hl + .16), (.21, .46, .12), 'rubber', '#777777', .035, seg=2); m.box((s * 1.25, 2.13, hl + .098), (.17, .38, .008), 'chrome', '#c8ccd0', .002)
+        lamps(m, s * .76, .92 - .12, hl + .012, 1); lamps(m, s * .80, .98, -hl - .012, -1, .30, .15, ('red', 'red', 'amber')); m.strut((s * .10 - .02, 1.16, hl + .028), (s * .62 - .02, 1.94 if s > 0 else 1.80, hl + .024), .016, .012, 'rubber', '#666666'); m.strut((s * .34, 1.30, hl + .030), (s * .86, 2.05, hl + .026), .010, .03, 'rubber', '#444444')
+        for y in (1.0, 1.9): m.box((s * .55, y - .62 + .02, hl + .02), (.12, .02, .03), 'rubber', '#555555', .004)
+    m.box((0, .42, hl + .035), (1.98, .30, .10), 'rubber', '#9a9a96', .04, seg=2); [m.b2((-.55, y, hl + .083), (.55, y + .016, hl + .092), 'metal', '#5c6063', .002) for y in (.34, .39, .44, .49)]; m.box((0, .40, -hl - .035), (1.98, .26, .10), 'rubber', '#9a9a96', .04, seg=2)
+    m.strut((-1.0, 1.095, hl + .012), (1.0, 1.095, hl + .012), .02, .014, 'rubber', '#777777'); m.b2((-.26, .62, hl + .010), (.26, .75, hl + .022), 'rubber', '#666666', .004); m.quad((0, .685, hl + .024), .33, .08, 'decal', 't_auto')
+    for i in range(9): m.box((0, 1.20 + i * .055, -hl - .012), (1.5, .034, .02), 'rubber', '#777777', .003, (.5, 0, 0))
+    for x in (-.80, .80): m.strut((x, 1.15, -hl - .006), (x, 1.72, -hl - .006), .008, .008, 'rubber', SM)
+    for d in (1.6, -1.2):  # doors: four leaves, rubber lips, rails, step edge
+        for o in (-.30, .30):
+            m.tube([(hw + .012, 1.0, d + o + .16 * np.sign(o)), (hw + .045, 1.04, d + o + .16 * np.sign(o)), (hw + .045, 1.72, d + o + .16 * np.sign(o)), (hw + .012, 1.76, d + o + .16 * np.sign(o))], .012, 6, 'chrome'); m.b2((hw + .002, .36, d + o - .26), (hw + .012, .40, d + o + .26), 'rubber', '#777777', 0)
+        m.b2((hw - .30, .31, d - .60), (hw + .015, .35, d + .60), 'metal', '#8a8e88', .004); m.b2((hw + .001, .31, d - .60), (hw + .018, .35, d + .60), CP, '#e2b04a', .002)
 m = coach('tram', 1.35, 7.4, 3.2, (), .4, '#c8643c', 2, 'l_tram', 0, seg=(-2.45, 2.45), floor=.30, doors=(-4.9, 0, 4.9), lit=True)
 for z in (-5.3, -.0, 5.3): m.b2((-1.1, .06, z - .9), (1.1, .5, z + .9), 'char', b=.03); [m.lathe([(.27, -.06), (.30, -.05), (.30, .05), (.27, .06)], 18, 'metal', '#8a8e90', (s * .74, .30, z + o), (0, 0, np.pi / 2)) for s in (-1, 1) for o in (-.55, .55)]
 # ---- parcel truck, 1.3 x 3.8 x 3
 m = new('truck'); m.b2((-1.28, .82, -3.76), (1.28, 2.98, 2.30), 'paint', '#ffffff', .07)
 for s in (-1, 1): m.b2((s * 1.285 - .012, .9, -3.6), (s * 1.285 + .012, 1.02, 2.2), 'metal', DK, 0); m.quad((s * 1.300, 2.1, -.7), 4.2, .84, 'decal', 't_parcel', (0, s * np.pi / 2, 0)); [m.b2((s * 1.285 - .01, 1.05, z - .02), (s * 1.285 + .012, 2.9, z + .02), 'paint', '#d8d8d4', 0) for z in ((-3.2, 1.9) if LO else np.arange(-3.4, 2.3, .55))]
 def tw(z): t = max(0, (z - 3.2) / .6); return 1.26 * (1 - .22 * t ** 2.2)
-Zt = [2.28, 2.6, 2.9, 3.2, 3.4, 3.6, 3.72, 3.8]; TH = PC([2.28, 2.6, 3.2, 3.6, 3.8], [2.62, 2.50, 1.9, 1.35, 1.0]); m2 = lambda i, j, z, y: ('rubber', '#ffffff') if j == 0 else 'dglass' if (j > 2 and z < 3.62 and j < 5) else ('paint', '#6d8f98')
+Zt = [2.28, 2.6, 2.9, 3.2, 3.4, 3.6, 3.72, 3.8]; TH = PC([2.28, 2.6, 3.2, 3.6, 3.8], [2.62, 2.50, 1.9, 1.35, 1.0]); m2 = lambda i, j, z, y: ('rubber', '#ffffff') if j == 0 else 'dglass' if (j > 2 and z < 3.62 and j < 5) else (CP, '#6d8f98')
 loft(m, Zt, lambda z: [(tw(z) * .96, .34), (tw(z), .62), (tw(z), .98), (tw(z) * .95, max(1.0, TH(z) - .12)), (tw(z) * .86, float(TH(z))), (0, float(TH(z)) + .03)], m2, 40); m.b2((-1.1, .42, -3.7), (1.1, .84, 3.3), 'rubber', b=.02); strip(m, [(x, .84, 3.81) for x in np.linspace(-.9, .9, 5)], .05, .02, 'white')
-for z in (2.6, -1.9, -2.95): [wheel(m, s * 1.12, z, .44, .30, '#8d9294') for s in (-1, 1)]
+for z in (2.6, -1.9, -2.95): [wheel(m, s * 1.12, z, .44, .30, '#8d9294') if LO else heavy(m, s * 1.12, z, .44, .30) for s in (-1, 1)]
 m.b2((-1.1, .9, -3.80), (1.1, 1.9, -3.72), 'rubber', b=0)
 for i in range(6 if LO else 9): y = 1.95 + i * .108 * (9 / (6 if LO else 9)); m.box((0, y, -3.775), (2.2, .10, .03), 'metal', '#a4a9a8', .008)
 for i in range(7): s_ = r(.22, .5); m.box((r(-.8, .8), .92 + s_ / 2, r(-3.70, -3.5)), (s_, s_ * .8, .3), 'wood', '#e0b888', .01, (0, r(-.1, .1), 0))
+if not LO:
+    for s in (-1, 1):
+        lamps(m, s * .74, .66, 3.80, 1, .34, .15); m.tube([(s * 1.20, 2.15, 3.0), (s * 1.42, 2.13, 3.16), (s * 1.45, 1.95, 3.18)], .020, 8, 'rubber', '#777777'); m.box((s * 1.45, 1.70, 3.18), (.20, .44, .12), 'rubber', '#777777', .035, seg=2); m.box((s * 1.45, 1.71, 3.118), (.16, .36, .008), 'chrome', '#c8ccd0', .002)
+        for z in (2.44, 3.12): m.strut((s * (tw(z) + .002), .50, z), (s * (tw(z) * .975 + .002), 1.40, z), .007, .007, 'rubber', '#3a3a3a')
+        Q = [(2.46, 1.42), (3.34, 1.42), (3.10, 1.72), (2.86, 2.02), (2.62, 2.20), (2.46, 2.24)]; sx = lambda z, y, o: s * (tw(z) * (1 - .05 * np.clip((y - .98) / (float(TH(z)) - 1.10), 0, 1)) + o); f = list(range(6)); f = f[::-1] if s > 0 else f
+        m.add([(sx(z, y, .004), y, z) for z, y in Q], [f], 'dglass'); m.tube([(sx(z, y, .004), y, z) for z, y in Q + Q[:1]], .012, 6, 'rubber', '#777777')
+        m.box((s * (tw(3.0) + .008), 1.02, 2.62), (.02, .035, .17), 'rubber', '#555555', .006); m.b2((s * 1.10 - .14, .30, 2.42 + .62), (s * 1.10 + .14, .36, 2.42 + .95), 'metal', '#777b7c', .01)
+        m.b2((s * 1.20 - .02, .48, -1.35), (s * 1.20 + .02, .78, 1.75), 'metal', '#8a8e90', .01); [m.strut((s * 1.22, y, -1.35), (s * 1.22, y, 1.75), .012, .03, 'metal', '#9a9ea0') for y in (.54, .72)]
+        for z in (-3.5, -.4, 2.1): m.sw((s * 1.298, .86, z), (.012, .03, .075), 'amber', 'lamp')
+    m.box((0, .44, 3.82), (2.0, .24, .10), 'rubber', '#9a9a96', .035, seg=2); m.b2((-.26, .56, 3.862), (.26, .68, 3.872), 'rubber', '#666666', .004); m.quad((0, .62, 3.876), .33, .08, 'decal', 't_auto'); m.box((0, .56, -3.84), (2.3, .12, .09), 'metal', '#a8482e', .015)
 strip(m, [(x, .70, -3.80) for x in (-1.1, -.6)], .10, .03, 'red'); strip(m, [(x, .70, -3.80) for x in (.6, 1.1)], .10, .03, 'red')
 if __name__ == '__main__':
     for m in L: m.bake(30, 1.2, 0.)

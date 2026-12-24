@@ -39,9 +39,20 @@ vec2 cyUp = vMapUv; { float cyD = length( vViewPosition ), cyK = ${deep.toFixed(
 #define vRoughnessMapUv cyUp
 #include <map_fragment>`); // the tangent frame keeps the flat uv, everything read from a texture takes the moved one
   f = swap(f, '#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n#define vNormalMapUv cyUp'); sh.fragmentShader = f; };
-export const tintHook = (m, bare = false, mean = 0, deep = 0) => hook(m, `t${+bare}${mean}${deep}`, sh => { relief(sh, deep); sh.fragmentShader = swap(swap(sh.fragmentShader, '#include <color_fragment>', TINT(bare, mean)), '#include <aomap_fragment>', AO); });
 const WORLDV = ['#include <common>\nvarying vec3 cyP, cyN;', '#include <project_vertex>\ncyP = ( modelMatrix * vec4( transformed, 1. ) ).xyz; cyN = normalize( mat3( modelMatrix ) * objectNormal );'];
 const world = sh => { sh.vertexShader = swap(swap(sh.vertexShader, '#include <common>', WORLDV[0]), '#include <project_vertex>', WORLDV[1]); };
+// Years of rain on the old fronts: blocks with joints, dark runs under every ledge, damp near the pavement. World space, so no two bays match.
+const weather = (sh, noise) => { world(sh); sh.uniforms.cyWn = { value: noise }; let f = swap(sh.fragmentShader, '#include <common>', '#include <common>\nuniform sampler2D cyWn; varying vec3 cyP, cyN;');
+  sh.fragmentShader = swap(f, '#include <roughnessmap_fragment>', /* glsl */`#include <roughnessmap_fragment>
+{ float up = 1. - smoothstep( .35, .75, abs( cyN.y ) ); vec2 w = vec2( dot( cyP.xz, vec2( - cyN.z, cyN.x ) ), cyP.y ); float fl = cyP.y < 5. ? cyP.y / 5. : fract( ( cyP.y - 5. ) / 3.4 );
+  float run = texture2D( cyWn, vec2( w.x * .83, w.y * .035 + .2 ) ).r * .6 + texture2D( cyWn, vec2( w.x * 2.9, w.y * .06 ) ).g * .4, big = texture2D( cyWn, w * vec2( .06, .045 ) + .4 ).r;
+  float s = smoothstep( .40, .72, run ) * ( .30 + .70 * smoothstep( .15, .95, fl ) ), damp = smoothstep( 1.5, .0, cyP.y + ( big - .5 ) * 1.6 );
+  float y = ( cyP.y - 5. ) / .85, fy = fwidth( y ), row = floor( y ), jy = 1. - smoothstep( .009, .009 + fy * 1.2, abs( fract( y ) - .5 ) ), x = w.x / 1.7 + mod( row + step( .5, fract( y ) ), 2. ) * .5, fx = fwidth( x ), jx = 1. - smoothstep( .0045, .0045 + fx * 1.2, abs( fract( x ) - .5 ) );
+  float joint = max( jy * smoothstep( .16, .03, fy ), jx * smoothstep( .10, .02, fx ) ), tone = texture2D( cyWn, vec2( floor( x + .5 ) * .37, floor( y + .5 ) * .23 ) ).g;
+  diffuseColor.rgb *= mix( vec3( 1. ), vec3( .36, .345, .31 ), up * clamp( s * .78 + damp * .55, 0., .88 ) ) * ( .86 + .24 * big ) * mix( 1., .84 + .32 * tone, up ) * ( 1. - up * joint * .62 );
+  roughnessFactor = clamp( roughnessFactor + up * ( joint * .2 - s * .16 ), .2, 1. ); }`); };
+export const tintHook = (m, bare = false, mean = 0, deep = 0, rain = null) => hook(m, `t${+bare}${mean}${deep}${rain ? 'w' : ''}`, sh => { relief(sh, deep); sh.fragmentShader = swap(swap(sh.fragmentShader, '#include <color_fragment>', TINT(bare, mean)), '#include <aomap_fragment>', AO); if (rain) weather(sh, rain); });
+
 
 // ---- windows: every pane shows a room with depth, drawn by the pixel shader. Some burn, some still have their lamps on, most are dark.
 const ROOM = /* glsl */`
@@ -85,7 +96,7 @@ function windows(m, T, deep) {
     sh.vertexShader = swap(swap(sh.vertexShader, '#include <common>', '#include <common>\nvarying vec2 cyUv;'), '#include <begin_vertex>', '#include <begin_vertex>\ncyUv = uv;');
   });
 }
-export async function createMaterials(G, M = {}, tick = () => {}) {
+export async function createMaterials(G, M = {}, tick = () => {}, rain = false) { // rain: weathered stone, for the old city
   const L = new THREE.TextureLoader(), base = G.assetBase + 'textures/city_', an = Math.min(8, G.renderer.capabilities.getMaxAnisotropy());
   // desktop: photo-scanned sets where there is one (tools/hd_textures.py). depth of each in metres
   const HD = G.mobile || G.settings.quality === 'low' ? {} : { stone: .008, paving: .012, asphalt: .014, concrete: .022, wood: .010, tile: .005, fabric: 0 }, hd = n => n in HD, deep = n => (HD[n] || 0) / TILE[n];
@@ -94,7 +105,7 @@ export async function createMaterials(G, M = {}, tick = () => {}) {
   for (const n in TILE) { const o = { hd: hd(n), ...(hd(n) && { an: Math.min(16, G.renderer.capabilities.getMaxAnisotropy()) }) }; jobs[n + 'A'] = tex(n + '_a', true, o); jobs[n + 'N'] = tex(n + '_n', false, o); jobs[n + 'O'] = tex(n + '_o', false, o); }
   const T = Object.fromEntries(await Promise.all(Object.entries(jobs).map(async ([k, p]) => [k, await p]))), std = o => new THREE.MeshStandardMaterial(o);
   const mean = { stone: .53, paving: .118, asphalt: .012, concrete: .126, wood: .08, char: .026 }, gain = { stone: 1.05, paving: 1.35, asphalt: 1.5, concrete: 1.25, metal: 1.1, paint: 1.1, char: 1.2, wood: 1.35, fabric: 1.1, tile: 1.05 }, nrm = { stone: .8, metal: .5, paint: .4 };
-  for (const n in TILE) { const metal = n === 'metal' || n === 'char' || n === 'paint' ? 1 : 0; M[n] = tintHook(std({ map: T[n + 'A'], normalMap: T[n + 'N'], roughnessMap: T[n + 'O'], metalnessMap: hd(n) ? null : T[n + 'O'], roughness: 1, metalness: metal, vertexColors: true }), true, mean[n] || 0, deep(n)); M[n].color.setScalar(gain[n]); M[n].normalScale.setScalar(nrm[n] ?? 1); }
+  for (const n in TILE) { const metal = n === 'metal' || n === 'char' || n === 'paint' ? 1 : 0; M[n] = tintHook(std({ map: T[n + 'A'], normalMap: T[n + 'N'], roughnessMap: T[n + 'O'], metalnessMap: hd(n) ? null : T[n + 'O'], roughness: 1, metalness: metal, vertexColors: true }), true, mean[n] || 0, deep(n), rain && n === 'stone' && hd(n) ? T.noise : null); M[n].color.setScalar(gain[n]); M[n].normalScale.setScalar(nrm[n] ?? 1); }
   M.rubber = tintHook(std({ color: 0x1b1b1d, roughness: .86, metalness: 0, vertexColors: true })); M.chrome = tintHook(std({ color: 0xb9bdc0, roughness: .16, metalness: 1, vertexColors: true }));
   M.cpaint = tintHook(new THREE.MeshPhysicalMaterial({ map: T.paintA, normalMap: T.paintN, roughnessMap: T.paintO, roughness: 1, metalness: .35, vertexColors: true, clearcoat: 1, clearcoatRoughness: .045 }), true); M.cpaint.color.setScalar(gain.paint); M.cpaint.normalScale.setScalar(.3); // car bodies: colour and dirt under a clear coat
   M.dglass = tintHook(std({ color: 0x1a2226, roughness: .06, metalness: .55, vertexColors: true })); M.glass = std({ color: 0x9fb8bb, roughness: .05, metalness: .1, transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide });
