@@ -106,6 +106,10 @@ def _(M):
 @P('shelfBox')
 def _(M):
     for y in shelf(M, '#d8d6ce'): [[dec(M, (x, y + .17, s * .40), 1.06, .32, 'boxes', 's' if s > 0 else 'n', off=0), M.b2((x - .52, y + .01, s * .1), (x + .52, y + .22, s * .39), 'coat', '#8a8078', .01)] for x in (-1.115, 0, 1.115) for s in (-1, 1)]
+@P('shelfToy')
+def _(M):  # both sides stocked, a back board down the middle
+    import in_toys; q = np.random.default_rng(22); M.b2((-1.66, .12, -.012), (1.66, 1.72, .012), 'coat', '#3f98ac', .002)
+    for j, y in enumerate(shelf(M, '#e8e2d2')): [in_toys.row(M, q, x0, x0 + 1.02, lambda u: (u, y + .012, sd * .24, 0 if sd > 0 else np.pi), j * 2 + sd) for x0 in (-1.63, -.51, .61) for sd in (-1, 1)]
 @P('shelfBook')
 def _(M):
     for y in shelf(M, '#6e4a30'): [[dec(M, (x, y + .165, s * .36), 1.06, .31, 'books', 's' if s > 0 else 'n', off=0), M.b2((x - .52, y + .01, s * .1), (x + .52, y + .2, s * .35), 'coat', '#4a4038', .01)] for x in (-1.115, 0, 1.115) for s in (-1, 1)]

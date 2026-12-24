@@ -36,6 +36,7 @@ solid('arcadeFront', -10, -46.2, 8.2, .3, 12); solid('arcadeFront', 10, -46.2, 8
 const AH = 6; cab('arc', 0, -54.2, -1); wallX('arcWall', -56, -18, 18, AH, [[-1.9, 1.9]], 3); wallZ('arcWall', -18, -98, -56, AH); wallZ('arcWall', 18, -98, -56, AH); roof('arcRoof', 0, -77, 18, 21.2, AH);
 for (const s of [1, -1]) { wallZ('shopFront', s * 9, -96, -58, AH, [[-93, -90.4], [-85, -82.4], [-76, -73.4], [-65, -62.4]], 2.7, .12); for (const z of [-67.5, -78, -88]) wallX('shopWall', z, s > 0 ? 9 : -18, s > 0 ? 18 : -9, AH, [[s > 0 ? 15 : -17, s > 0 ? 17 : -15]], 2.7, .12); }
 for (const [x, z] of [[-13.4, -61.6], [13.2, -62], [-13, -72.4], [13.4, -73.4], [-13.6, -82.4], [13, -83], [-13.2, -93], [13.4, -93.4]]) box('shelf', x, z, 1.7, .45, 1.8, { surface: 'wood' });
+solid('shopRack', 17.62, -62, .2, 3.82, 2.3, { surface: 'wood' }); solid('shopRack', 14.4, -56.4, 2.22, .2, 2.3, { surface: 'wood' }); // toy shop shelving along two walls
 box('escalator', 0, -72, 1.5, 4.6, 3.4); box('kiosk', -4.6, -64, 1.2, 1.2, 1.15); box('kiosk', 4.4, -80.4, 1.2, 1.2, 1.15); planter(4.6, -66.4, .7, 1.5); planter(-4.6, -74, .7, 1.5); planter(5, -88.6, .7, 1.5); planter(-4.4, -84.6); box('bench', -.4, -80.4, 1.1, .4, .95, { surface: 'wood' }); box('kiosk', -3.4, -90.4, 1.2, 1.2, 1.15); box('secdesk', -14.4, -58.4, 1.6, .5, 1.1);
 wallX('arcWall', -98, -22, 22, 14, [[-2, 2]], 3, .3); doors.shutter = { kind: 'shutter', id: 'shutter', x: 0, z: -98, y: 1.5, hx: 2, hz: .12, hy: 1.5, yaw: 0, surface: 'metal' };
 

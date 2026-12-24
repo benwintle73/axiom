@@ -7,7 +7,7 @@ const HP = Math.PI / 2, CEIL = { lobby: 5, arcade: 6, metro: 5, platform: 4.5 },
 const ARM = [-.41, 0, .45]; // hinge of the armoury door, in the desk's own space
 const PAIR = { security: ['cabSec', 'outSec', 'leafSec'], flood: ['cabFlood', 'outFlood', 'leafFlood'], lift: ['cabLift', 'outLift', 'leafLift'] };
 // layout kind -> prop, per zone. 'w' = already part of the zone's own model
-const DRESS = { sofa: ['sofa'], bench: ['bench'], gate: ['gates'], secdesk: ['secdesk'], planter: ['planter'], kiosk: ['kioskA', 'kioskB', 'kioskC'], booth: ['boothA', 'boothB'], machine: ['ticket'], shelf: ['shelfBox', 'robotbox', 'shelfCloth', 'shelfCloth', 'shelfPlant', 'shelfBox', 'shelfShoe', 'shelfBook'] }; // in layout order
+const DRESS = { sofa: ['sofa'], bench: ['bench'], gate: ['gates'], secdesk: ['secdesk'], planter: ['planter'], kiosk: ['kioskA', 'kioskB', 'kioskC'], booth: ['boothA', 'boothB'], machine: ['ticket'], shelf: ['shelfBox', 'shelfToy', 'shelfCloth', 'shelfCloth', 'shelfPlant', 'shelfBox', 'shelfShoe', 'shelfBook'] }; // in layout order
 export async function buildInside(G, ctx) {
   const L = G.layout, { zones } = ctx, grey = { ...ctx }; if (GREY.length) greybox(G, grey, GREY);
   const json = n => fetch(`${G.assetBase}models/in_${n}.json`).then(r => r.json());
