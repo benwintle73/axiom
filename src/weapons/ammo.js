@@ -14,10 +14,13 @@ export function createAmmo(G, assets, fx, add) {
   const floor = (x, z, y) => { const g = physics.groundHeight(x, z, y, .1), f = fx.flood; return f && g < f.W && f.wet(x, z) ? [f.W + .004, true] : [g, false]; };
   const open = (x, z, y) => !physics.near(x, z).some(b => y + .3 < b.y + b.hy && y + 1 > b.y - b.hy && physics.overlap(b, x, z, .15));
   function drop(e, pos) {
-    const d = DROP[e?.role0 || e?.kind] || DROP.sentinel, y = pos.y || 0, pl = G.player.pos; let x = pos.x, z = pos.z; // towards you if there is room, else round the body, else where it stood
+    const d = DROP[e?.role0 || e?.kind] || DROP.sentinel, more = left() < 60 ? 1.8 : 1, y = pos.y || 0, pl = G.player.pos; let x = pos.x, z = pos.z; // towards you if there is room, else round the body, else where it stood
     const a0 = Math.atan2(pl.x - x, pl.z - z); for (const a of [0, .9, -.9, 1.8, -1.8, 3.1]) { const u = x + Math.sin(a0 + a) * .85, v = z + Math.cos(a0 + a) * .85; if (open(u, v, y) && Math.abs(floor(u, v, y + .4)[0] - floor(x, z, y + .4)[0]) < .5) { x = u; z = v; break; } }
-    const [f, wet] = floor(x, z, y + .4); if (items.length >= N) items.shift(); items.push({ r: d[0], s: d[1], x, z, y: f, wet, x0: pos.x, y0: Math.max(f, y) + 1.05, z0: pos.z, t: 0, g: 0, yaw: rnd(3.1), two: Math.random() * 6 });
+    const [f, wet] = floor(x, z, y + .4); if (items.length >= N) items.shift(); items.push({ r: Math.round(d[0] * more), s: Math.round(d[1] * more), x, z, y: f, wet, x0: pos.x, y0: Math.max(f, y) + 1.05, z0: pos.z, t: 0, g: 0, yaw: rnd(3.1), two: Math.random() * 6 });
   }
+  // nobody is ever left with nothing: when every gun has been empty for a while and none lies near, there is one more magazine at the bottom of the bag
+  const left = () => (G.weapons?.slots || []).reduce((n, w) => n + (w.own ? w.mag + w.reserve : 0), 0); let dry = 0;
+  function last(dt) { if (!G.weapons?.armed || !G.player.alive || left() > 0 || items.some(i => (i.x - G.player.pos.x) ** 2 + (i.z - G.player.pos.z) ** 2 < 400)) { dry = 0; return; } if ((dry += dt) > 5) { dry = 0; const got = add(30, 4); if (got[0] || got[1]) E.emit('ammo:get', { r: got[0], s: got[1], p: { x: G.player.pos.x, z: G.player.pos.z } }); } }
   E.on('enemy:death', p => { if (G.weapons?.armed !== undefined && p.enemy) drop(p.enemy, p.pos || p.enemy.pos); });
   const clear = () => { items.length = 0; draw(); }; E.on('mission:respawn', clear);
   function draw() {
@@ -29,6 +32,7 @@ export function createAmmo(G, assets, fx, add) {
   }
   let live = false;
   function update(dt) {
+    last(dt);
     if (!items.length) { if (live) { draw(); live = false; } return; } live = true; const p = G.player, alive = p.alive;
     for (let k = items.length - 1; k >= 0; k--) {
       const i = items[k], was = i.t; i.t += dt; if (was < FLY && i.t >= FLY) E.emit('ammo:land', { pos: T.set(i.x, i.y, i.z).clone(), wet: i.wet });

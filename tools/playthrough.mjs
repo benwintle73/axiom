@@ -36,7 +36,7 @@ export default async ({ ev, shot }) => {
         if (tgt && P.alive && !still()) { if (Math.random() < dt * .35 * skill) I.pressed.add('KeyQ'); if (G.emp.count && bd < 13 && bd > 5 && Math.random() < dt * .25) I.pressed.add('KeyG'); }
         G.test.step(dt); log.maxAlive = Math.max(log.maxAlive, G.enemies.list.filter(e => e.alive).length); if (!isFinite(P.pos.x + P.pitch + P.yaw)) log.nan++;
       }
-      return { t: +G.mission.time.toFixed(1), stage: G.mission.stage, hp: Math.round(P.health), obj: G.hud.objv.firstChild.textContent, ppl: G.people?.list.filter(p => !['safe', 'gone', 'wait'].includes(p.state)).map(p => p.id + ':' + p.state).join(' '), pos: P.pos.toArray().map(x => +x.toFixed(1)), alive: G.enemies.list.filter(e => e.alive).length, done: G.mission.done };
+      return { t: +G.mission.time.toFixed(1), stage: G.mission.stage, hp: Math.round(P.health), obj: G.hud.objv.firstChild.textContent, ppl: G.people?.list.filter(p => !['safe', 'gone', 'wait'].includes(p.state)).map(p => p.id + ':' + p.state).join(' '), pos: P.pos.toArray().map(x => +x.toFixed(1)), ammo: G.weapons.slots.filter(w => w.own).map(w => (w.id || '') + ' ' + w.mag + '/' + w.reserve).join(' '), pyl: G.layout.builds?.pylonE?.hp, tgt: tgt ? tgt.kind || 'mark' : null, alive: G.enemies.list.filter(e => e.alive).length, done: G.mission.done };
     }; });
   await ev(o => window.__order = o, +(process.env.ORDER || 0)); await ev(q => window.__quiet = q, process.env.QUIET === '1'); await ev(n => window.__nobuild = n, process.env.BUILD === '0'); await ev(n => __G.test.start(n), +(process.env.FROM || 0));
   if (process.env.SETUP) return; // clip.mjs only wants the bot
