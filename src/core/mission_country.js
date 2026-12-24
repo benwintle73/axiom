@@ -27,6 +27,11 @@ export class CountryMission extends Mission {
     const B = G.builds; if (this.tries || i === 0 || G.TEST && this.jump) { B.reset(); if (i > 2) B.set('bridge', true); if (i === 1) { B.set('pylonW', true); B.set('pylonE', true); } }
     if (i < 3) this.farTitan(); [this.meadow, this.wood, this.river, this.plain, this.mast][i].call(this, G);
   }
+  // on to the next part: a machine that had not noticed you still has not, and what is far behind and out of sight stays behind
+  carry(next) {
+    const G = this.G, p = G.player, v = new G.THREE.Vector3(), quiet = []; for (const e of [...G.enemies.list]) { if (!e.alive) continue; v.set(e.pos.x, 1.3, e.pos.z); if (e.pos.z > p.pos.z + 14 && v.distanceTo(p.eyePos) > 24 && !G.physics.clear(p.eyePos, v)) { G.enemies.drop(e); continue; } if (!e.alerted) { e.alert = () => { }; quiet.push(e); } }
+    super.carry(next); for (const e of quiet) delete e.alert;
+  }
   farTitan() { if (this.titan.mode !== 'far') this.titan.go(this.L.titan.far, { far: true }); }
   // ---- 0: out of the tunnel
   meadow(G) { this.intro = !G.TEST && !this.seenIntro; this.seenIntro = true; const go = () => { this.obj('Go through the tunnel', [0, 0, 32], 2); this.spawn('m0'); this.spawn('arch0'); this.spawn('arch1'); }; if (this.intro) this.open(go); else go(); }
@@ -64,7 +69,7 @@ export class CountryMission extends Mission {
     if (!F.u && t.over(G.player.pos)) { F.u = 1; G.events.emit('titan:under', {}); } if (F.u && z < -140) { this.once('t_half'); if (!F.e) { F.e = 1; this.later(8, () => this.told.e_1 || (this.told.e_1 = 1, this.talk('e_1', 'e_2', 'e_3'))); } } if (this.near(this.L.objectives.plain.p, 6) || z < -170) { this.carry(4); }
   }
   // ---- 4: the mast
-  mast(G) { const D = this.L.objectives.desk.p; if (this.titan.mode === 'off' || this.tries) this.farTitan(); this.obj('Reach the survey mast', D, 1.7); if (!this.tries && this.st < 1 && this.titan.mode !== 'far') this.once('t_over', 1); this.later(5, () => this.once('s_mast')); this.spawn('t0'); this.spawn('t1'); }
+  mast(G) { this.titan.deaf = true; if (this.titan.mode === 'listen') this.titan.dur = Math.min(this.titan.dur, this.titan.t + .6); /* you are past it: it walks on, and does not stand over the fight */ const D = this.L.objectives.desk.p; if (this.titan.mode === 'off' || this.tries) this.farTitan(); this.obj('Reach the survey mast', D, 1.7); if (!this.tries && this.st < 1 && this.titan.mode !== 'far') this.once('t_over', 1); this.later(5, () => this.once('s_mast')); this.spawn('t0'); this.spawn('t1'); }
   mastTick(dt, z, x, G) {
     const F = this.flags, D = this.L.objectives.desk.p; if (F.stop) return this.convoyTick(dt, G, x, z);
     if (!F.go) { if (this.use(dt, D, 1.8, 'Hold E to copy the map', 1.3)) { F.go = .001; this.noCalm = true; this.line('s_go'); G.events.emit('map:start', { t: COPY }); this.obj('Stay by the mast until the map is copied', D, 0); } return; }

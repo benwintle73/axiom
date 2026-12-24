@@ -42,7 +42,7 @@ export async function createEnemies(G) {
     },
     // AXIOM noticed that you hide indoors: a squad inside brings a lamp to look for you
     sweep(o, mods) { const z = o.pos.z ?? o.pos[2], x = o.pos.x ?? o.pos[0]; if (!mods.sweep || o.kind === 'scout' || o.kind === 'reaper' || extra.has(o.squad)) return; const Z = G.layout.zones.find(q => x >= q.x0 && x <= q.x1 && z >= q.z0 && z < q.z1); if (!Z?.indoor || Z.id === 'metro' || Z.id === 'platform' || Z.id === 'lobby') return; extra.add(o.squad); if (list.filter(e => e.alive).length < 7) this.spawn({ ...o, kind: 'scout', path: null, pos: [x, 0, z] }); },
-    clear() { warmDone(); for (let i = list.length - 1; i >= 0; i--) rm(list[i]); extra.clear(); charges.clear(); X?.clear(); X3?.clear(); dir.reset(); if (dir.pack) { dir.pack.leaper = dir.pack.bait = null; dir.pack.t = 1.5; } },
+    drop: rm, clear() { warmDone(); for (let i = list.length - 1; i >= 0; i--) rm(list[i]); extra.clear(); charges.clear(); X?.clear(); X3?.clear(); dir.reset(); if (dir.pack) { dir.pack.leaper = dir.pack.bait = null; dir.pack.t = 1.5; } },
     // nearest living machine (or live charge) along a ray (d normalised)
     raycast(o, d, max = 200) {
       let best = max, hit = null, part = null;

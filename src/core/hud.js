@@ -57,7 +57,7 @@ export class Hud {
   }
   // chapter 4: am I seen, and is the Titan listening
   eyeTick(S, X, P) {
-    const H = this.G.hide, t = this.G.titan, low = P.alive && !P.frozen && !this.G.mission.done, near = low && t && (t.mode === 'walk' || t.mode === 'listen' || t.mode === 'strike') && t.near() < 34, ear = near && t.mode !== 'walk', C = near ? t.mode === 'strike' ? 'on ti hot' : ear ? 'on ti' : 'on ti go' : !low ? '' : H.hidden ? 'on hid' : H.seen > .92 ? 'on hot' : H.seen > .06 ? 'on see' : P.crouch > .8 && H.deep > .2 ? 'on' : '';
+    const H = this.G.hide, t = this.G.titan, low = P.alive && !P.frozen && !this.G.mission.done, near = low && t && !t.deaf && (t.mode === 'walk' || t.mode === 'listen' || t.mode === 'strike') && t.near() < 34, ear = near && t.mode !== 'walk', C = near ? t.mode === 'strike' ? 'on ti hot' : ear ? 'on ti' : 'on ti go' : !low ? '' : H.hidden ? 'on hid' : H.seen > .92 ? 'on hot' : H.seen > .06 ? 'on see' : P.crouch > .8 && H.deep > .2 ? 'on' : '';
     if (this.eye._c !== C) this.eye.className = 'eye ' + (this.eye._c = C); X(this.eye.children[1], near ? t.mode === 'strike' ? 'Move!' : ear ? 'It is listening. Stand still' : 'It is walking. Move' : H.hidden ? 'Hidden' : H.seen > .92 ? 'Seen' : ''); S(this.eye.lastChild.firstChild, 'transform', `scaleX(${(near ? t.heard : Math.min(1, H.seen)).toFixed(2)})`);
   }
   // chapter 3: scrap, the card for whatever you stand in front of, and how the three ways in are holding
