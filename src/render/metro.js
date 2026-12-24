@@ -79,9 +79,9 @@ export function createMetro(G, U, set, grids, gi, post) {
     if (spinOn) spin = Math.min(1, spin + dt / spinT);
     for (const k in brk) { const l = lampOf[brk[k]]; if (!l) continue; let c = closed[k] || 0; if (c && c < 1) closed[k] = c = Math.min(1, c + dt * 1.6); const w = c < 1 && c > 0 ? (h1(Math.floor(c * 14)) > .5 ? 1.6 : .1) : 1, a = smooth(.6, 1, c); l.dim = w; l.color[0] = l.c0[0] + (.62 - l.c0[0]) * a; l.color[1] = l.c0[1] + (1 - l.c0[1]) * a; l.color[2] = l.c0[2] + (.35 - l.c0[2]) * a; }
   }
-  const level = id => reg[id] ? reg[id].lv : 1, litAt = (x, z) => { const r = G.power.region(x, z); return r ? level(r.id) : 0; };
+  const level = id => reg[id] ? reg[id].lv : 1, litAt = (x, z) => { const r = G.power.region(x, z); return r ? level(r.id) : G.power.lit(x, z); };
   // ---- how a place looks: between its dark and its lit look. What lies in the other room is left to the probes ----
-  const LA = {}, eyeLit = { v: 0 }, look = (id, zone) => id === 'ward' && G.power.v.dawn > .5 ? LIT.dawn : mixLook(LOOKS[id], LIT[id] || LOOKS[id], id === 'terminus' ? eyeLit.v : clamp(level(id)), LA[id] ||= {});
+  const LA = {}, eyeLit = { v: 0 }, look = (id, zone) => id === 'ward' && G.power.v.dawn > .5 ? LIT.dawn : mixLook(LOOKS[id], LIT[id] || LOOKS[id], id === 'terminus' ? eyeLit.v : clamp(level(layout.power?.[id] || id)), LA[id] ||= {});
   // ---- headlamp ----
   const T = G.torch = Object.assign(G.torch || {}, { on: 0, pos: V3(), dir: new THREE.Vector3(0, 0, -1) }), HAND = layout.id === 0, f = V3(), r3 = V3(), up = V3(), tmp = V3(), hit = {}, spot = V3(), cam = new THREE.PerspectiveCamera(104, 1, .12, 34), inCab = (x, z) => grids.cabs.some(c => Math.abs(x - c[0]) < 1.7 && Math.abs(z - c[1]) < 1.95);
   let want = 0, tOn = 9, reach = 6, bounce = 0; const pw = HAND ? 470 : 640;

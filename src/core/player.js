@@ -49,7 +49,7 @@ export class Player {
     if (ctl && this.grounded && I.hit('Space')) { if (this.crouchToggle) this.crouchToggle = false; else { this.vel.y = 4.7; this.grounded = false; events.emit('player:jump', {}); } }
     if (dt) {
       if (!this.grounded || this.vel.y > 0) this.vel.y -= 14 * dt; else this.vel.y = -0.5;
-      const vy = this.vel.y, was = this.grounded; const r = physics.moveCylinder(this.pos, this.vel, dt, this.radius, this.height);
+      const vy = this.vel.y, was = this.grounded; const r = this.rail ? (this.vel.set(0, 0, 0), { grounded: true }) : physics.moveCylinder(this.pos, this.vel, dt, this.radius, this.height); // rail: something else carries you
       this.grounded = r.grounded; if (!was && r.grounded && vy < -2) { this.landVel -= Math.min(2.4, -vy * 0.28); events.emit('player:land', { speed: -vy, surface: physics.surfaceAt(this.pos.x, this.pos.z, this.pos.y) }); }
     }
     this.speed = Math.hypot(this.vel.x, this.vel.z); const sf = Math.min(1, this.speed / 4.1);

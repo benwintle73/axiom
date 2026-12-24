@@ -17,7 +17,7 @@ export class Director {
     this.top = []; this.reset(); this.player = { x: 0, z: 0, eye: 1.6, speed: 0, seen: false, reload: false };
     this.far0 = 34; this.far1 = 70; this.x = null; // how far they see, calm and alarmed; x: what only chapter 2's machines do (fallen.js)
     this.mercy = 1; let at = -1; G.events.on('player:death', () => this.mercy = Math.max(.34, this.mercy * .80)); G.events.on('mission:stage', e => { if (e.stage !== at) this.mercy = 1; at = e.stage; }); // each death in a stage makes them less accurate and slower to press there
-    G.events.on('enemy:death', () => this.dragT = 0); G.events.on('weapon:fire', () => this.noise(48)); G.events.on('player:step', e => { if (!e.crouch) this.noise(e.sprint ? 10 : 5); });
+    G.events.on('enemy:death', () => this.dragT = 0); G.events.on('weapon:fire', () => this.noise(48)); G.events.on('player:step', e => { if (!e.crouch && !G.hide?.pass) this.noise(e.sprint ? 10 : 5); });
     G.events.on('impact', e => { if (e.source === 'player') for (const q of this.list) if (q.alive) { const d = Math.hypot(e.point.x - q.pos.x, e.point.z - q.pos.z); if (d < 1.7 && e.point.y < 2.6) q.suppress = Math.min(3, q.suppress + (1.7 - d) * .42); } });
   }
   reset() { this.heavyFire = null; this.dragT = 0; this.close = 1; this.space ??= 10; this.room ??= 1; this.known = false; this.kx = this.kz = 0; this.seenT = 99; this.contactT = 0; this.shoot = new Set(); this.flankT = 2.5; this.pushT = 3; this.tick = 0; this.barkT = 0; this.flushT = 6; this.stillT = 0; this.sx = this.sz = 0; this.seeker = null; this.hiddenT = 0; for (const c of this.covers) { c.owner = null; c.hot = 0; } }

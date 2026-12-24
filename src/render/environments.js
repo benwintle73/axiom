@@ -29,7 +29,7 @@ export function createEnvironments(G, U, { hide, zones, set, metro, refresh }) {
       }
       metro?.hold(null); G.camera.position.copy(pos); G.camera.updateMatrixWorld(); refresh(); zones.update(0, true); refresh(); last = ''; this.update(0, true);
     },
-    update(dt, now) { const id = zones.zone.id, k = now ? 1 : 1 - Math.exp(-3 * dt); let key = ''; const lit = metro && caps[id + '+'] ? Math.round(Math.min(1, id === 'terminus' ? metro.eyeLit.v : metro.level(id)) * 20) / 20 : 0; for (const c in caps) { w[c] = (w[c] || 0) + ((c === id ? 1 - lit : c === id + '+' ? lit : 0) - (w[c] || 0)) * k; key += Math.round(w[c] * 60) + ','; } if (key !== last && Object.keys(caps).length && (now || ++skip % 2 === 0)) { last = key; blend(); } },
+    update(dt, now) { const id = zones.zone.id, k = now ? 1 : 1 - Math.exp(-3 * dt); let key = ''; const lit = metro && caps[id + '+'] ? Math.round(Math.min(1, id === 'terminus' ? metro.eyeLit.v : metro.level(G.layout.power?.[id] || id)) * 20) / 20 : 0; for (const c in caps) { w[c] = (w[c] || 0) + ((c === id ? 1 - lit : c === id + '+' ? lit : 0) - (w[c] || 0)) * k; key += Math.round(w[c] * 60) + ','; } if (key !== last && Object.keys(caps).length && (now || ++skip % 2 === 0)) { last = key; blend(); } },
     caps, w,
   };
 }

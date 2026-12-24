@@ -28,7 +28,10 @@ export const TUNE = {
 const TIMED = new Set(['indoors', 'still']);
 export class Mind {
   constructor({ onAdapt = () => {}, onForget = () => {}, tune = {} } = {}) { this.T = { ...TUNE, ...tune }; this.onAdapt = onAdapt; this.onForget = onForget; this.reset(); }
-  reset() { this.kills = 0; this.seen = 0; this.weight = 0; this.fight = 0; this.sum = Object.fromEntries(Object.keys(ANSWERS).map(k => [k, 0])); this.active = new Map(); this.wait = 0; }
+  reset() { this.kills = 0; this.seen = 0; this.weight = 0; this.fight = 0; this.sum = Object.fromEntries(Object.keys(ANSWERS).map(k => [k, 0])); this.active = new Map(); this.wait = 0; this.side = { l: 0, r: 0 }; }
+  // which way you step when something is aimed at you. n < 0 left; -1 a dodge, small numbers for a strafe. favours(): 'left', 'right' or null
+  lean(n) { const s = this.side, f = 1 - Math.min(1, Math.abs(n)) * .03; s.l *= f; s.r *= f; if (n < 0) s.l -= n; else s.r += n; }
+  favours() { const { l, r } = this.side; return l + r < 2 ? null : l >= r ? 'left' : 'right'; }
   kill({ dist = 15, part = 'torso', by = 'gun' } = {}) {
     const f = 1 - 1 / this.T.memory; this.kills++; this.weight = this.weight * f + 1; const gun = by === 'gun';
     const hit = { range: gun && dist > 28, heads: gun && part === 'head', explosive: by === 'explosive', close: dist < 8 && by !== 'hack', hack: by === 'hack' };
@@ -50,6 +53,6 @@ export class Mind {
   }
   level(id) { for (const [k, n] of this.active) if (ANSWERS[k].id === id) return n; return 0; }
   // carried from chapter to chapter
-  save() { return JSON.parse(JSON.stringify({ kills: this.kills, seen: this.seen, weight: this.weight, fight: this.fight, sum: this.sum, active: [...this.active] })); }
-  load(s) { this.reset(); if (!s) return; for (const k of ['kills', 'seen', 'weight', 'fight']) if (Number.isFinite(s[k])) this[k] = s[k]; for (const k in this.sum) if (Number.isFinite(s.sum?.[k])) this.sum[k] = s.sum[k]; for (const [k, n] of s.active || []) if (ANSWERS[k]) this.active.set(k, n); }
+  save() { return JSON.parse(JSON.stringify({ kills: this.kills, seen: this.seen, weight: this.weight, fight: this.fight, sum: this.sum, active: [...this.active], side: this.side })); }
+  load(s) { this.reset(); if (!s) return; for (const k of ['kills', 'seen', 'weight', 'fight']) if (Number.isFinite(s[k])) this[k] = s[k]; for (const k of ['l', 'r']) if (Number.isFinite(s.side?.[k])) this.side[k] = s.side[k]; for (const k in this.sum) if (Number.isFinite(s.sum?.[k])) this.sum[k] = s.sum[k]; for (const [k, n] of s.active || []) if (ANSWERS[k]) this.active.set(k, n); }
 }
