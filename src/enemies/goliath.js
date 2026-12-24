@@ -40,6 +40,8 @@ export class Goliath {
   // a coil has let go into it
   arc(from) { this.arcs = (this.arcs || 0) + 1; this.flash = 2; this.arcT = 1.1; this.kneel(3.6); this.G.events.emit('goliath:arc', { from, n: this.arcs, to: this.eye.clone() }); }
   slip(l, k = 1) { const a = Math.atan2(l.p.x - this.pos.x, l.p.z - this.pos.z) + rr(-.5, .5); l.skid = { x: Math.sin(a) * k * 2.2, z: Math.cos(a) * k * 2.2, t: .5 }; this.dip = Math.max(this.dip, .55 * k); this.lurch = l.sx * .10 * k; this.G.events.emit('goliath:slip', { pos: l.p.clone(), k }); }
+  // as it was left: for somebody who comes back after it
+  lie(x, z, yaw) { this.stand(x, z, yaw, 'lid'); this.caught(x, z, yaw); for (let i = 0; i < 90; i++) this.update(1 / 30); this.mode = 'dead'; }
   caught(x, z, yaw) { this.mode = 'caught'; this.t = 0; this.act = null; this.at = [x, z]; this.wedge = yaw; }
 
   update(dt) {
@@ -53,7 +55,7 @@ export class Goliath {
     // the body: heavy, and not sure of itself
     let vx = 0, vz = 0; if (tx !== null) { const ex = tx - this.pos.x, ez = tz - this.pos.z, l = hyp(ex, ez) || 1, v = Math.min(sp * (.45 + .55 * this.skill) * (this.lameN() ? 1 - .16 * this.lameN() : 1), l * .9); vx = ex / l * v; vz = ez / l * v; } this.vel.x = damp(this.vel.x, vx, 1.8, dt); this.vel.z = damp(this.vel.z, vz, 1.8, dt); this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
     if (M !== 'caught') { const r = this.region; if (M === 'fight') { this.pos.x = clamp(this.pos.x, r.x0, r.x1); this.pos.z = clamp(this.pos.z, r.z0, r.z1); } } if (face !== null) this.yaw += clamp(wrap(face - this.yaw), -N.turn * dt, N.turn * dt);
-    if (M !== 'rise' && M !== 'caught' && M !== 'kneel') this.gait(dt); for (const l of this.legs) if (l.skid) { const k = l.skid, v = k.t / .5; l.p.x += k.x * v * dt * 2; l.p.z += k.z * v * dt * 2; if ((k.t -= dt) <= 0) l.skid = null; }
+    if (M !== 'rise' && M !== 'caught' && M !== 'kneel' && M !== 'dead') this.gait(dt); for (const l of this.legs) if (l.skid) { const k = l.skid, v = k.t / .5; l.p.x += k.x * v * dt * 2; l.p.z += k.z * v * dt * 2; if ((k.t -= dt) <= 0) l.skid = null; }
     this.guns(dt); this.solve(dt);
   }
   lameN() { let n = 0; for (const l of this.legs) if (l.lame) n++; return n; }
@@ -83,7 +85,7 @@ export class Goliath {
   guns(dt) { const a = this.aim, live = this.act === 'cannon' || this.act === 'rake', P = this.G.player.pos, x = live ? a.x : P.x, z = live ? a.z : P.z, y = live ? a.y : 1; const w = this.mode === 'fight' || this.mode === 'stand' || this.mode === 'come' || this.mode === 'caught'; const wy = w ? clamp(wrap(Math.atan2(-(x - this.pos.x), -(z - this.pos.z)) - this.yaw), -1.3, 1.3) : Math.sin(this.age * .9) * .3, d = hyp(x - this.pos.x, z - this.pos.z), wp = w ? -Math.atan2(this.y - 1 - y, Math.max(3, d - 3)) : 0; this.gunYaw = damp(this.gunYaw, wy, live ? 9 : 2.2, dt); this.gunPitch = damp(this.gunPitch, wp, live ? 9 : 2.2, dt); this.kick = damp(this.kick || 0, 0, 9, dt); }
   solve(dt = .016) {
     this.dip = damp(this.dip, 0, 2.6, dt); this.lurch = damp(this.lurch || 0, 0, 2.4, dt); let sx = 0, sz = 0, n = 0, hl = [0, 0], hf = [0, 0]; for (const l of this.legs) { if (l.on) { sx += l.p.x; sz += l.p.z; n++; } if (l.lame) { hl[0] += l.sx; hf[0] += l.row; hl[1]++; } } n = n || 1; sx = sx / n - this.pos.x; sz = sz / n - this.pos.z; this.sway.x = damp(this.sway.x, clamp(sx, -2, 2) * .22, 2.4, dt); this.sway.z = damp(this.sway.z, clamp(sz, -2, 2) * .22, 2.4, dt);
-    const down = this.mode === 'kneel' ? 1 : this.mode === 'caught' ? 1.25 : 0; this.tilt = damp(this.tilt, down, down ? 5 : 1.5, dt); const shake = (1 - this.skill) * .05 + (this.arcT > 0 ? .12 : 0), q = this.age, breathe = Math.sin(q * 1.1) * .07 + Math.sin(q * 11) * shake * .5; this.y = N.h - this.dip * 1.7 - this.tilt * 3.0 + breathe - (this.depth || 0) - hl[1] * .22;
+    const down = this.mode === 'kneel' ? 1 : this.mode === 'caught' ? 1.25 : this.mode === 'dead' ? 1.5 : 0; this.tilt = damp(this.tilt, down, down ? 5 : 1.5, dt); const shake = (1 - this.skill) * .05 + (this.arcT > 0 ? .12 : 0), q = this.age, breathe = Math.sin(q * 1.1) * .07 + Math.sin(q * 11) * shake * .5; this.y = N.h - this.dip * 1.7 - this.tilt * 3.0 + breathe - (this.depth || 0) - hl[1] * .22;
     this.roll = damp(this.roll, -hl[0] * .035 + this.lurch + Math.sin(q * 7.3) * shake * .5 + this.tilt * .10, 5, dt); this.pitch = damp(this.pitch, -hf[0] * .02 - this.tilt * .13 + Math.sin(q * 5.7 + 1) * shake * .4, 5, dt);
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), bx = this.bx = this.pos.x + this.sway.x, bz = this.bz = this.pos.z + this.sway.z, put = (o, x, y, z) => { const Y = y - x * this.roll * -1 - z * this.pitch; return o.set(bx + x * c + z * s, this.y + Y, bz - x * s + z * c); };
     put(this.eye, 0, .2, -3.4); { const gy = this.gunYaw, r = 2.9; put(this.muzzle, N.gun[0] * .2 - Math.sin(gy) * r, N.gun[1], -1 - Math.cos(gy) * r); } this.hull.pos.set(bx, this.y, bz); this.shell.pos.copy(this.hull.pos);

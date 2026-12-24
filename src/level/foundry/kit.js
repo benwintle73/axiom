@@ -16,6 +16,8 @@ export function createKit(G, zones, M, P, X, atlas) {
     // the same model on its own, for what moves: a group of meshes
     own(n, o = {}) { const g = new THREE.Group(); g.name = 'fo_' + n; for (const k in P[n]) { if (o.skip?.includes(k)) continue; const mk = o.as?.[k] || (M['m' + k] ? 'm' + k : k), q = new THREE.Mesh(P[n][k], M[mk]); q.name = 'fo_' + n; q.castShadow = !DARK.has(k); q.receiveShadow = !GLOW.has(k); g.add(q); } return g; },
     // a plain block. faces: which sides are drawn (x X y Y z Z)
+    // a plate that moves with something
+    plate(x, y, z, c = '#5a5a56') { const g = new THREE.BoxGeometry(x, y, z), t = tint(c), n = g.attributes.position.count, C = new Uint8Array(n * 4); for (let i = 0; i < n; i++) C.set([t[0] * 255, t[1] * 255, t[2] * 255, 220], i * 4); const u = g.attributes.uv, N = g.attributes.normal; for (let i = 0; i < n; i++) u.setXY(i, u.getX(i) * (Math.abs(N.getX(i)) > .5 ? z : x) / 1.6, u.getY(i) * (Math.abs(N.getY(i)) > .5 ? z : y) / 1.6); g.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); return g; },
     skin(b, m, o = {}) {
       const T = o.tile || TILE[m] || 2.4, c = sq(o.tint), Q = [], N = [], U = [], C = [], ix = [], f = o.faces || 'xXyYzZ', y0 = b.y - b.hy, y1 = b.y + b.hy, cs = Math.cos(b.yaw || 0), sn = Math.sin(b.yaw || 0), foot = y0 < .05 && y0 > -.05 && b.hy > .5, rows = foot ? [y0, Math.min(y0 + .7, y1 - .01), y1] : [y0, y1], sh = o.shade ?? .5;
       const v = (x, y, z, n, u, w, a) => { Q.push(b.x + x * cs + z * sn, y, b.z - x * sn + z * cs); N.push(n[0] * cs + n[2] * sn, n[1], -n[0] * sn + n[2] * cs, 0); U.push(u / T, w / T); C.push(c[0], c[1], c[2], a); };
