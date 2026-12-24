@@ -40,3 +40,4 @@ Photo-scanned materials from Poly Haven (polyhaven.com), CC0: asphalt_02, large_
 - Sky: kloppenheim_06_puresky, Poly Haven, CC0. Ground, rock and bark start from Poly Haven scans, CC0: leafy_grass, forest_ground_04, brown_mud_02, rock_face_03, river_small_rocks, gravel_road, withered_grass, pine_bark. Recoloured and packed for this game.
 - Trees, plants, animals, machines, vehicles and buildings of this chapter: made for this game with our own scripts.
 - Voices: synthetic, Piper libritts-high as above. Sounds and music are computed from scratch by the scripts in `tools/audio`.
+- Printed signs (`rd_*`): Overpass, SIL OFL 1.1; only the rendered pictures are shipped.
