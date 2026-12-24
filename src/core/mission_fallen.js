@@ -39,7 +39,7 @@ export class FallenMission extends Mission {
     if (this.intro) this.open(go); else go();
   }
   open(done) {
-    const S = this.G.story, L = S; this.G.events.emit('story:open2', {}); S.run('opening two', [[1.2, () => S.say('f_radio')], [6.8, () => S.show('<b>SIX MONTHS LATER</b><span>Alder Reach, 14 March 2066</span>')], [8.4, () => { this.G.weapons.setArmed?.(false); S.shot('live'); S.say('f_open1'); }], [13, () => S.show('')], [14, () => S.say('f_open2')], [18.2, () => S.say('f_open3')]], 22, () => { this.G.weapons.setArmed?.(true); done?.(); });
+    const S = this.G.story, L = S; this.G.events.emit('story:open2', {}); S.run('opening two', [[1.2, () => S.say('f_radio')], [6.8, () => S.show('<b>SIX MONTHS LATER</b><span>Alder Reach, March 14, 2066</span>')], [8.4, () => { this.G.weapons.setArmed?.(false); S.shot('live'); S.say('f_open1'); }], [13, () => S.show('')], [14, () => S.say('f_open2')], [18.2, () => S.say('f_open3')]], 22, () => { this.G.weapons.setArmed?.(true); done?.(); });
   }
   // ---- 1..3: three homes, any order
   pick() { // what the screen points at: every home not yet done, or the job in hand

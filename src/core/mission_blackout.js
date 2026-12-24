@@ -19,7 +19,7 @@ export class BlackoutMission extends Mission {
     if (i === 1) { this.obj('Get down the avenue to the arcade', O.security.p, 1.3); this.spawn('ave1'); this.later(1, () => this.line('street')); this.later(9, () => this.line('scouts')); }
     if (i === 2) { this.obj('Search the security post', O.locker.p, O.locker.r); this.later(2.4, () => this.line('arcade')); if (G.emp.have = G.weapons.has?.('shotgun') || false) this.toShutter(); }
     if (i === 3) { this.obj('Cross the plaza to the metro', O.flood.p, 1.3); this.spawn('pla1'); this.later(1.5, () => this.line('plaza')); }
-    if (i === 4) { this.obj('Call the service lift', O.call.p, O.call.r); this.later(1.6, () => this.line('metro')); this.later(4, () => { this.spawn('reaper'); this.line('reaper'); G.events.emit('mission:reaper', {}); }); }
+    if (i === 4) { this.obj('Call the service elevator', O.call.p, O.call.r); this.later(1.6, () => this.line('metro')); this.later(4, () => { this.spawn('reaper'); this.line('reaper'); G.events.emit('mission:reaper', {}); }); }
     if (i === 5) { this.obj('Find a radio', O.radio.p, O.radio.r); this.later(3, () => this.line('quiet')); }
   }
   wake() { const O = this.L.objectives; this.obj('Find something to fight with', O.carbine.p, O.carbine.r); this.later(1.2, () => this.line('wake')); }
@@ -48,8 +48,8 @@ export class BlackoutMission extends Mission {
       this.gate(dt, 'pla', R.flood, 4, F.b && this.left() < 2 || this.st > 160 * this.ease, 'Clear the plaza first');
     } else if (s === 4) { // beat the Reaper or outlast it
       const dead = F.r && !this.count('reaper'); if (this.count('reaper')) F.r = 1; if (dead && !F.d) { F.d = 1; this.line('reaperDown'); if (this.liftT) this.liftT = Math.max(this.liftT, 50); }
-      if (!this.liftT && this.use(dt, O.call.p, O.call.r, 'Hold E to call the lift', 1)) { this.liftT = .001; this.obj('Stay alive until the lift comes', O.lift.p, 0); this.line('lift'); G.events.emit('mission:call', { p: O.call.p }); }
-      if (this.liftT) { this.liftT += dt; this.holding = this.liftT < 55; this.hold = Math.min(1, this.liftT / 55); if (this.liftT > 24 && !F.m) { F.m = 1; this.spawn('met1'); } if (this.liftT > 55) { if (!F.o) { F.o = 1; this.obj('Get in the lift', O.lift.p, 1.3); this.line('liftHere'); G.events.emit('door:open', { id: 'liftTop', pos: [0, 1.4, -186] }); } if (!this.going) this.setDoor('liftTop', ss(this.liftT - 55)); this.ride(dt, R.lift, 5); } }
+      if (!this.liftT && this.use(dt, O.call.p, O.call.r, 'Hold E to call the elevator', 1)) { this.liftT = .001; this.obj('Stay alive until the elevator comes', O.lift.p, 0); this.line('lift'); G.events.emit('mission:call', { p: O.call.p }); }
+      if (this.liftT) { this.liftT += dt; this.holding = this.liftT < 55; this.hold = Math.min(1, this.liftT / 55); if (this.liftT > 24 && !F.m) { F.m = 1; this.spawn('met1'); } if (this.liftT > 55) { if (!F.o) { F.o = 1; this.obj('Get in the elevator', O.lift.p, 1.3); this.line('liftHere'); G.events.emit('door:open', { id: 'liftTop', pos: [0, 1.4, -186] }); } if (!this.going) this.setDoor('liftTop', ss(this.liftT - 55)); this.ride(dt, R.lift, 5); } }
     } else if (s === 5) { if (this.use(dt, O.radio.p, O.radio.r, 'Hold E to try the radio', 1.2)) { G.axiom.save(); this.done = true; G.story.close(() => { this.done = false; this.finish(); }); } }
   }
 }

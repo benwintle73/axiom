@@ -17,8 +17,8 @@ LINES = dict(
  called=('axiom', ["Thank you, Scout.", .20, "Assistance is on its way."]), column=('band', ["The arcade is still open.", .22, ("Anyone on the avenue,", 1.12), .06, "go through the arcade!"]),
  arcade=('kade', ["Power's out.", .26, ("Security post, on the left.", .96), .18, ("There'll be a locker.", .96)]), emp=('kade', [("Pulse grenades.", 1.12), .24, "These, I remember."]), hunters=('kade', ["Hunters.", .28, "Never just one."]), shutter=('axiom', ["Please step away from the shutter."]),
  plaza=('axiom', ["Kade Mercer.", .24, ("Former employee.", .95), .24, ("You are not where I expected you to be.", .95)]), plaza2=('axiom', ["I am sending more.", .26, ("I would like to see what you do.", .97)]), hesitate=('kade', ["They stopped.", .22, "Just for a second.", .34, "No.", .24, ("It can't still be in there.", 1.02)]),
- way=('kade', [("That's the way through.", .95), .14, "Go."]), metro=('kade', [("Service lift, far end.", .95), .16, ("Goes straight to the platform.", .95)]), reaper=('kade', ["Reaper.", .22, ("Plates first.", .92), .14, ("Then the core, when it charges.", .92)]),
- lift=('axiom', [("The lift will arrive shortly.", 1.08), .24, "So will I."]), liftHere=('kade', [("Lift's here.", .88), .06, ("Move!", .86)]), reaperDown=('axiom', ["That was my only one in this district.", .34, "Interesting."]),
+ way=('kade', [("That's the way through.", .95), .14, "Go."]), metro=('kade', [("Service elevator, far end.", .95), .16, ("Goes straight to the platform.", .95)]), reaper=('kade', ["Reaper.", .22, ("Plates first.", .92), .14, ("Then the core, when it charges.", .92)]),
+ lift=('axiom', [("The elevator will arrive shortly.", 1.08), .24, "So will I."]), liftHere=('kade', [("Elevator's here.", .88), .06, ("Move!", .86)]), reaperDown=('axiom', ["That was my only one in this district.", .34, "Interesting."]),
  quiet=('kade', [("Nobody.", 1.1), .46, ("Nobody made it down here.", 1.08)]), radio1=('juno', [("Dad.", 1.45)]), radio2=('juno', [("If you can hear me,", 1.08)]), radio3=('juno', [("I'm still alive.", 1.16)]))
 LEVEL = lambda s: ''.join(re.sub(r"[^a-z]", "", s.lower()))
 def trim(x, th=.012):

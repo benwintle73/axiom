@@ -32,7 +32,7 @@ export class ResistanceMission extends Mission {
   }
   // ---- 0: Line 4
   line4(G) { this.intro = !G.TEST && !this.seenIntro; this.seenIntro = true; const go = () => { this.obj('Find the power station at the end of the line', this.L.objectives.train.p, 2); this.talk('l_go', 'l_lamp'); }; if (this.intro) this.open(go); else go(); }
-  open(done) { const S = this.G.story; this.G.events.emit('story:open3', {}); S.run('opening three', [[.8, () => S.show('<b>ELEVEN NIGHTS LATER</b><span>Under the city, 25 March 2066</span>')], [4.4, () => { S.show(''); this.G.weapons.setArmed?.(false); S.shot('live'); S.say('rs_open1'); }], [9.6, () => S.say('rs_open2')], [14.4, () => S.say('rs_open3')]], 19.6, () => { this.G.weapons.setArmed?.(true); done?.(); }); }
+  open(done) { const S = this.G.story; this.G.events.emit('story:open3', {}); S.run('opening three', [[.8, () => S.show('<b>ELEVEN NIGHTS LATER</b><span>Under the city, March 25, 2066</span>')], [4.4, () => { S.show(''); this.G.weapons.setArmed?.(false); S.shot('live'); S.say('rs_open1'); }], [9.6, () => S.say('rs_open2')], [14.4, () => S.say('rs_open3')]], 19.6, () => { this.G.weapons.setArmed?.(true); done?.(); }); }
   line4Tick(dt, z, x, G) {
     const F = this.flags; if (z < 101 && !F.a) { F.a = 1; this.spawn('t0'); this.later(5, () => this.once('l_dust')); this.later(26, () => this.line('l_name')); }
     if (z < 82 && !F.b) { F.b = 1; this.line('l_train'); } if (z < 73 && x > 1.4 && !F.c) { F.c = 1; this.line('l_roof'); G.events.emit('stalker:roof', { x: 3, z0: 70, z1: 60 }); G.player.addTrauma(.25); }
