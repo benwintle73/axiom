@@ -22,6 +22,8 @@ export const LOOKS = {
   ward: look({ amb: [.13, .165, .22], gloss: .3, fog: [.003, .003, .3, 1.2], room: [.05, .062, .085], vol: 1.4, exp: 1.6 }), corridor: look({ amb: [.09, .125, .125], gloss: .5, fog: [.005, .005, .3, 1.2], room: [.03, .046, .042], vol: 1.8, exp: 1.65 }),
   kitchen: look({ amb: [.15, .115, .09], fog: [.010, .010, .3, 1.2], room: [.07, .044, .026], vol: 2.2, exp: 1.6 }), plant: look({ amb: [.115, .125, .14], fog: [.005, .006, .3, 1.2], room: [.045, .04, .038], vol: 2, exp: 1.65 }),
   platform: look({ amb: [.12, .17, .205], gloss: .7, fog: [.006, .008, .3, 1.2], room: [.032, .046, .062], vol: 1.8, exp: 1.7, rim: [.4, .5, .6], fill: [.36, .44, .54] }),
+  // chapter 4: a clear early morning
+  cutting: look({ amb: [.14, .18, .22], fog: [.004, .004, .3, 1.2], room: [.05, .07, .09], vol: 2, exp: 1.6 }), valley: look({ sky: [.6, .8, 1.1], amb: [.2, .25, .3], out: 1, fog: [.001, .001, .12, 1.2], vol: .4, exp: 1.1, rim: [1, .9, .7], fill: [.5, .6, .7] }),
 };
 // chapter 3 with the lamps on: gold light, green shade. `sky` is the light a lit room gives to whatever sees it (per probe, so a dark platform next to it stays dark)
 export const LIT = {

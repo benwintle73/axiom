@@ -5,7 +5,11 @@ export class Nav {
   constructor(G) {
     this.G = G; const b = G.layout.bounds; this.x0 = b.x0; this.z0 = Math.ceil(b.z0 / S) * S; this.w = Math.ceil((b.x1 - b.x0) / S); this.h = Math.ceil((b.z1 - this.z0) / S); const n = this.n = this.w * this.h;
     this.walk = new Uint8Array(n); this.clear = new Float32Array(n); this.seen = new Uint8Array(n); this.occ = new Uint8Array(n);
-    const R = .40; for (let k = 0; k < this.h; k++) for (let i = 0; i < this.w; i++) { const x = this.cx(i), z = this.cz(k); let c = 9; for (const q of G.physics.boxes) { if (q.y - q.hy > 1.95 || q.y + q.hy < .3) continue; const d = this.dist(q, x, z); if (d < c) c = d; } c = Math.min(c, x - b.x0, b.x1 - x, z - b.z0, b.z1 - z); this.clear[k * this.w + i] = c; this.walk[k * this.w + i] = c >= R ? 1 : 0; }
+    const R = .40; for (let k = 0; k < this.h; k++) for (let i = 0; i < this.w; i++) { const x = this.cx(i), z = this.cz(k); this.clear[k * this.w + i] = Math.min(9, x - b.x0, b.x1 - x, z - b.z0, b.z1 - z); }
+    for (const q of G.physics.boxes) { // each box writes its distance into the cells it can matter to
+      if (q.y - q.hy > 1.95 || q.y + q.hy < .3) continue; const r = Math.hypot(q.hx, q.hz) + 9, i0 = Math.max(0, Math.floor((q.x - r - this.x0) / S)), i1 = Math.min(this.w - 1, Math.ceil((q.x + r - this.x0) / S)), k0 = Math.max(0, Math.floor((q.z - r - this.z0) / S)), k1 = Math.min(this.h - 1, Math.ceil((q.z + r - this.z0) / S));
+      for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) { const c = k * this.w + i, d = this.dist(q, this.cx(i), this.cz(k)); if (d < this.clear[c]) this.clear[c] = d; }
+    } for (let c = 0; c < n; c++) this.walk[c] = this.clear[c] >= R ? 1 : 0;
     // keep only what is connected to the player's start (or to a seed on another deck). big: the same map for the Reaper, which needs .92 m either side
     const seeds = [[G.layout.start.p[0], G.layout.start.p[2]], ...(G.layout.navSeeds || [])];
     const flood = W => { const st = seeds.map(p => this.near(p[0], p[1], W)).filter(c => c >= 0), ok = new Uint8Array(n); for (const s of st) ok[s] = 1; while (st.length) { const c = st.pop(); for (const d of [1, -1, this.w, -this.w]) { const m = c + d; if (m >= 0 && m < n && W[m] && !ok[m] && Math.abs(m % this.w - c % this.w) < 2) { ok[m] = 1; st.push(m); } } } return ok; };

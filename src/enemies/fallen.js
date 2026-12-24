@@ -24,11 +24,11 @@ export function createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) {
   const splash = (x, y, z, k, n = 5) => { const f = F(); if (!f?.puff || (x - cam.x) ** 2 + (z - cam.z) ** 2 > 900) return; t1.set(x, y, z); for (let i = 0; i < n; i++) { const a = R() * 6.28, s = rr(.4, 1.5) * k; f.puff(t1, t2.set(Math.cos(a) * s, rr(1, 2.6) * k, Math.sin(a) * s), rr(.3, .6), .03 * k, rr(.14, .3) * k, .62, .68, .70, .34, 0, 7, 1.2, 1, y - .02); } };
   const sparks = (p, k, n) => { const f = F(); if (f?.spark) for (let i = 0; i < n; i++) f.spark(p, t2.set(rr(-2.4, 2.4) * k, rr(.2, 3) * k, rr(-2.4, 2.4) * k), rr(.2, .55), .005, .025, 13, 6, 1.6); };
   const free = e => { dir.release(e, .6); e.leaveCover(); e.role = e.kind === 'sentinel' ? null : e.kind; e.goal = null; e.cancelPath(); e.charge = e.burst = 0; const K = dir.pack; if (K) { if (K.leaper === e) { K.leaper = null; K.t = Math.max(K.t, .8); } if (K.bait === e) K.bait = null; } if (e.kind === 'hunter') { e.act = 'roam'; e.actT = 0; e.inp.jump = false; e.inp.shiver = 0; } };
-  const foeOf = e => e.alive && !e.turned && !e.lured && !e.off && e.kind !== 'reaper' && !(e.cloak > .6);
+  const foeOf = e => e.alive && !e.turned && !e.lured && !e.off && e.kind !== 'reaper' && e.kind !== 'architect' && !(e.cloak > .6);
 
   // ------------------------------------------------ the pooled machines learn new words
   for (const e of pool) {
-    if (e.pool === 'reaper') continue; const damage = e.damage, alertAt = e.alertAt, stun = e.stun, advance = e.advance, stepFx = e.stepFx, slump = e.slump;
+    if (e.pool === 'reaper' || e.pool === 'architect') continue; const damage = e.damage, alertAt = e.alertAt, stun = e.stun, advance = e.advance, stepFx = e.stepFx, slump = e.slump;
     Object.assign(e, { turned: 0, hard: 0, hold: null, take: null, lured: null, enter: null, duel: null, off: 0, wet: false, ghost: false });
     e.damage = function (n, i = {}) {
       if (this.ghost || this.off) return false; if (this.enter) n *= 1.4; const was = this.alive, down = damage.call(this, n, i); if (!was) return down;
@@ -244,7 +244,7 @@ export function createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) {
   return {
     kit: { engage, hound, steer, calm, legs, bound, W, free, sparks }, gear, edgeAt, wetAt, warmDone() { gear.warmDone(); }, gone(e) { gear.drop(e); e.body.hue = null; e.duel = null; if (e.turned) e.turned = 0; }, clear() { stopCarry(); gear.clear(); takeCd = FALLEN.take.first; for (const e of pool) if (e.ghost !== undefined) reset(e); },
     init(e, o) {
-      reset(e); if (e.pool === 'reaper') return; const m = o.mods || {}; if (m.keep > 1) e.mods = { ...m, keep: 1 }; // nobody can keep further off than they can see
+      if (e.pool === 'architect') return; reset(e); if (e.pool === 'reaper') return; const m = o.mods || {}; if (m.keep > 1) e.mods = { ...m, keep: 1 }; // nobody can keep further off than they can see
       if (m.harden && o.squad !== 'first' && (++seq * .618034) % 1 < FALLEN.share[Math.min(3, m.harden)] && gear.fit(e)) e.hard = m.harden; if (o.how) arrive(e, o.how);
     },
     // true: this one has been dealt with here

@@ -17,10 +17,10 @@ const BASE = { sentinel: [12, Enemy, Animator, Ragdoll, PARTICLES], scout: [5, S
 const CAPS = [[B.head, B.head, .125, .125, 'head'], [B.hips, B.chest, .165, .185, 'torso'], [B.chest, B.neck, .195, .13, 'torso'], [B.uarmL, B.uarmR, .10, .10, 'torso'], [B.uarmL, B.farmL, .085, .065, 'limb'], [B.farmL, B.handL, .062, .055, 'limb'], [B.uarmR, B.farmR, .085, .065, 'limb'], [B.farmR, B.handR, .062, .055, 'limb'], [B.thighL, B.shinL, .105, .080, 'limb'], [B.shinL, B.footL, .078, .065, 'limb'], [B.thighR, B.shinR, .105, .080, 'limb'], [B.shinR, B.footR, .078, .065, 'limb']];
 
 export async function createEnemies(G) {
-  const S3 = G.chapter === 3 ? await import('./stalker.js') : null, KINDS = S3 ? { ...BASE, stalker: [4, S3.Stalker, S3.StalkAnim, S3.StalkWreck, S3.POINTS] } : BASE; // what only chapter 3 has is loaded only there
+  const S3 = G.chapter === 3 ? await import('./stalker.js') : null, S4 = G.layout.builds ? await import('./architect.js') : null, KINDS = S3 ? { ...BASE, stalker: [4, S3.Stalker, S3.StalkAnim, S3.StalkWreck, S3.POINTS] } : S4 ? { ...BASE, architect: [3, S4.Architect, S4.ArchAnim, S4.ArchWreck, S4.POINTS] } : BASE; // what only chapter 3 has is loaded only there
   const kinds = Object.keys(KINDS), rigs = Object.fromEntries((await Promise.all(kinds.map(k => loadRig(G, k)))).map((r, i) => [kinds[i], r])), nav = new Nav(G), dir = new Director(G, nav), pool = [], list = [], V = () => new THREE.Vector3(), hc = V(), os = V(), a = V(), b = V(), hp = V(), hw = V(), hn = V(), cam = V(), tv = V(), tq = new THREE.Quaternion(), HEAD = new THREE.Vector3(0, .105, -.012), frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(V(), 1.3);
   const HI = rigs.hunter.idx, HCAPS = [[HI.head, HI.head, .10, .10, 'head', [0, 0, -.10]], [HI.body, HI.rump, .155, .135, 'torso'], [HI.body, HI.head, .13, .09, 'torso'], ...['FL', 'FR', 'BL', 'BR'].flatMap(k => [[HI['a' + k], HI['b' + k], .07, .055, 'limb'], [HI['b' + k], HI['c' + k], .05, .04, 'limb']])], SI = rigs.scout.idx, SCAPS = [[SI.body, SI.body, .245, .245, 'torso'], [SI.eye, SI.eye, .10, .10, 'head']];
-  const SHAPE = { sentinel: CAPS, broken: CAPS, hunter: HCAPS, scout: SCAPS, reaper: RCAPS }; if (S3) SHAPE.stalker = S3.caps(rigs.stalker.idx);
+  const SHAPE = { sentinel: CAPS, broken: CAPS, hunter: HCAPS, scout: SCAPS, reaper: RCAPS }; if (S3) SHAPE.stalker = S3.caps(rigs.stalker.idx); if (S4) SHAPE.architect = S4.caps(rigs.architect.idx);
   let id = 0; for (const k of kinds) { const [n, C, A, W, pts] = KINDS[k], count = G.mobile ? Math.ceil(n * .8) : n; for (let i = 0; i < count; i++) {
     const rig = rigs[k], body = new (k === 'stalker' ? S3.StalkBody : Body)(rig, G.scene), anim = new A(rig, body); anim.plates = new Plates(rig, body, G.physics); const doll = new W(rig, anim), e = new C(dir, body, anim, doll); e.pool = k; e.prev = Array.from({ length: pts }, V); e.id = id++; pool.push(e);
     e.kitUp({ kit: { shield: 1, plate: 1, thrower: 1 } }); e.pos.set(-6 + (e.id % 9) * 1.4, 0, 30 - (e.id / 9 | 0) * 1.6); anim.reset(e.pos, 0); anim.update(e.inp, 1 / 60); body.commit(e.pos); body.show(i & 1); // parked in front of the start camera so that warm-up compiles every shader; hidden again on the first update
@@ -33,7 +33,7 @@ export async function createEnemies(G) {
   const boostOf = e => 1 + 4.5 * Math.min(1, Math.max(0, (cam.distanceTo(e.pos) - 9) / 20));
   // which of a squad carry what. Even spread, not dice: two in a row never both hide behind a screen at level 1
   const carry = m => { const n = ++seq, u = (n * .618034) % 1, w = (n * .754878 + .31) % 1, shield = u < KIT.shield.share[m.shield || 0]; return { shield, plate: w < KIT.plate.share[m.plate || 0], thrower: !shield && (n * .569840 + .1) % 1 < KIT.flush.share[m.flush || 0] * 1.3 }; };
-  const extra = new Set(), X = G.chapter > 1 ? (await import('./fallen.js')).createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) : null; dir.x = X; const X3 = S3 ? (await import('./resistance.js')).createResistance(G, { dir, nav, pool, list, rm, X }) : null;
+  const extra = new Set(), X = G.chapter > 1 ? (await import('./fallen.js')).createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) : null; dir.x = X; const X3 = S3 ? (await import('./resistance.js')).createResistance(G, { dir, nav, pool, list, rm, X }) : S4 ? (await import('./country.js')).createCountry(G, { dir, list }) : null;
   const api = {
     list, dir, nav, rigs, rig: rigs.sentinel, pool, charges, perf: { ai: 0, anim: 0, doll: 0 },
     spawn(o) {
@@ -61,13 +61,13 @@ export async function createEnemies(G) {
     },
     update(dt) {
       warmDone(); if (!(dt > 0)) return; const T = performance.now(), p = G.player; dir.update(dt); if (dir.pack && !dir.pack.leaper) dir.pack.t -= dt; if (dir.known || list.length) nav.see(p.pos.x, dir.player.eye, p.pos.z, 700); nav.update(420); let bodies = 0; calm = Math.max(0, calm - dt / .4);
-      for (let i = 0; i < list.length; i++) { const e = list[i]; if (e.alive) e.tick(dt); else bodies++; } X?.update(dt); X3?.update(dt); charges.update(dt); const T1 = performance.now();
+      for (let i = 0; i < list.length; i++) { const e = list[i]; if (e.alive) X3?.tick?.(e, dt) || e.tick(dt); else bodies++; } X?.update(dt); X3?.update(dt); charges.update(dt); const T1 = performance.now();
       G.camera.getWorldPosition(cam); frustum.setFromProjectionMatrix(pm.multiplyMatrices(G.camera.projectionMatrix, G.camera.matrixWorldInverse)); const zoom = G.camera.fov / 78, F = G.weapons?.fx;
       for (let i = list.length - 1; i >= 0; i--) {
         const e = list[i], d = cam.distanceTo(e.pos) * zoom, kh = e.kind === 'reaper' ? 2 : 1; if (e.off) { if (X.falling(e, dt)) rm(e); continue; }
         if (e.alive) { e.doll.anchors(e.prev); e.pdt = dt; e.anim.update(e.inp, dt); e.body.commit(e.pos); }
         else { // power down: the lights stutter out, sparks run over it, it falls, it sleeps; it sinks when there are too many or it is old and unseen
-          e.bodyT += dt; const t = e.bodyT, g = t < .9 ? (Math.random() < .5 ? 6 * (1 - t) : .3) : t < 2.6 ? 1.1 * (1 - (t - .9) / 1.7) * (.7 + .3 * Math.sin(t * 40)) : 0; e.body.glow(g); e.body.heat = g * (kh > 1 ? 1.6 : .5); if (t < 1.6 * kh && F?.spark) e.shock(dt); const moving = !e.doll.asleep; if (moving) e.doll.step(dt, G.physics); else if (e.anim.plates.list.some(q => q.loose && q.rest < .5) && t < 9) { e.anim.plates.update(dt); e.body.commit(e.pos, e.sink); } const h = e.body.P[0], S = e.body.s; e.pos.set(h.x * S, 0, h.z * S); const w = e.body.P[e.pool === 'hunter' || e.pool === 'scout' || e.pool === 'stalker' ? 0 : B.chest]; (e.wreckPos ||= V()).set(w.x * S, Math.max(0, w.y * S - .35 * kh), w.z * S); // smoke follows the fall
+          e.bodyT += dt; const t = e.bodyT, g = t < .9 ? (Math.random() < .5 ? 6 * (1 - t) : .3) : t < 2.6 ? 1.1 * (1 - (t - .9) / 1.7) * (.7 + .3 * Math.sin(t * 40)) : 0; e.body.glow(g); e.body.heat = g * (kh > 1 ? 1.6 : .5); if (t < 1.6 * kh && F?.spark) e.shock(dt); const moving = !e.doll.asleep; if (moving) e.doll.step(dt, G.physics); else if (e.anim.plates.list.some(q => q.loose && q.rest < .5) && t < 9) { e.anim.plates.update(dt); e.body.commit(e.pos, e.sink); } const h = e.body.P[0], S = e.body.s; e.pos.set(h.x * S, 0, h.z * S); const w = e.body.P[e.pool === 'hunter' || e.pool === 'scout' || e.pool === 'stalker' || e.pool === 'architect' ? 0 : B.chest]; (e.wreckPos ||= V()).set(w.x * S, Math.max(0, w.y * S - .35 * kh), w.z * S); // smoke follows the fall
           sph.center.set(e.pos.x, .4, e.pos.z); if (!e.sink && e.doll.asleep && t > 4 && (bodies > MAX_WRECKS || t > 75) && (bodies > MAX_WRECKS || !frustum.intersectsSphere(sph))) { e.sink = .001; bodies--; } if (e.sink) { e.sink += dt * .22 * kh; if (e.sink > .5 * kh * kh) { rm(e); continue; } }
           if (moving || e.sink) e.body.commit(e.pos, e.sink);
         }
@@ -82,5 +82,5 @@ export async function createEnemies(G) {
     a.subVectors(Z, A); const L2 = a.lengthSq(), wx = o.x - A.x, wy = o.y - A.y, wz = o.z - A.z, de = d.x * a.x + d.y * a.y + d.z * a.z, dw = d.x * wx + d.y * wy + d.z * wz, ew = a.x * wx + a.y * wy + a.z * wz; let s = 0; if (L2 > 1e-8) { const den = L2 - de * de; s = den > 1e-8 ? (ew - dw * de) / den : 0; s = Math.min(1, Math.max(0, s)); }
     let t = s * de - dw; if (t < 0) return -1; if (L2 > 1e-8) { s = Math.min(1, Math.max(0, (ew + t * de) / L2)); t = s * de - dw; } b.copy(A).addScaledVector(a, s); const r = r0 + (r1 - r0) * s, x = o.x + d.x * t - b.x, y = o.y + d.y * t - b.y, z = o.z + d.z * t - b.z, q = x * x + y * y + z * z; if (q > r * r) return -1; t -= Math.sqrt(r * r - q); if (t < 0) return -1; hp.copy(o).addScaledVector(d, t); return t;
   }
-  if (X3) Object.assign(api, X3.api); return api;
+  if (S4) api.country = X3.api; else if (X3) Object.assign(api, X3.api); return api;
 }

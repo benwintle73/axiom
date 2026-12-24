@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 const $ = s => document.querySelector(s), el = (c, p, h = '') => { const e = document.createElement('div'); e.className = c; e.innerHTML = h; p.append(e); return e; };
-const NAME = { sentinel: 'Sentinel', broken: 'Assistant', scout: 'Scout', hunter: 'Hunter', reaper: 'Reaper', stalker: 'Stalker' };
+const NAME = { sentinel: 'Sentinel', broken: 'Assistant', scout: 'Scout', hunter: 'Hunter', reaper: 'Reaper', stalker: 'Stalker', architect: 'Architect' };
 export class Hud {
   constructor(G) {
     this.G = G; const r = this.root = $('#hud'); this.v = new THREE.Vector3(); this.spread = 0;
@@ -22,6 +22,7 @@ export class Hud {
     E.on('hesitate', p => { this.slow.classList.remove('on'); void this.slow.offsetWidth; this.slow.classList.add('on'); });
     E.on('player:death', () => { this.fadeTo = 1; this.fadeK = .8; }); E.on('mission:respawn', () => { this.fadeTo = 0; this.fadeK = 1.6; this.dirs?.forEach(d => d.remove()); this.dirs = []; });
     E.on('enemy:fire', p => { if (p.enemy) p.enemy.pingT = G.time.t; });
+    if (G.hide?.on) this.eye = el('eye', r, '<svg viewBox="0 0 64 40"><path class="o" d="M4 20Q32-8 60 20Q32 48 4 20Z"/><circle cx="32" cy="20" r="8"/><path class="x" d="M10 36L54 4"/></svg><b></b><div class="bar"><i></i></div>');
     if (G.craft?.on) this.base(G);
     this.fadeV = 1; this.fadeTo = 0; this.fadeK = .7;
   }
@@ -39,7 +40,7 @@ export class Hud {
     if (this.dirs) for (let i = this.dirs.length - 1; i >= 0; i--) { const d = this.dirs[i]; d.t -= dt; if (d.t <= 0) { d.remove(); this.dirs.splice(i, 1); continue; } const a = Math.atan2(d.f.x - P.pos.x, -(d.f.z - P.pos.z)) + P.yaw; d.style.transform = `rotate(${a}rad)`; d.style.opacity = Math.min(1, d.t); }
     if (this.radioT > 0 && (this.radioT -= dt) <= 0) this.radio.classList.remove('on');
     if (this.logT > 0 && (this.logT -= dt) <= 0) this.log.classList.remove('on'); const em = G.emp; S(this.emp, 'opacity', em?.have ? '1' : '0'); if (em && this.emp._n !== em.count) { this.emp._n = em.count; [...this.emp.children].forEach((e, i) => e.className = i < em.count ? 'f' : ''); } S(this.ammo, 'visibility', G.weapons.armed === false ? 'hidden' : 'visible'); if (G.weapons.armed === false) S(this.cross, 'opacity', '0');
-    if (this.ways) this.baseTick(S, X, M); this.extra(S, X, M, P); const pr = M?.prompt; this.prompt.classList.toggle('on', !!pr); if (pr) X(this.prompt.firstChild, G.pad.on ? pr.replace('Hold E', 'Hold ' + G.pad.glyph('reload')).replace('E: ', G.pad.glyph('reload') + ': ') : G.mobile ? pr.replace('Hold E', 'Hold the hand button').replace('E: ', 'Hand button: ') : pr); this.prompt.lastChild.firstChild.style.width = Math.min(100, (M?.useT || 0) / (M?.needT || 1.4) * 100) + '%';
+    if (this.eye) this.eyeTick(S, X, P); if (this.ways) this.baseTick(S, X, M); this.extra(S, X, M, P); const pr = M?.prompt; this.prompt.classList.toggle('on', !!pr); if (pr) X(this.prompt.firstChild, G.pad.on ? pr.replace('Hold E', 'Hold ' + G.pad.glyph('reload')).replace('E: ', G.pad.glyph('reload') + ': ') : G.mobile ? pr.replace('Hold E', 'Hold the hand button').replace('E: ', 'Hand button: ') : pr); this.prompt.lastChild.firstChild.style.width = Math.min(100, (M?.useT || 0) / (M?.needT || 1.4) * 100) + '%';
     const hb = this.objv.lastChild; hb.classList.toggle('on', M?.holding); if (M?.holding) hb.firstChild.style.width = M.hold * 100 + '%';
     if ((M?.target?.r !== undefined || M?.marks?.length) && P.alive) { const T = M.target || M.marks[0], p = T.p, v = this.v.set(p[0], 1.9, p[2]).project(G.camera), on = v.z < 1, x = on ? v.x : -v.x, y = on ? v.y : -1; const lim = T.label ? .82 : .88, cx = Math.max(-lim, Math.min(lim, x)), cy = Math.max(-.78, Math.min(.78, y)); const d = Math.hypot(p[0] - P.pos.x, p[2] - P.pos.z); S(this.mark, 'opacity', String((d < 2.5 || T.label && (!on || Math.abs(x) > 1) ? 0 : 1) * (1 - P.ads * .75))); const q = this.clear((cx + 1) / 2 * innerWidth, (1 - cy) / 2 * innerHeight); this.mark.style.transform = `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`; X(this.mark.lastChild, (T.label ? T.label + '  ' : '') + Math.round(d) + ' m'); } else S(this.mark, 'opacity', '0');
     this.fadeV += Math.sign(this.fadeTo - this.fadeV) * Math.min(Math.abs(this.fadeTo - this.fadeV), dt * this.fadeK); S(this.fade, 'opacity', this.fadeV.toFixed(3));
@@ -53,6 +54,11 @@ export class Hud {
     const H = G.hack; if (!H) return; const c = this.clk, t = H.target, busy = H.have && P.alive && H.on; S(c, 'opacity', busy ? '1' : '0'); if (busy) { let x = 0, y = 0; if (t) { const v = this.v.set(t.pos.x, t.pos.y + (t.aimY || 1.2), t.pos.z).project(G.camera); x = v.x; y = v.y; } c.style.transform = `translate(${((x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - y) / 2 * innerHeight).toFixed(1)}px)`; c.classList.toggle('lock', !!t); c.style.setProperty('--k', (t ? H.lock : H.charge).toFixed(3)); X(c.lastChild, t ? '' : H.charge < 1 ? 'Recharging' : 'No machine in reach'); }
     if (this.hackB === undefined) this.hackB = el('hackb', this.root, '<b>F</b><i></i>'); S(this.hackB, 'opacity', H.have ? '1' : '0'); this.hackB.classList.toggle('full', H.charge >= 1); S(this.hackB.lastChild, 'transform', `scaleX(${H.charge.toFixed(2)})`); if (G.touch) { const b = G.touch.root.querySelector('.hack'), k = H.charge.toFixed(2); if (b._k !== k) { b._k = k; b.style.setProperty('--k', k); b.classList.toggle('full', H.charge >= 1); } }
     const q = G.people; this.pin.classList.toggle('on', !!(q?.pinT > 0)); if (q?.pinT > 0) { X(this.pin.firstChild, q.pinned.name + ' is pinned'); S(this.pin.lastChild.firstChild, 'width', (100 - q.pinT * 100).toFixed(0) + '%'); }
+  }
+  // chapter 4: am I seen, and is the Titan listening
+  eyeTick(S, X, P) {
+    const H = this.G.hide, t = this.G.titan, low = P.alive && !P.frozen && !this.G.mission.done, near = low && t && (t.mode === 'walk' || t.mode === 'listen' || t.mode === 'strike') && t.near() < 34, ear = near && t.mode !== 'walk', C = near ? t.mode === 'strike' ? 'on ti hot' : ear ? 'on ti' : 'on ti go' : !low ? '' : H.hidden ? 'on hid' : H.seen > .92 ? 'on hot' : H.seen > .06 ? 'on see' : P.crouch > .8 && H.deep > .2 ? 'on' : '';
+    if (this.eye._c !== C) this.eye.className = 'eye ' + (this.eye._c = C); X(this.eye.children[1], near ? t.mode === 'strike' ? 'Move!' : ear ? 'It is listening. Stand still' : 'It is walking. Move' : H.hidden ? 'Hidden' : H.seen > .92 ? 'Seen' : ''); S(this.eye.lastChild.firstChild, 'transform', `scaleX(${(near ? t.heard : Math.min(1, H.seen)).toFixed(2)})`);
   }
   // chapter 3: scrap, the card for whatever you stand in front of, and how the three ways in are holding
   base(G) {

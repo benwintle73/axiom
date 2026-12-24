@@ -20,7 +20,7 @@ export class Combat {
         if (m < player.radius && y > p.y && y < p.y + h) { res = { type: 'player', dist: k, point: new THREE.Vector3(p.x, y, p.z) }; player.damage(s.damage, s.origin.clone()); }
         else if (m < 2.2 && y > p.y - .5 && y < p.y + h + 1) events.emit('bullet:whiz', { point: new THREE.Vector3(p.x + cx, y, p.z + cz), dist: m }); }
     }
-    if (res.type === 'world') { res.point = w.point; res.normal = w.normal; res.surface = w.surface; events.emit('impact', { point: w.point, normal: w.normal, surface: w.surface, dir: s.dir, source: s.source, power: s.force || 1 }); }
+    if (res.type === 'world') { res.point = w.point; res.normal = w.normal; res.surface = w.surface; events.emit('impact', { point: w.point, normal: w.normal, surface: w.surface, dir: s.dir, source: s.source, power: s.force || 1, box: w.box, damage: s.damage }); }
     const end = res.point || s.origin.clone().addScaledVector(s.dir, range);
     if (s.tracer !== false) events.emit('tracer', { from: (s.muzzle || s.origin).clone(), to: end.clone(), source: s.source });
     return res;

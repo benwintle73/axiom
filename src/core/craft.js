@@ -10,7 +10,7 @@ export const UPGRADES = [
   { id: 'aerial', name: 'Long aerial', text: 'Clicker: machines stay on your side for 28 seconds', cost: 30 },
 ];
 export class Craft {
-  constructor(G) { this.G = G; this.upgrades = UPGRADES; this.scrap = 0; this.on = !!G.layout.tools; this.made = new Set(); this.drops = []; this.caches = []; const E = G.events; if (!this.on) return; E.on('enemy:death', p => { const n = DROP[p.enemy.role0 || p.enemy.kind] || 5, s = { n, e: p.enemy, x: p.enemy.pos.x, z: p.enemy.pos.z, t: 0 }; this.drops.push(s); E.emit('scrap:drop', { s }); }); }
+  constructor(G) { this.G = G; this.upgrades = UPGRADES; this.scrap = 0; this.on = !!G.layout.tools; this.made = new Set(); this.drops = []; this.caches = []; const E = G.events; if (G.chapter > 3) { try { this.made = new Set(JSON.parse(localStorage[KEY] || '{}').kit || []); } catch { } this.apply(); } if (!this.on) return; E.on('enemy:death', p => { const n = DROP[p.enemy.role0 || p.enemy.kind] || 5, s = { n, e: p.enemy, x: p.enemy.pos.x, z: p.enemy.pos.z, t: 0 }; this.drops.push(s); E.emit('scrap:drop', { s }); }); }
   reset() { this.scrap = 0; this.made.clear(); this.drops.length = 0; this.caches = (this.G.layout.caches || []).map(([x, z], i) => ({ i, x, z, got: false })); this.apply(); }
   has(id) { return this.made.has(id); }
   gain(n, p) { this.scrap += n; this.G.events.emit('scrap:get', { n, p }); }
