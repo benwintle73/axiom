@@ -12,6 +12,7 @@ It is being made one chapter at a time. Playable now:
 - **Chapter 3: Resistance.** The people under the city, and what it takes to keep them there.
 - **Chapter 4: Machine Country.** Out in the open for the first time, through a valley the machines have been rebuilding.
 - **Chapter 5: The Long Road.** One night, one storm, five trailers behind a tractor, and everything that wants to climb aboard.
+- **Chapter 6: The Foundry.** A works that never stops, three ways in, and something very large on the floor.
 
 AXIOM studies how you fight and sends machines built to beat it.
 
