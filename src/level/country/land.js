@@ -36,5 +36,5 @@ float lh(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
     for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) { if (skip && skip(x0 + i * st, z0 + k * st, st)) continue; const a = k * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; I.push(a, c, b, b, c, d); } if (!I.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(I); const o = new THREE.Mesh(g, m); o.name = 'land'; lg.add(o); return o; };
   const f = G.mobile ? 2 : 1; for (let z = -224; z < 48; z += 34) for (const [a, b, st] of [[-64, -40, f], [-40, 40, G.mobile ? 4 : 2], [40, 64, f]]) grid(a, z, b, z + 34, z < -90 && z > -130 || z > 10 || z < -190 ? Math.min(st, f) : st, (x, q, s) => x > -4.4 && x + s < 4.4 && q >= 33 && q + s <= 50);
   const inner = (x, z, s) => x >= -64 && x + s <= 64 && z >= -224 && z + s <= 48; for (const [a, b, c, d] of [[-320, -480, 0, -224], [0, -480, 320, -224], [-320, -224, -64, -88], [-320, -88, -64, 48], [64, -224, 320, -88], [64, -88, 320, 48], [-320, 48, 0, 304], [0, 48, 320, 304]]) grid(a, b, c, d, 8, inner);
-  zone.add(lg); return { group: lg, material: m };
+  zone.add(lg); return { group: lg, material: m, tex: { a, n } };
 }
