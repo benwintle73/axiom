@@ -15,6 +15,9 @@ export const VIEWS2 = {
   marrin: [1, -20, 13, 2], haddad: [1, 20, 42, -1.5], brandt: [1, 24, -12, -1], school: [1, 2, -26, 0], hall: [1, 2, -46.5, .2], inMarrin: [1, -36, 27.6, -.3], roofN: [4, 2, -76, 0], roofE: [4, 12, -86, -1.57], roofEdge: [4, 18.6, -85.5, -1.57, -.35], roofDown: [4, 18.9, -85.4, -1.3, -.75], roofW: [4, -17, -90, 1.57, -.3],
 };
 // chapter 3: --chapter 3. stage, x, z, yaw, pitch, regions that are lit
+export const VIEWS0 = { // chapter 0: stage, x, z, yaw, pitch, rooms lit
+  bedside: [0, 3.4, 6.6, -1.05, 0, 'ward'], wardLong: [0, 0, 1, 3.14, 0, 'ward'], wardBack: [0, 0, 18, 0, 0, 'ward'], wardDark: [0, 0, 18, 0], wardDawn: [4, 0, 18, 0, 0, 'ward,dawn'],
+  corridor: [1, 0, .4, 0], corridorEnd: [1, 0, -33, 3.14], corridorLit: [4, 0, -1, 0, 0, 'corridor'], kitchen: [2, 0, -37, 0], kitchenBack: [2, 0, -57, 3.14], lift: [2, 0, -58, 0], plant: [3, 0, -80, 0], plantBack: [3, 0, -100, 3.14], generator: [3, 0, -87.6, 0, -.15, 'plant'] };
 export const VIEWS3 = {
   landing: [0, 1.6, 111.6, 0], lineS: [0, -.6, 102, 0], train: [0, 0, 84, -.1], inTrain: [0, 3, 74, 0], lineN: [0, 0, 57, 0], room: [0, -5, 87.3, 1.5],
   works: [1, 0, 42, 0], turbine: [1, -2.6, 30, .9], worksUp: [1, 0, 12, 3.14, .25], worksLit: [2, 0, 42, 0, 0, 'works,line'], worksLit2: [2, 13, 12, 2.6, .1, 'works,line'], lineLit: [2, -.6, 102, 0, 0, 'works,line'],

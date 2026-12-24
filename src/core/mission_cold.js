@@ -17,8 +17,8 @@ export class ColdMission extends Mission {
   taken() { if (this.takeT > 0) return; this.takeT = 2.2; this.times = (this.times || 0) + 1; this.G.player.frozen = true; this.line('p_take'); this.G.hud && (this.G.hud.fadeTo = 1); }
   begin(i, G) {
     const W = G.power, D = (k, v) => this.setDoor(k, v), P = this.porters; G.player.frozen = false; this.marks = []; this.target = null; this.holding = false; this.takeT = 0; G.weapons.setArmed?.(false); G.emp.have = false; G.emp.count = 0; G.hack.have = false;
-    W.set('dawn', false, true); this.cam = null; P.clear(); P.held = null; P.ease = Math.max(.6, .85 ** Math.max(0, (this.times || 0) - 1)); if (i === 0) { this.told = {}; this.times = 0; this.have = false; }
-    if (i > 0) this.have = true; this.light(i === 1 || i === 2 || i === 3); D('ward', i === 0 || i === 4 ? 0 : 1); D('kit', i >= 2 ? 1 : 0); for (const p of this.L.plugs) D(p.id, i > 2 ? 1 : 0); D('liftTop', 0); D('liftLow', i === 3 ? 1 : 0); for (const r of ['ward', 'corridor', 'kitchen', 'plant']) W.set(r, i === 4 && r !== 'kitchen', true); G.audio.duck?.(0);
+    document.body.classList.add('noarms'); W.set('dawn', false, true); this.cam = null; P.clear(); P.held = null; P.ease = Math.max(.6, .85 ** Math.max(0, (this.times || 0) - 1)); if (i === 0) { this.told = {}; this.times = 0; this.have = false; }
+    if (i > 0) this.have = true; this.light(i === 1 || i === 2 || i === 3); D('ward', i === 0 || i === 4 ? 0 : 1); D('kit', i >= 2 ? 1 : 0); for (const p of this.L.plugs) D(p.id, i > 2 ? 1 : 0); D('liftTop', 0); D('liftLow', i === 3 ? 1 : 0); for (const r of ['ward', 'corridor', 'kitchen', 'plant']) W.set(r, i === 4 && r !== 'kitchen', true);
     [this.ward, this.corridor, this.kitchen, this.plant, this.asking][i].call(this, G);
   }
   // ---- the camera of the two scenes: from one place to another, slowly. a, b: x, eye height, z, yaw, pitch
@@ -31,7 +31,8 @@ export class ColdMission extends Mission {
   // ---- 0: Ward 6
   ward(G) {
     G.power.set('ward', true, true); this.step = 0; this.intro = !G.TEST && !this.seenIntro; this.seenIntro = true; const go = () => { this.obj('Look around the ward', null); const t = this.talk('w_mum', 'w_kade', 't_1', 't_2', 't_3'); this.later(Math.min(t, G.TEST ? 2 : t), () => this.dark()); };
-    if (!this.intro) return go(); const S = G.story; S.run('opening cold', [[.8, () => S.say('c_open1')], [5, () => S.say('c_open2')], [8.2, () => { S.show('<b>THE COLD WEEK</b><span>St Columb\'s Hospital, 14 January 2051</span>'); }], [12, () => { S.show(''); this.look(7.5, [4.02, .84, 5.12, -118, -40], [4.02, 1.1, 5.14, -103, 2]); S.say('c_open3'); }]], 19.6, () => { G.player.spawn(this.CP[0][0], this.CP[0][1] * Math.PI / 180); go(); });
+    if (!this.intro) return go(); const S = G.story; S.run('opening cold', [[.8, () => S.say('c_open1')], [5, () => S.say('c_open2')], [8.2, () => { S.show('<b>THE COLD WEEK</b><span>St Columb\'s Hospital, 14 January 2051</span>'); }], [12, () => { S.show(''); this.look(7.5, [4.02, .84, 5.12, -118, -40], [4.02, 1.1, 5.14, -103, 2]); S.say('c_open3'); }],
+      [19.6, () => this.look(2.2, [4.02, 1.1, 5.14, -103, 2], [4.12, 1.148, 5.72, -84, 0])]], 21.8, () => { this.cam = null; G.player.lie = 0; G.player.spawn([4.12, 0, 5.72], -84 * Math.PI / 180); go(); }); // up out of the chair and straight into play
   }
   dark() { const G = this.G; if (this.step) return; this.step = 1; G.power.set('ward', false); G.player.addTrauma(.12); G.events.emit('cold:dark', {}); const t = this.talk('w_dark', 'w_grace1', 'w_grace2'); this.later(t - 4, () => { this.step = 2; const O = this.L.objectives.torch; this.obj('Get the torch from the desk', O.p, O.r); }); }
   wardTick(dt) {

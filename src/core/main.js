@@ -5,7 +5,7 @@ const Q = new URLSearchParams(location.search), TEST = window.__TEST || Q.has('t
 const { layout, createLevel, Mission } = await CH.load();
 const store = { get() { try { return JSON.parse(localStorage.axiom || '{}'); } catch { return {}; } }, set(v) { try { localStorage.axiom = JSON.stringify(v); } catch { } } };
 document.documentElement.classList.toggle('day', N === 2);
-const G = window.__G = { THREE, chapter: N, TEST, events: new Events(), layout, time: { t: 0, dt: 0, raw: 0, scale: 1 }, settings: { sens: 1, fov: 78, volume: .8, invertY: false, quality: 'auto', showFps: false, stick: 1, help: 1, shake: 1, rumble: true, ...store.get() }, assetBase: new URL('../../assets/', import.meta.url).href };
+const G = window.__G = { THREE, chapter: N, TEST, events: new Events(), layout, time: { t: 0, dt: 0, raw: 0, scale: 1 }, settings: { sens: 1, fov: 78, volume: .8, invertY: false, quality: 'auto', showFps: false, stick: 1, padDead: .13, help: 1, shake: 1, rumble: true, ...store.get() }, assetBase: new URL('../../assets/', import.meta.url).href };
 // Phones get half-size textures, 24 kHz sound, smaller shadow maps and start on the low tier.
 if (G.mobile = isTouch()) { document.documentElement.classList.add('touch'); THREE.DefaultLoadingManager.setURLModifier(u => u.replace(/\/assets\/(textures|models)\/([^/]+\.(webp|jpg))$/, '/assets/mobile/$1/$2')); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { } }
 if (Q.get('q')) G.settings.quality = Q.get('q');
@@ -40,7 +40,7 @@ function loop(now) {
 G.setPlaying = v => { playing = v; document.body.classList.toggle('playing', v); };
 function ui() {
   const S = G.settings, I = G.input, bind = (id, k, f = Number) => { const e = $('#' + id); e.type === 'checkbox' ? e.checked = S[k] : e.value = S[k]; const show = () => { const o = e.parentElement.querySelector('output'); if (o) o.textContent = e.value; }; show(); e.addEventListener('input', () => { S[k] = e.type === 'checkbox' ? e.checked : f(e.value); show(); store.set(S); G.events.emit('settings', { key: k }); }); };
-  bind('s-sens', 'sens'); bind('s-fov', 'fov'); bind('s-vol', 'volume'); bind('s-inv', 'invertY'); bind('s-fps', 'showFps'); bind('s-stick', 'stick'); bind('s-help', 'help'); bind('s-shake', 'shake'); bind('s-rum', 'rumble'); bind('s-q', 'quality', String);
+  bind('s-sens', 'sens'); bind('s-fov', 'fov'); bind('s-vol', 'volume'); bind('s-inv', 'invertY'); bind('s-fps', 'showFps'); bind('s-stick', 'stick'); bind('s-dead', 'padDead'); bind('s-help', 'help'); bind('s-shake', 'shake'); bind('s-rum', 'rumble'); bind('s-q', 'quality', String);
   const go = () => { if (G.pad.on) return G.pad.play(); G.audio.resume?.(); I.lock(); };
   const fresh = () => { for (const k in G.combat.stats) G.combat.stats[k] = 0; G.mission.done = false; G.mission.deaths = 0; G.mission.respawnT = 0; G.weapons.refill?.(); G.story.end(); G.started = false; };
   $('#start').onclick = () => { if (G.ready) go(); }; $('#resume').onclick = go; $('#restart').onclick = () => { fresh(); go(); };
