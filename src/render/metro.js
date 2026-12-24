@@ -81,13 +81,13 @@ export function createMetro(G, U, set, grids, gi, post) {
   }
   const level = id => reg[id] ? reg[id].lv : 1, litAt = (x, z) => { const r = G.power.region(x, z); return r ? level(r.id) : 0; };
   // ---- how a place looks: between its dark and its lit look. What lies in the other room is left to the probes ----
-  const LA = {}, eyeLit = { v: 0 }, look = (id, zone) => mixLook(LOOKS[id], LIT[id] || LOOKS[id], id === 'terminus' ? eyeLit.v : clamp(level(id)), LA[id] ||= {});
+  const LA = {}, eyeLit = { v: 0 }, look = (id, zone) => id === 'ward' && G.power.v.dawn > .5 ? LIT.dawn : mixLook(LOOKS[id], LIT[id] || LOOKS[id], id === 'terminus' ? eyeLit.v : clamp(level(id)), LA[id] ||= {});
   // ---- headlamp ----
   const T = G.torch = Object.assign(G.torch || {}, { on: 0, pos: V3(), dir: new THREE.Vector3(0, 0, -1) }), HAND = layout.id === 0, f = V3(), r3 = V3(), up = V3(), tmp = V3(), hit = {}, spot = V3(), cam = new THREE.PerspectiveCamera(104, 1, .12, 34), inCab = (x, z) => grids.cabs.some(c => Math.abs(x - c[0]) < 1.7 && Math.abs(z - c[1]) < 1.95);
   let want = 0, tOn = 9, reach = 6, bounce = 0; const pw = HAND ? 470 : 640;
   function head(dt, cutTo) {
     const e = C.matrixWorld.elements, p = C.position; r3.set(e[0], e[1], e[2]); up.set(e[4], e[5], e[6]); f.set(-e[8], -e[9], -e[10]); const near = cutTo || dt === 0, k = near ? 1 : 1 - Math.exp(-17 * dt);
-    T.dir.lerp(f, k).normalize(); if (HAND) T.pos.copy(p).addScaledVector(up, -.17).addScaledVector(r3, .17).addScaledVector(f, .16); else T.pos.copy(p).addScaledVector(up, .17).addScaledVector(r3, -.19).addScaledVector(f, -.02);
+    T.dir.lerp(f, k).normalize(); if (HAND) T.pos.copy(p).addScaledVector(up, -.15).addScaledVector(r3, .15).addScaledVector(f, .30); else T.pos.copy(p).addScaledVector(up, .17).addScaledVector(r3, -.19).addScaledVector(f, -.02);
     const lit = inCab(p.x, p.z) ? 1 : litAt(p.x, p.z) * .62 + litAt(p.x + f.x * 7, p.z + f.z * 7) * .38, w = HAND ? !!T.want : want ? lit < .58 : lit < .36; if (near) { want = w ? 1 : 0; tOn = 9; T.on = want; } else if (w !== !!want) { want = w ? 1 : 0; tOn = w ? HAND ? 0 : -.42 : 0; if (!w && !HAND) E.emit('torch:off', {}); }
     const o = tOn; tOn += dt; if (!HAND && want && o < 0 && tOn >= 0) E.emit('torch:on', {}); T.on = want ? tOn < 0 ? 0 : tOn < .05 ? .7 : tOn < .1 ? .1 : tOn < .5 ? .75 + tOn * .5 : 1 : near ? 0 : Math.max(0, T.on - dt * 2.6);
     // how far the core reaches: dimmed close to a wall, as an eye would do it

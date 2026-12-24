@@ -5,7 +5,7 @@ def shell():
     M = S; ho = lambda q, a, b: [(p, r, a, b) for p, r in q]
     face(M, 'n', Z0, X0, X1, H, [(-.9, .9, 0, 2.3)]); face(M, 's', Z1, X0, X1, H, ho(Wn['south'], .95, 3.05)); face(M, 'w', X0, Z0, Z1, H, ho(Wn['west'], 1.15, 3.05)); face(M, 'e', X1, Z0, Z1, H)
     [sash(M, 's', Z1, a, b, .95, 3.05, seed=i) for i, (a, b) in enumerate(Wn['south'])]; [sash(M, 'w', X0, a, b, 1.15, 3.05, seed=i + 3) for i, (a, b) in enumerate(Wn['west'])]
-    sheet(M, (X0, .0, Z1), (X1 - X0, 0, 0), (0, 0, Z0 - Z1), 'lino', '#ffffff', 1.4, at=(X0, -Z1)); sheet(M, (X0, H, Z0), (X1 - X0, 0, 0), (0, 0, Z1 - Z0), 'ceil', '#ffffff', 1.2)
+    sheet(M, (X0, .0, Z1), (X1 - X0, 0, 0), (0, 0, Z0 - Z1), 'lino', '#ffffff', 1.4, at=(X0, -Z1)); sheet(M, (-.92, .0, 2.17), (1.84, 0, 0), (0, 0, -.34), 'lino', '#ffffff', 1.4, at=(-.92, -2.17)); M.box((0, .003, 2.0), (1.80, .008, .055), 'brass', '#b8935a', .003); sheet(M, (X0, H, Z0), (X1 - X0, 0, 0), (0, 0, Z1 - Z0), 'ceil', '#ffffff', 1.2)
     M.b2((-7, H + .06, 2), (7, H + .3, 22), 'ceil', '#ffffff', 0)
     # downstand beams with a rounded nose, cornice
     for z in (5.3, 8.7, 12.0, 15.6, 19.0): grid(M, [[(x, y, z + d) for x in np.linspace(X0, X1, 12)] for y, d in ((H, -.17), (H - .22, -.16), (H - .27, -.12), (H - .28, 0), (H - .27, .12), (H - .22, .16), (H, .17))], 'ceil', '#ffffff', lambda p, z=z: (0, -1, 0), ang=70)
@@ -42,8 +42,8 @@ def bed_(n, blanket, seed, who=True, up=False):  # local: along x, head at -x. F
     def body(x, z):  # who lies under it, on one side with the knees drawn up
         if not who: return 0.
         g = lambda a, b, s, t, h: h * math.exp(-((x - a) / s) ** 2 - ((z - b) / t) ** 2); q = 0
-        q = max(0) if 0 else (lambda v: sum(k ** 5 for k in v) ** .2)([g(-.44, lie, .27, .19, .19), g(-.16, lie, .32, .17, .145), g(.12, lie - kn * .02, .28, .19, .19), g(.42, lie + kn * .10, .30, .13, .125), g(.70, lie - kn * .01, .28, .11, .10), g(.90, lie - kn * .05, .12, .12, .10)]) if not up else max(g(.15, -.09, .5, .07, .13), g(.15, .10, .5, .07, .13), g(.80, -.10, .10, .06, .17), g(.80, .11, .10, .06, .17), g(-.3, 0, .25, .2, .17)); return q
-    G, U = [], []; xa = -.60 if not up else -.34
+        q = max(0) if 0 else (lambda v: sum(k ** 5 for k in v) ** .2)([g(-.44, lie, .27, .19, .19), g(-.16, lie, .32, .17, .145), g(.12, lie - kn * .02, .28, .19, .19), g(.42, lie + kn * .10, .30, .13, .125), g(.70, lie - kn * .01, .28, .11, .10), g(.90, lie - kn * .05, .12, .12, .10)]) if not up else max(g(.15, -.09, .5, .07, .13), g(.15, .10, .5, .07, .13), g(.80, -.10, .10, .06, .17), g(.80, .11, .10, .06, .17), g(-.40, 0, .42, .27, .215)); return q
+    G, U = [], []; xa = -.60 if not up else -.40
     for i in range(nx + 1):
         x = xa + (1.0 - xa) * i / nx; row, ur = [], []
         for j in range(nz + 1):

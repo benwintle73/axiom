@@ -17,14 +17,21 @@ export class ColdMission extends Mission {
   taken() { if (this.takeT > 0) return; this.takeT = 2.2; this.times = (this.times || 0) + 1; this.G.player.frozen = true; this.line('p_take'); this.G.hud && (this.G.hud.fadeTo = 1); }
   begin(i, G) {
     const W = G.power, D = (k, v) => this.setDoor(k, v), P = this.porters; G.player.frozen = false; this.marks = []; this.target = null; this.holding = false; this.takeT = 0; G.weapons.setArmed?.(false); G.emp.have = false; G.emp.count = 0; G.hack.have = false;
-    P.clear(); P.held = null; P.ease = Math.max(.6, .85 ** Math.max(0, (this.times || 0) - 1)); if (i === 0) { this.told = {}; this.times = 0; this.have = false; }
+    W.set('dawn', false, true); this.cam = null; P.clear(); P.held = null; P.ease = Math.max(.6, .85 ** Math.max(0, (this.times || 0) - 1)); if (i === 0) { this.told = {}; this.times = 0; this.have = false; }
     if (i > 0) this.have = true; this.light(i === 1 || i === 2 || i === 3); D('ward', i === 0 || i === 4 ? 0 : 1); D('kit', i >= 2 ? 1 : 0); for (const p of this.L.plugs) D(p.id, i > 2 ? 1 : 0); D('liftTop', 0); D('liftLow', i === 3 ? 1 : 0); for (const r of ['ward', 'corridor', 'kitchen', 'plant']) W.set(r, i === 4 && r !== 'kitchen', true); G.audio.duck?.(0);
     [this.ward, this.corridor, this.kitchen, this.plant, this.asking][i].call(this, G);
   }
+  // ---- the camera of the two scenes: from one place to another, slowly. a, b: x, eye height, z, yaw, pitch
+  look(t, a, b = a) { this.cam = { t: 0, d: t, a, b }; this.camera(0); this.G.story.shot('live'); }
+  camera(dt) {
+    const c = this.cam, P = this.G.player; if (!c) return; c.t += dt; const k = Math.min(1, c.t / c.d), e = k * k * (3 - 2 * k), m = i => c.a[i] + (c.b[i] - c.a[i]) * e, y = m(1), T = Math.PI / 180;
+    P.pos.set(m(0), 0, m(2)); P.vel.set(0, 0, 0); P.yaw = m(3) * T; P.pitch = m(4) * T; P.lie = Math.min(1, Math.max(0, (1.148 - y) / .896)); const C = this.G.camera; C.position.set(m(0), y, m(2)); P.eyePos.copy(C.position); C.rotation.set(P.pitch, P.yaw, C.rotation.z, 'YXZ'); C.updateMatrixWorld(); // after the player has moved: feet stay on the floor, the eye goes where the scene wants it
+  }
+  update(dt) { if (this.cam) { if (this.G.story.busy) this.camera(dt); else { this.cam = null; this.G.player.lie = 0; } } super.update(dt); }
   // ---- 0: Ward 6
   ward(G) {
     G.power.set('ward', true, true); this.step = 0; this.intro = !G.TEST && !this.seenIntro; this.seenIntro = true; const go = () => { this.obj('Look around the ward', null); const t = this.talk('w_mum', 'w_kade', 't_1', 't_2', 't_3'); this.later(Math.min(t, G.TEST ? 2 : t), () => this.dark()); };
-    if (!this.intro) return go(); const S = G.story; S.run('opening cold', [[.8, () => S.say('c_open1')], [5, () => S.say('c_open2')], [8.2, () => { S.show('<b>THE COLD WEEK</b><span>St Columb\'s Hospital, 14 January 2051</span>'); }], [12, () => { S.show(''); S.say('c_open3'); }]], 15.8, go);
+    if (!this.intro) return go(); const S = G.story; S.run('opening cold', [[.8, () => S.say('c_open1')], [5, () => S.say('c_open2')], [8.2, () => { S.show('<b>THE COLD WEEK</b><span>St Columb\'s Hospital, 14 January 2051</span>'); }], [12, () => { S.show(''); this.look(7.5, [4.02, .84, 5.12, -118, -40], [4.02, 1.1, 5.14, -103, 2]); S.say('c_open3'); }]], 19.6, () => { G.player.spawn(this.CP[0][0], this.CP[0][1] * Math.PI / 180); go(); });
   }
   dark() { const G = this.G; if (this.step) return; this.step = 1; G.power.set('ward', false); G.player.addTrauma(.12); G.events.emit('cold:dark', {}); const t = this.talk('w_dark', 'w_grace1', 'w_grace2'); this.later(t - 4, () => { this.step = 2; const O = this.L.objectives.torch; this.obj('Get the torch from the desk', O.p, O.r); }); }
   wardTick(dt) {
@@ -61,7 +68,9 @@ export class ColdMission extends Mission {
   }
   dawn() {
     const S = this.G.story; this.done = true; const fin = () => { this.done = false; this.finish(); }; if (this.G.TEST) return fin();
-    S.run('closing', [[.3, () => S.show('<b>06:52</b>')], [2.6, () => { S.show(''); S.say('e_1'); }], [5.4, () => S.say('e_2')], [9.4, () => S.say('e_3')], [14.8, () => S.say('e_4')], [21.4, () => S.say('e_5')], [26.6, () => S.say('e_6')], [31, () => S.show('<h1>AXIOM</h1><span>Humanity was never the plan.</span>', 'title')]], 37, fin);
+    const G = this.G; S.run('closing', [[.2, () => S.shot('black')], [1.2, () => { G.power.set('dawn', true, true); G.power.set('ward', false, true); G.events.emit('cold:dawn', {}); S.show('<b>06:52</b>'); }],
+      [4, () => { S.show(''); this.look(8, [-3.6, 1.35, 9.6, -66, 1], [-1.6, 1.25, 8.6, -76, -1]); }], [6.2, () => S.say('e_1')], [9.2, () => { this.look(9, [4.55, 1.16, 7.35, -46, -1], [4.72, 1.16, 7.22, -45, -1]); S.say('e_2'); }],
+      [14, () => { this.look(12, [-4.7, 1.5, 11.1, 90, 2], [-5.6, 1.62, 11.1, 90, 4]); }], [14.8, () => S.say('e_3')], [20.4, () => S.say('e_4')], [27, () => { this.look(9, [.1, 1.5, 7.6, 0, 9], [0, 1.75, 5.6, 0, 12]); S.say('e_5'); }], [32.6, () => S.say('e_6')], [35.6, () => S.shot('black')], [37, () => S.show('<h1>AXIOM</h1><span>Humanity was never the plan.</span>', 'title')]], 43.5, () => { G.power.set('dawn', false, true); fin(); });
   }
   tick(dt, z, s) {
     const G = this.G, T = G.torch, P = G.player; if (this.takeT > 0) { if ((this.takeT -= dt) <= 0) { this.takeT = 0; this.jumpTo(s); } return; }
