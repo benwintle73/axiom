@@ -40,7 +40,7 @@ B('bridge', 'bridge', 10, -107.5, 3.1, 3.6, 3, 0, 24, { up: false, see: true, so
 for (const [i, x, z, w] of [[0, -9, -178, 'x'], [1, 8.6, -178.6, 'x'], [2, -12, -184, 'z'], [3, 12.6, -184.6, 'z'], [4, -6, -190, 'x'], [5, 6.6, -190, 'x'], [6, -20, -181.6, 'z'], [7, 21, -183, 'z']]) B('panel' + i, 'panel', x, z, w === 'x' ? 1.5 : .22, w === 'x' ? .22 : 1.5, i & 1 ? 1.9 : 1.2, 150, 4.5, { up: i > 1 }); // the first two are yours: a turned Architect raises them
 const day = '#fff0d2';
 export const layout = {
-  id: 4, key: 'country', chapter: 4, name: 'Machine Country', place: 'The valley', boxes, builds, doors: { ...builds }, covers: coversOf([...boxes, ...Object.values(builds).filter(b => b.kind === 'panel')]), wood,
+  id: 4, folk: G => import('../../people/convoy.js').then(m => m.createConvoyFolk(G)), key: 'country', chapter: 4, name: 'Machine Country', place: 'The valley', boxes, builds, doors: { ...builds }, covers: coversOf([...boxes, ...Object.values(builds).filter(b => b.kind === 'panel')]), wood,
   bounds: { x0: -X, x1: X, z0: -204, z1: 48 }, start: { p: [0, 0, 45.6], yaw: 0 }, navSeeds: [[0, 0], [0, -66], [20, -90], [0, -140], [0, -176], [0, -198]],
   zones: [{ id: 'cutting', x0: -4, x1: 4, z0: 34, z1: 49, indoor: true }, { id: 'valley', x0: -48, x1: 48, z0: -206, z1: 34 }], dry: [], groups: [{ zones: ['cutting', 'valley'], split: 34, door: { x: 3.2, h: 5 } }],
   env: { cutting: [.13, 1.91, 41.5], valley: [.23, 2.6, 8.4] }, menuCam: [-1.2, 1.7, 33, 7],

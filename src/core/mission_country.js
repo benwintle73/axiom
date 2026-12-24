@@ -78,7 +78,7 @@ export class CountryMission extends Mission {
     if (F.go >= COPY) this.stopAll(G);
   }
   stopAll(G) {
-    const F = this.flags; F.stop = .001; this.queue.length = 0; this.holding = false; this.obj('', null); this.target = null; G.events.emit('map:done', {}); G.enemies.country?.truce({ x: 0, z: CONVOY.z }); if (this.titan.mode !== 'far') this.farTitan();
+    const F = this.flags; F.stop = .001; this.queue.length = 0; this.holding = false; this.obj('', null); this.target = null; G.events.emit('map:done', {}); G.enemies.country?.truce({ x: 0, z: CONVOY.z }); this.titan.halt();
     const t = this.talk('s_got', 'a_map', 'a_stop'); this.later(t, () => { this.line('z_stop'); Object.assign(this.convoy, { on: true, x: CONVOY.from, t: 0, v: CONVOY.speed }); G.events.emit('convoy:start', {}); }); this.later(t + 2.4, () => this.obj('Go to the road', this.L.objectives.road.p, 2)); this.later(t + 4, () => this.line('z_road'));
   }
   convoyTick(dt, G) {
