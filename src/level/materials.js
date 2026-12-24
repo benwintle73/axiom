@@ -1,5 +1,6 @@
 // THE CITY'S MATERIALS, shared by every zone through ctx.materials. Textures: tools/blender/city_textures.py and city_atlas.py.
 //   tiled (uv = metres / tile size):  stone 2.4  paving 2.4  asphalt 2.4  concrete 2.4  metal 1.6  paint 1.6  char 1.6  wood 1.6 (grain along u)  fabric .8  tile 1.2 (glazed wall tile)
+//   cars:    cpaint 1.6 (paint under a clear coat)
 //   plain:   rubber  dglass (dark glass)  glass (clear)  chrome
 //   atlases (rects in assets/textures/city_atlas.json, uv v up):  sign  lamp (brighter)  blink (pulses)  screen (glitches; use it for PROTOCOL ZERO)  decal (alpha)  leaf (alpha test, sways)
 //   special: win    window with a parallax room behind it. uv in ROOMS (1 = one room wide / high, u to the right), colour = (fire, chance of lamps, broken 0..1, seed)
@@ -47,17 +48,26 @@ const ROOM = /* glsl */`
 uniform sampler2D cyRooms, cyShat, cyNoise; uniform float cyT; varying vec3 cyP, cyN; float cyHole, cyCrack; vec3 cyLight;
 float cyH( vec2 p ){ p = fract( p * vec2( .1031, .1137 ) + .07 ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x * 7.3 ); }
 vec3 cyFire( float q ){ return vec3( 1.7, .42, .05 ) * smoothstep( .0, .5, q ) + vec3( 1.6, 1., .26 ) * smoothstep( .5, 1.1, q ) * q; }
+uniform vec4 cyShop[ 2 ]; // x, z, reach, room
+vec2 cyAt( vec2 corner, vec3 x ){ vec2 a = .5 + ( x.xy / vec2( 4.2, 3.2 ) - .5 ) * 4.6 / ( 4.6 + x.z ); return ( corner + clamp( a, .004, .996 ) ) * .25; }
+#ifdef CY_DEEP
+uniform sampler2D cyDepth;
+#endif
 void cyRoom( vec2 uv, vec4 k ){
   vec2 id = floor( uv ) + floor( k.a * 255. + .5 ) * 3.17, f = fract( uv ); float h1 = cyH( id + 1.7 ), h2 = cyH( id * 1.31 + 9.2 ), h3 = cyH( id * 1.73 + 4.4 ), h4 = cyH( id * 2.11 + 7.9 );
   vec3 N = normalize( cyN ), T = normalize( cross( vec3( 0., 1., 0. ), N ) ), V = cyP - cameraPosition; float dist = length( V ); V /= dist;
   vec3 R = vec3( 4.2, 3.2, 4.6 ), d = vec3( dot( V, T ), V.y, max( - dot( V, N ), .02 ) ), p = vec3( f * R.xy, 0. );
-  vec3 t3 = ( mix( vec3( 0. ), R, step( 0., d ) ) - p ) / ( d + sign( d ) * 1e-4 + 1e-6 ); float t = min( t3.x, min( t3.y, t3.z ) ); vec3 q = clamp( p + d * t, vec3( 0. ), R ), n = q / R;
-  float fire = step( h1, k.r ), burnt = max( fire, step( h1, k.r * 1.8 ) ), lit = step( h2, k.g ) * ( 1. - burnt ), tile = floor( h3 * 6. ) + step( .75, k.b * h4 * 2. ) * 6.; tile = min( mix( tile, 7., burnt ), 7. );
-  vec3 c; if ( t == t3.z ) { vec2 a = clamp( n.xy, .01, .99 ); c = textureGrad( cyRooms, ( vec2( mod( tile, 4. ), 1. - floor( tile * .25 ) ) + a ) * vec2( .25, .5 ), dFdx( uv ) * .25, dFdy( uv ) * .5 ).rgb; }
-  else if ( t == t3.y ) c = d.y > 0. ? vec3( .55 ) : mix( vec3( .20, .14, .09 ), vec3( .22 ), step( .5, h4 ) ); else c = mix( vec3( .50, .46, .40 ), vec3( .34, .40, .40 ), h4 ) * mix( 1., .16, burnt );
+  vec3 t3 = ( mix( vec3( 0. ), R, step( 0., d ) ) - p ) / ( d + sign( d ) * 1e-4 + 1e-6 ); float t = min( t3.x, min( t3.y, t3.z ) ); vec3 q = clamp( p + d * t, vec3( 0. ), R );
+  float fire = step( h1, k.r ), burnt = max( fire, step( h1, k.r * 1.8 ) ), lit = step( h2, k.g ), tile = cyP.y < 5.3 ? 6. + floor( h3 * 7. ) : floor( h3 * 6. ); if ( k.b * h4 * 2. > .75 ) tile = 13. + step( .5, h3 );
+  for ( int i = 0; i < 2; i ++ ) if ( cyP.y < 5.3 && distance( cyP.xz, cyShop[ i ].xy ) < cyShop[ i ].z ) { tile = cyShop[ i ].w; lit = 1.; fire = burnt = 0.; }
+  tile = mix( tile, 15., burnt ); lit *= 1. - burnt; vec2 corner = vec2( mod( tile, 4. ), 3. - floor( tile * .25 ) ), gx = dFdx( uv ) * .25, gy = dFdy( uv ) * .25;
+#ifdef CY_DEEP // the pictures carry their depth: walk the ray into them, so that a chair stands in front of a wall
+  if ( dist < 34. ) { float a = 0., b = 0.; for ( int i = 1; i <= 14; i ++ ) { b = t * float( i ) / 14.; vec3 x = p + d * b; float z = x.z / R.z, s = textureLod( cyDepth, cyAt( corner, x ), 0. ).r; if ( s < z - .012 && s > z - .16 ) { for ( int j = 0; j < 5; j ++ ) { float m = ( a + b ) * .5; vec3 y = p + d * m; if ( textureLod( cyDepth, cyAt( corner, y ), 0. ).r < y.z / R.z - .004 ) b = m; else a = m; } q = p + d * b; break; } a = b; } }
+#endif
+  vec3 n = q / R, c = textureGrad( cyRooms, cyAt( corner, q ), gx, gy ).rgb;
   float deep = n.z, fl = .72 + .4 * texture2D( cyNoise, vec2( cyT * .37 + h2 * 7., h1 ) ).r + .18 * texture2D( cyNoise, vec2( cyT * 1.9, h3 ) ).g;
-  vec3 warm = mix( vec3( 1.5, .92, .46 ), vec3( 1.15, 1.2, 1.25 ), step( .7, h4 ) ) * ( .35 + 1.3 * exp( - 1.2 * length( ( n - vec3( .5, .95, .55 ) ) * vec3( 1., 1.4, 1. ) ) ) ), o = c * vec3( .022, .026, .038 ) * ( 1. - .5 * deep );
-  o += c * lit * warm * .42; float red = step( .93, h4 ) * ( 1. - lit ) * ( 1. - burnt ); o += c * red * vec3( .9, .05, .02 );
+  vec3 warm = mix( vec3( 1.25, .93, .62 ), vec3( 1.05, 1.06, 1.08 ), step( .7, h4 ) ), o = c * vec3( .022, .026, .038 ) * ( 1. - .5 * deep );
+  o += c * lit * warm * .50; float red = step( .93, h4 ) * ( 1. - lit ) * ( 1. - burnt ); o += c * red * vec3( .9, .05, .02 );
   if ( burnt > .5 ) { vec2 w = vec2( q.x * .22 + h2 * 5., q.y * .13 - cyT * .42 ); float a = texture2D( cyNoise, w ).r * .65 + texture2D( cyNoise, w * 2.7 - vec2( 0., cyT * .5 ) ).g * .5, tall = .35 + .75 * h3; float fm = smoothstep( .0, .55, a - n.y / tall * .75 + .08 ) * mix( .35, 1., deep );
     vec2 w2 = vec2( p.x * .3 + h4 * 3., p.y * .16 - cyT * .55 ); float nr = texture2D( cyNoise, w2 ).r * .6 + texture2D( cyNoise, w2 * 2.3 ).g * .5; fm = max( fm, smoothstep( .1, .7, nr - f.y * 1.5 + .12 ) * .9 );
     o += fire * ( ( c + .06 ) * vec3( 3.4, .86, .13 ) * fl * ( 1.25 - .85 * n.y ) + cyFire( fm ) * .85 ) + ( 1. - fire ) * ( c + .02 ) * vec3( 1.2, .24, .04 ) * smoothstep( .8, .1, n.y ) * fl; }
@@ -66,10 +76,11 @@ void cyRoom( vec2 uv, vec4 k ){
   cyHole = br > .02 ? smoothstep( .015, - .015, s.g - br ) : 0.; cyCrack = br > .02 ? s.r * ( 1. - cyHole ) * smoothstep( br + .55, br, s.g ) : 0.; float dirt = smoothstep( .45, 1., s.b ) * .3 + burnt * .35 * ( 1. - cyHole );
   cyLight = o * mix( .82 - dirt, 1., cyHole ) + cyCrack * ( o * 1.4 + .015 );
 }`;
-function windows(m, T) {
+const SHOPS = [new THREE.Vector4(-18, 5, 2.2, 11), new THREE.Vector4(21.9, -105, 2.2, 10)]; // two shopfronts that keep their own room
+function windows(m, T, deep) {
   return hook(m, 'win', sh => {
-    world(sh); Object.assign(sh.uniforms, { cyRooms: { value: T.rooms }, cyShat: { value: T.shatter }, cyNoise: { value: T.noise }, cyT: clock });
-    let f = sh.fragmentShader; f = swap(f, '#include <common>', '#include <common>\n#define USE_CYUV\nvarying vec2 cyUv;\n' + ROOM); f = swap(f, '#include <color_fragment>', 'cyRoom( cyUv, vColor ); diffuseColor.rgb = mix( vec3( .20, .235, .25 ), vec3( .012 ), cyHole ) + cyCrack * .5;');
+    world(sh); Object.assign(sh.uniforms, { cyRooms: { value: T.rooms }, cyShat: { value: T.shatter }, cyNoise: { value: T.noise }, cyT: clock, cyShop: { value: SHOPS }, cyDepth: { value: T.roomsz || null } });
+    let f = sh.fragmentShader; f = swap(f, '#include <common>', '#include <common>\n#define USE_CYUV\n' + (deep ? '#define CY_DEEP\n' : '') + 'varying vec2 cyUv;\n' + ROOM); f = swap(f, '#include <color_fragment>', 'cyRoom( cyUv, vColor ); diffuseColor.rgb = mix( vec3( .20, .235, .25 ), vec3( .012 ), cyHole ) + cyCrack * .5;');
     f = swap(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = mix( .07, .95, cyHole ) + cyCrack * .5;'); f = swap(f, '#include <metalnessmap_fragment>', 'float metalnessFactor = .5 * ( 1. - cyHole ) * ( 1. - cyCrack );'); f = swap(f, '#include <emissivemap_fragment>', 'totalEmissiveRadiance = cyLight;'); sh.fragmentShader = f;
     sh.vertexShader = swap(swap(sh.vertexShader, '#include <common>', '#include <common>\nvarying vec2 cyUv;'), '#include <begin_vertex>', '#include <begin_vertex>\ncyUv = uv;');
   });
@@ -79,12 +90,13 @@ export async function createMaterials(G, M = {}, tick = () => {}) {
   // desktop: photo-scanned sets where there is one (tools/hd_textures.py). depth of each in metres
   const HD = G.mobile || G.settings.quality === 'low' ? {} : { stone: .008, paving: .012, asphalt: .014, concrete: .022, wood: .010, tile: .005, fabric: 0 }, hd = n => n in HD, deep = n => (HD[n] || 0) / TILE[n];
   const tex = (n, srgb, o = {}) => L.loadAsync((o.hd ? G.assetBase + 'hd/textures/city_' : base) + n + '.webp').then(t => { t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.anisotropy = o.an ?? an; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (o.flip === false) t.flipY = false; tick(); return t; });
-  const jobs = { signs: tex('signs', true, { clamp: 1 }), decals: tex('decals', true, { clamp: 1 }), leaves: tex('leaves', true, { clamp: 1 }), rooms: tex('rooms', true, { clamp: 1, an: 2 }), shatter: tex('shatter', false, { clamp: 1 }), noise: tex('noise', false, { an: 1 }), ground: tex('ground', false, { clamp: 1, flip: false }), ao: tex('ao', false, { clamp: 1, flip: false, an: 1 }) };
+  const jobs = { signs: tex('signs', true, { clamp: 1 }), decals: tex('decals', true, { clamp: 1 }), leaves: tex('leaves', true, { clamp: 1 }), rooms: tex('rooms', true, { clamp: 1, an: 4 }), ...('stone' in HD ? { roomsz: tex('roomsz', false, { clamp: 1, an: 1, hd: 1 }).then(t => { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; }) } : {}), shatter: tex('shatter', false, { clamp: 1 }), noise: tex('noise', false, { an: 1 }), ground: tex('ground', false, { clamp: 1, flip: false }), ao: tex('ao', false, { clamp: 1, flip: false, an: 1 }) };
   for (const n in TILE) { const o = { hd: hd(n), ...(hd(n) && { an: Math.min(16, G.renderer.capabilities.getMaxAnisotropy()) }) }; jobs[n + 'A'] = tex(n + '_a', true, o); jobs[n + 'N'] = tex(n + '_n', false, o); jobs[n + 'O'] = tex(n + '_o', false, o); }
   const T = Object.fromEntries(await Promise.all(Object.entries(jobs).map(async ([k, p]) => [k, await p]))), std = o => new THREE.MeshStandardMaterial(o);
   const mean = { stone: .53, paving: .118, asphalt: .012, concrete: .126, wood: .08, char: .026 }, gain = { stone: 1.05, paving: 1.35, asphalt: 1.5, concrete: 1.25, metal: 1.1, paint: 1.1, char: 1.2, wood: 1.35, fabric: 1.1, tile: 1.05 }, nrm = { stone: .8, metal: .5, paint: .4 };
   for (const n in TILE) { const metal = n === 'metal' || n === 'char' || n === 'paint' ? 1 : 0; M[n] = tintHook(std({ map: T[n + 'A'], normalMap: T[n + 'N'], roughnessMap: T[n + 'O'], metalnessMap: hd(n) ? null : T[n + 'O'], roughness: 1, metalness: metal, vertexColors: true }), true, mean[n] || 0, deep(n)); M[n].color.setScalar(gain[n]); M[n].normalScale.setScalar(nrm[n] ?? 1); }
   M.rubber = tintHook(std({ color: 0x1b1b1d, roughness: .86, metalness: 0, vertexColors: true })); M.chrome = tintHook(std({ color: 0xb9bdc0, roughness: .16, metalness: 1, vertexColors: true }));
+  M.cpaint = tintHook(new THREE.MeshPhysicalMaterial({ map: T.paintA, normalMap: T.paintN, roughnessMap: T.paintO, roughness: 1, metalness: .35, vertexColors: true, clearcoat: 1, clearcoatRoughness: .045 }), true); M.cpaint.color.setScalar(gain.paint); M.cpaint.normalScale.setScalar(.3); // car bodies: colour and dirt under a clear coat
   M.dglass = tintHook(std({ color: 0x1a2226, roughness: .06, metalness: .55, vertexColors: true })); M.glass = std({ color: 0x9fb8bb, roughness: .05, metalness: .1, transparent: true, opacity: .16, depthWrite: false, side: THREE.DoubleSide });
   const em = (i, o = {}) => std({ color: 0x050505, roughness: .35, metalness: 0, emissive: 0xffffff, emissiveMap: T.signs, emissiveIntensity: i, ...o }); M.sign = em(2.6); M.lamp = em(8); M.blink = em(9); M.screen = em(2.7, { roughness: .12 });
   hook(M.blink, 'blink', sh => { world(sh); sh.uniforms.cyT = clock; sh.fragmentShader = swap(swap(sh.fragmentShader, '#include <common>', '#include <common>\nuniform float cyT; varying vec3 cyP, cyN;'), '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= .02 + smoothstep( .1, .35, sin( cyT * 7.4 + floor( cyP.x * .2 ) * 2.3 + floor( cyP.z * .2 ) * 1.7 ) );'); });
@@ -93,7 +105,7 @@ export async function createMaterials(G, M = {}, tick = () => {}) {
     vec3 e = texture2D( emissiveMap, u ).rgb; float roll = smoothstep( .14, 0., abs( fract( cyP.y * .09 + cyT * .11 + s * .3 ) - .5 ) ); e *= .88 + .3 * roll + .08 * sin( cyT * 47. + s ); e *= 1. - .75 * step( .985, cyQ( vec2( s * 3., floor( cyT * 9. ) ) ) ); totalEmissiveRadiance *= e; }`); });
   M.decal = tintHook(std({ map: T.decals, transparent: true, roughness: .8, metalness: 0, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   M.leaf = std({ map: T.leaves, alphaTest: .42, roughness: .72, metalness: 0, vertexColors: true, side: THREE.DoubleSide }); hook(M.leaf, 'leaf', sh => { sh.uniforms.cyT = clock; sh.fragmentShader = swap(swap(sh.fragmentShader, '#include <color_fragment>', TINT(false, 0)), '#include <aomap_fragment>', AO); sh.vertexShader = swap(swap(sh.vertexShader, '#include <common>', '#include <common>\nuniform float cyT;'), '#include <begin_vertex>', '#include <begin_vertex>\n{ float w = sin( cyT * 1.7 + position.x * .9 + position.z * .7 ) + .5 * sin( cyT * 4.1 + position.y * 3. + position.x * 2. ); transformed.xz += w * .012 * uv.y * vec2( 1., .6 ) * step( .6, position.y ); }'); });
-  M.win = windows(std({ color: 0xffffff, vertexColors: true, emissive: 0xffffff }), T);
+  M.win = windows(std({ color: 0xffffff, vertexColors: true, emissive: 0xffffff }), T, !!T.roomsz);
   M.cglass = hook(std({ color: 0xb8cccd, roughness: .05, metalness: .1, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 'cglass', sh => { sh.uniforms.cyShat = { value: T.shatter }; sh.vertexShader = swap(swap(sh.vertexShader, '#include <common>', '#include <common>\nvarying vec2 cyUv;'), '#include <begin_vertex>', '#include <begin_vertex>\ncyUv = uv;');
     sh.fragmentShader = swap(swap(sh.fragmentShader, '#include <common>', '#include <common>\nvarying vec2 cyUv; uniform sampler2D cyShat;'), '#include <color_fragment>', 'vec3 cyS = texture2D( cyShat, cyUv ).rgb; if ( cyS.g < vColor.r - .02 ) discard; float cyE = max( cyS.r * smoothstep( vColor.r + .5, vColor.r, cyS.g ) * step( .01, vColor.r ), smoothstep( .03, 0., cyS.g - vColor.r ) * step( .01, vColor.r ) ); diffuseColor.a = .13 + cyE * .6 + smoothstep( .6, 1., cyS.b ) * .10;'); });
   // streets: uv = (x, -z) metres / 2.4. city_ground.webp adds paint or inlay (R), soot (G) and dust (B)

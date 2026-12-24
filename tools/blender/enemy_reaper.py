@@ -7,7 +7,7 @@ for k in list(J):
 PAR = dict(hips=None, spine='hips', chest='spine', neck='chest', head='neck', clavL='chest', uarmL='clavL', farmL='uarmL', handL='farmL', clavR='chest', uarmR='clavR', farmR='uarmR', handR='farmR', thighL='hips', shinL='thighL', footL='shinL', thighR='hips', shinR='thighR', footR='shinR', gun=None, mag='gun', irisL='chest', irisR='chest', padL='clavL', padR='clavR', cuisL='thighL', cuisR='thighR', greaveL='shinL', greaveR='shinR')
 CO = V(0, .235, 1.385); J.update(gun=(0, .75, 1.2), mag=(0, .85, 1.18), irisR=(.07, .27, 1.385), irisL=(-.07, .27, 1.385), padR=(.40, -.02, 1.56), padL=(-.40, -.02, 1.56), cuisR=(.17, .08, .74), cuisL=(-.17, .08, .74), greaveR=(.19, .08, .32), greaveL=(-.19, .08, .32))
 K = Kit('reaper', {b: (PAR[b], J[b]) for b in PAR}, dict(irisR=(0, 1.0, 0), irisL=(0, 1.0, 0), padR=(1.0, 0, .3), padL=(-1.0, 0, .3), cuisR=(1.0, .2, 0), cuisL=(-1.0, .2, 0), greaveR=(1.5, .2, 0), greaveL=(-1.5, .2, 0))); S, L, C, B, P = K.shell, K.loft, K.cyl, K.box, K.piston; R = dict(mir=True); sm = dict(small=True)
-K.tint['shell'] = ((.66, .65, .60), .38, 0, 1.4, (.05, .055, .06)); Y = (0, 1, 0)
+K.tint['shell'] = ((.80, .81, .82), .17, 0, .5, (.05, .055, .06)); K.tint['dark'] = ((.012, .013, .015), .20, .1, .4, (.10, .10, .11)); K.clean = .42; Y = (0, 1, 0)
 # ---------------- hull: a chamfered bell round the lamp
 L([(0, -.03, 1.17, .130, .120, 3.4), (0, -.03, 1.22, .185, .165, 3.6), (0, -.03, 1.33, .262, .205, 4.4), (0, -.035, 1.48, .292, .222, 4.6), (0, -.045, 1.575, .262, .205, 4.4), (0, -.05, 1.62, .18, .15, 3.6)], 'chest', 'armour', nu=36, nv=16, sharp=30)
 # brow and jaw: slabs that frame the lamp

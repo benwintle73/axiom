@@ -23,7 +23,7 @@ export const SPECS = {
     doll: { HD: [0, 1.66, .05], PK: [0, 1.40, .22], TL: [-.19, .035, -.20], TR: [.19, .035, -.20], rad: { HL: .15, HR: .15, SP: .17, SL: .17, SR: .17, NK: .16, HD: .06, PK: .10, EL: .09, ER: .09, WL: .08, WR: .08, KL: .11, KR: .11, AL: .09, AR: .09 } },
   },
 };
-const RED = new THREE.Color(1, .050, .018), CALM = new THREE.Color(.62, .84, 1), HEAT = new THREE.Color(1, .16, .022), v3 = a => new THREE.Vector3(...a);
+const RED = new THREE.Color(1, .050, .018), ICE = new THREE.Color(.025, .40, 1), CALM = new THREE.Color(1, .93, .82), HEAT = new THREE.Color(1, .16, .022), v3 = a => new THREE.Vector3(...a);
 
 export async function loadRig(G, kind) {
   const spec = SPECS[kind], url = `${G.assetBase}models/enemy_${kind}`, [gltf, col, orm, nrm] = await Promise.all([new GLTFLoader().loadAsync(url + '.glb'), tex(url + '_col', true), tex(url + '_orm'), tex(url + '_nrm')]);
@@ -41,7 +41,7 @@ export async function loadRig(G, kind) {
   const an = Math.min(8, G.renderer.capabilities.getMaxAnisotropy()); for (const t of [col, orm, nrm]) t.anisotropy = an;
   const mat = new THREE.MeshStandardMaterial({ name: 'machine', map: col, normalMap: nrm, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, metalness: 1, emissive: 0xc8d4e8, emissiveMap: col, emissiveIntensity: .022 }), far = mat.clone(); far.emissiveIntensity = .17; far.normalScale.multiplyScalar(.35); far.roughness = 1.35; far.envMapIntensity = .7; // calm highlights far away: a shape, not sparkle
   if (!G.mobile && G.settings.quality !== 'low') await wear(G, mat, kind, spec.s);
-  const glow = new THREE.MeshStandardMaterial({ name: 'machine_glow', color: 0x100404, roughness: .35, metalness: 0, emissive: RED.clone(), emissiveIntensity: 3 }), heat = glow.clone(); heat.name = 'machine_heat'; heat.emissive.copy(HEAT);
+  const glow = new THREE.MeshStandardMaterial({ name: 'machine_glow', color: 0x100404, roughness: .35, metalness: 0, emissive: ICE.clone(), emissiveIntensity: 3 }), heat = glow.clone(); heat.name = 'machine_heat'; heat.emissive.copy(HEAT);
   const hand = s => { const a = mech['hand_' + s]; if (!a) return new THREE.Quaternion(); const f = i => new THREE.Vector3(a[i], a[i + 2], -a[i + 1]); return new THREE.Quaternion().setFromRotationMatrix(basis(f(0), f(3))).invert(); }; // blender -> three axes
   return { kind, spec, s: spec.s, names, idx, bind, at, mech, lod, mat, far, glow, heat, handL: hand('L'), handR: hand('R') };
 }
@@ -62,12 +62,12 @@ export class Body { // one pooled machine: two detail levels, two or three draw 
       const mk = (s, m, lit) => { const o = new THREE.SkinnedMesh(s.geometry, m); o.bindMode = 'detached'; o.bind(this.skel, new THREE.Matrix4()); o.boundingSphere = this.sphere; o.matrixAutoUpdate = false; o.castShadow = o.receiveShadow = !!lit; o.visible = false; o.name = 'enemy'; scene.add(o); return o; };
       const set = [mk(L.body, i ? rig.far : rig.mat, true), mk(L.glow, this.glowMat)]; if (this.heatMat) set.push(mk(L.heat, this.heatMat)); this.lods.push(set);
     });
-    this.lod = -1; this.ember = 3; this.heat = 0; this.calm = 0; this.hue = this.hueWas = null; // hue: another colour for its lights (a machine that changed sides)
+    this.lod = -1; this.ember = 3; this.heat = 0; this.calm = 0; this.hot = -1; this.hue = this.hueWas = null; // hue: another colour for its lights (a machine that changed sides)
   }
   show(l) { if (l === this.lod) return; this.lod = l; for (let i = 0; i < 2; i++) for (const m of this.lods[i]) m.visible = i === l; }
   glow(v) { this.ember = v; } // base brightness, scaled for distance by enemies.js
-  // k: brightness for the distance. calm 0..1: from AXIOM's red to the soft white they were built with
-  boost(k, calm = 0) { this.glowMat.emissiveIntensity = this.ember * k * (1 - .45 * calm); if (this.heatMat) this.heatMat.emissiveIntensity = this.heat * k; if (calm !== this.calm || this.hue !== this.hueWas) { this.calm = calm; const h = this.hueWas = this.hue; this.glowMat.emissive.lerpColors(h || RED, CALM, calm); this.heatMat?.emissive.lerpColors(h || HEAT, CALM, calm); } }
+  // k: brightness for the distance. calm 0..1: from AXIOM's colours to a soft lamp white. Its lights are blue, and turn red as they flare: that is a shot, a leap or a blow on its way
+  boost(k, calm = 0) { this.glowMat.emissiveIntensity = this.ember * k * (1 - .45 * calm); if (this.heatMat) this.heatMat.emissiveIntensity = this.heat * k; const hot = this.hue ? 0 : Math.round(Math.min(1, Math.max(0, (this.ember - 4.4) / 2.4)) * 12) / 12; if (calm !== this.calm || this.hue !== this.hueWas || hot !== this.hot) { this.calm = calm; this.hot = hot; const h = this.hueWas = this.hue; this.glowMat.emissive.lerpColors(ICE, RED, hot); if (h) this.glowMat.emissive.copy(h); this.glowMat.emissive.lerp(CALM, calm); this.heatMat?.emissive.lerpColors(h || HEAT, CALM, calm); } }
   // write skin matrices from P/Q (model space), then place and scale the whole machine at the root
   commit(root, sink = 0) {
     this.root.copy(root); const a = this.skel.boneMatrices, bind = this.rig.bind, S = this.s, rx = root.x / S, ry = root.y / S, rz = root.z / S;

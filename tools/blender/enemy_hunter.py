@@ -6,6 +6,7 @@ for k in list(J):
     if k[-1] == 'R': J[k[:-1] + 'L'] = (-J[k][0], *J[k][1:])
 PAR = dict(body=None, rump='body', head='body', tail='rump', aFL='body', bFL='aFL', cFL='bFL', aFR='body', bFR='aFR', cFR='bFR', aBL='rump', bBL='aBL', cBL='bBL', aBR='rump', bBR='aBR', cBR='bBR', scapL='body', scapR='body', back='rump')
 K = Kit('hunter', {b: (PAR[b], J[b]) for b in PAR}, dict(scapR=(.7, 0, .3), scapL=(-.7, 0, .3), back=(0, 0, .8))); S, L, C, B, P = K.shell, K.loft, K.cyl, K.box, K.piston; R = dict(mir=True); K.tint['shell'] = ((.62, .61, .575), .36, 0, 1.2, (.05, .055, .06))
+K.tint['shell'] = ((.84, .85, .86), .15, 0, .35, (.10, .105, .11)); K.tint['dark'] = ((.012, .013, .015), .18, .1, .35, (.10, .10, .11)); K.clean = .38  # the same white and black lacquer as the Sentinel
 UP = dict(up=(0, 0, 1))
 # ---------------- frame: chest cage, a slung belly, ribs, a flexing waist
 L([(0, .42, .67, .045, .05, 3), (0, .37, .665, .085, .085, 3), (0, .25, .655, .105, .115, 3), (0, .12, .66, .090, .095, 3), (0, .03, .672, .055, .060, 3)], 'body', 'dark', nu=20, nv=10, **UP)

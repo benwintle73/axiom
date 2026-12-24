@@ -1,5 +1,5 @@
 # Atlases of the city: signs and screens (light), decals (alpha), leaves (alpha test), rooms behind windows, broken panes, noise. Rects land in city_atlas.json as uv [u0,v0,u1,v1], v up.
-# run: /opt/bl/v/bin/python tools/blender/city_atlas.py [signs decals leaves rooms shatter noise]
+# run: /opt/bl/v/bin/python tools/blender/city_atlas.py [signs decals leaves shatter noise]
 import numpy as np, os, sys, json
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from scipy import ndimage as N
@@ -59,7 +59,7 @@ def signs():
     glow = lambda n, im: A.add(n, im8(np.asarray(im) / 255. + np.asarray(im.filter(ImageFilter.GaussianBlur(7))).astype(float) / 255 * .4)); D = os.path.dirname(os.path.abspath(__file__)) + '/signs/'
     im, d = new(620, 166); g = Image.open(D + 'nolimits.png'); im.paste(g, (12, 10), g); glow('s_nolimits', im)
     im, d = new(456, 184); im.paste(Image.new('RGB', (428, 165), (255, 226, 196)), (14, 9), Image.open(D + 'rejuven8.png').convert('L').resize((428, 165), Image.LANCZOS)); glow('s_rejuven8', im)
-    im, d = new(496, 196, (255, 255, 255)); g = Image.open(D + 'glass.png'); im.paste(g, (5, 3)); A.add('s_glass', im8(np.asarray(im) / 255. * np.array([.50, .53, .56])))  # a white light box, its lamps low
+    im, d = new(620, 128); d.polygon([(16, 24), (62, 14), (62, 100), (16, 110)], outline=BL, width=4); d.line([26, 62, 50, 34], fill=BL, width=4); d.line([28, 86, 52, 58], fill=BL, width=4); text(d, (82, 42), 'MARYBOROUGH', fit('MARYBOROUGH', 520, 62, 'Black', .04)[0], W, 'lm', 2); text(d, (84, 94), 'GLASS & GLAZING', fit('GLASS & GLAZING', 516, 38, 'Medium', .16)[0], BL, 'lm', 6); glow('s_glass', im)
     im, d = new(452, 92); g = Image.open(D + 'dynamic.png'); im.paste(g.resize((432, 67), Image.LANCZOS), (10, 12)); glow('s_dynamic', im); A.pack()
     A.im.save(f'{OUT}/city_signs.webp', quality=86, method=6); put('signs', A.rects)
 def rgba(rgb, a): h, w = a.shape; o = np.zeros((h, w, 4)); o[..., :3] = rgb; o[..., 3] = a; return Image.fromarray((np.clip(o, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA')
@@ -135,27 +135,7 @@ def leaves():
         x = 30 + 420 * rng.random(); p = np.array([x, 0.]); t = np.pi / 2
         for i in range(int(8 + 14 * rng.random())): q = p + 19 * np.array([np.cos(t), np.sin(t)]); d.line([*p, *q], fill=(60, 66, 36, 255), width=3); p = q; t = np.pi / 2 + rng.normal(0, .3); c = tuple(int(v * (.7 + .5 * rng.random())) for v in G[rng.integers(0, 4)]); [leaf(d, *p, t + s * (.7 + .4 * rng.random()), 26, 9, c) for s in (1, -1)]
     A.add('trail', im.resize((240, 230), Image.LANCZOS)); A.q = [(n, dil(im)) for n, im in A.q]; A.pack(3); dil(A.im).save(f'{OUT}/city_leaves.webp', quality=86, method=6, exact=True); put('leaves', A.rects)
-def rooms():  # eight back walls, 256 px each, lit evenly: the window shader does the light. 0 office, 1 flat, 2 bookshelves, 3 cafe, 4 clothes, 5 grocer, 6 stripped, 7 burnt out
-    A = Image.new('RGB', (1024, 512)); r = lambda a, b: a + (b - a) * rng.random()
-    def base(c): return (lambda im: (im, ImageDraw.Draw(im)))(Image.new('RGB', (256, 256), c))
-    def goods(d, x0, x1, y0, y1, n, m, cols):
-        for i in range(n):
-            yy = y0 + (y1 - y0) * (i + 1) / n; x = x0
-            while x < x1: w = r(4, m); h = r(.45, .85) * (y1 - y0) / n; c = np.array(cols[rng.integers(0, len(cols))]) * r(.6, 1.1); d.rectangle([x, yy - h, min(x + w, x1), yy - 2], fill=tuple(int(min(255, v)) for v in c)); x += w + r(0, 2)
-            d.rectangle([x0, yy - 2, x1, yy + 1], fill=(70, 60, 50))
-    L = []
-    im, d = base((176, 176, 172)); d.rectangle([14, 60, 120, 130], fill=(120, 150, 160)); [d.rectangle([18 + i * 34, 70, 44 + i * 34, 96], fill=(210, 214, 210)) for i in range(3)]; d.rectangle([150, 40, 238, 256], fill=(140, 120, 96)); d.rectangle([10, 176, 142, 184], fill=(222, 218, 210)); [d.rectangle([24 + i * 40, 148, 52 + i * 40, 172], fill=(24, 28, 32)) for i in range(3)]; [d.rectangle([30 + i * 40, 196, 54 + i * 40, 256], fill=(56, 60, 66)) for i in range(3)]; L.append(im)
-    im, d = base((196, 172, 140)); d.rectangle([30, 60, 110, 120], fill=(90, 110, 120)); d.rectangle([34, 64, 106, 116], fill=(190, 150, 110)); d.rounded_rectangle([20, 172, 170, 240], 16, fill=(96, 112, 104)); d.rounded_rectangle([20, 150, 170, 200], 14, fill=(110, 128, 118)); d.rectangle([206, 110, 210, 250], fill=(60, 50, 40)); d.polygon([(186, 112), (230, 112), (220, 72), (196, 72)], fill=(255, 236, 190)); d.rectangle([130, 40, 176, 120], fill=(150, 90, 70)); L.append(im)
-    im, d = base((110, 84, 60)); goods(d, 6, 124, 24, 250, 6, 9, [(150, 60, 50), (60, 90, 110), (200, 180, 140), (70, 100, 70), (190, 130, 60)]); goods(d, 132, 250, 24, 250, 6, 9, [(150, 60, 50), (60, 90, 110), (200, 180, 140), (70, 100, 70), (120, 80, 110)]); L.append(im)
-    im, d = base((70, 96, 88)); d.rectangle([20, 34, 236, 108], fill=(26, 30, 30)); [d.line([30, 48 + i * 12, r(90, 220), 48 + i * 12], fill=(220, 214, 200), width=3) for i in range(5)]; goods(d, 20, 236, 112, 160, 1, 14, [(230, 226, 216), (190, 140, 90), (120, 80, 50)]); d.rectangle([10, 180, 246, 256], fill=(150, 112, 74)); d.rectangle([6, 174, 250, 184], fill=(226, 220, 208)); L.append(im)
-    im, d = base((206, 198, 188)); d.rectangle([12, 70, 244, 74], fill=(60, 56, 52)); x = 18
-    while x < 236: w = r(6, 12); c = [(60, 70, 92), (190, 90, 70), (226, 214, 196), (92, 104, 84), (40, 40, 46), (206, 170, 110)][rng.integers(0, 6)]; d.polygon([(x, 78), (x + w, 78), (x + w + 1, r(150, 190)), (x - 1, r(150, 190))], fill=c); x += w + 1.5
-    goods(d, 20, 236, 196, 250, 1, 30, [(226, 214, 196), (130, 96, 70), (60, 70, 92)]); L.append(im)
-    im, d = base((214, 214, 200)); goods(d, 4, 252, 20, 252, 5, 13, [(220, 70, 50), (240, 170, 50), (110, 160, 60), (240, 236, 220), (60, 130, 170), (230, 120, 60)]); L.append(im)
-    im, d = base((120, 116, 110)); [d.line([r(0, 256), 0, r(0, 256), r(40, 140)], fill=(40, 40, 40), width=2) for _ in range(9)]; d.rectangle([90, 90, 166, 256], fill=(40, 38, 36)); d.polygon([(0, 256), (0, 200), (60, 180), (120, 230), (190, 210), (256, 240), (256, 256)], fill=(84, 80, 74)); L.append(im)
-    n = u(noise(256, 256, 1.5)); a = np.ones((256, 256, 3)) * (.05 + .10 * n)[..., None]; im = im8(a); d = ImageDraw.Draw(im); [d.line([r(0, 256), r(0, 90), r(0, 256), 256], fill=(16, 14, 13), width=int(r(4, 11))) for _ in range(7)]; [d.line([0, y0, 256, y0 + r(-14, 14)], fill=(20, 18, 16), width=7) for y0 in (70, 150)]; L.append(im)
-    for i, im in enumerate(L): A.paste(im, (i % 4 * 256, i // 4 * 256))
-    A.save(f'{OUT}/city_rooms.webp', quality=82, method=6)
+# the rooms behind the windows are rendered by city_rooms.py
 def shatter():  # one pane. R cracks, G a hole field (a threshold makes the hole larger), B dirt
     S = 512; from scipy.spatial import cKDTree; c = np.array([210., 230.]); rad = np.exp(rng.random(360) * 3.4) * 9; t = rng.random(360) * 6.283; P = c + np.stack([np.cos(t) * rad, np.sin(t) * rad], 1); y, x = np.mgrid[:S, :S]; q = np.stack([x.ravel(), y.ravel()], 1); d, i = cKDTree(P).query(q, k=2); e = (d[:, 1] - d[:, 0]).reshape(S, S); id_ = i[:, 0].reshape(S, S)
     r = np.hypot(P[:, 0] - c[0], P[:, 1] - c[1]); lvl = np.clip(r / 330 + rng.normal(0, .10, 360), 0, 1)[id_]; th = np.arctan2(y - c[1], x - c[0]); w = noise(S, S, 1.4, 2) * .05; rays = np.zeros((S, S)); R = np.hypot(x - c[0], y - c[1])
@@ -164,6 +144,6 @@ def shatter():  # one pane. R cracks, G a hole field (a threshold makes the hole
 def noise_():  # tileable: R clouds, G finer, B ridges
     Q = lambda b, lo: u(noise(256, 256, b, lo)); n = noise(256, 256, 1.8, 2); Image.fromarray((np.stack([Q(2.2, 1), Q(1.4, 4), u(-np.abs(n))], -1) * 255).astype(np.uint8)).save(f'{OUT}/city_noise.webp', quality=92, method=6)
 if __name__ == '__main__':
-    for f in (signs, decals, leaves, rooms, shatter, noise_):
+    for f in (signs, decals, leaves, shatter, noise_):
         if len(sys.argv) < 2 or f.__name__.strip('_') in sys.argv: f()
     print({f: os.path.getsize(f'{OUT}/{f}') // 1024 for f in sorted(os.listdir(OUT)) if f.startswith('city') and f.count('_') == 1})

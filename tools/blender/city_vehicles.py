@@ -61,6 +61,114 @@ def car(n, hz, hy, bz, by, wf=.78, wr=.83, roofw=.76, doors=(.66, -.42, -1.3), g
     zf = lambda x, sg, y=.02: next((z for z in np.arange(2.25, 1.0, -.01) if wid(sg * z) >= abs(x)), 1.) * sg
     xs = np.linspace(-.80, .80, 5 if LO else 13); yb = float(B(2.1)) - .10; strip(m, [(x, yb, zf(x, 1) + .006) for x in xs], .035, .02, 'white'); yr = float(B(-2.1)) - .09; strip(m, [(x, yr, zf(x, -1) - .006) for x in xs], .05, .02, 'red'); [m.sw((s * .905, yb - .02, 1.86), (.03, .05, .12), 'amber', 'blink') for s in (-1, 1)]; [m.sw((s * .90, yr - .06, -1.93), (.03, .05, .12), 'amber', 'blink') for s in (-1, 1)]
     m.b2((-.5, .27, 2.14), (.5, .36, 2.235), 'rubber', b=.01); m.lathe([(.10, float(H(-.2))), (.115, float(H(-.2)) + .03), (.09, float(H(-.2)) + .075), (.001, float(H(-.2)) + .08)], 16, 'rubber', at=(0, -.005, -.2), capb=False); return m
+# The same two cars for the desktop: panels with real shut lines, a cabin you can look into, glass that breaks, lamps with lenses, wheels with spokes and brakes. Paint is 'cpaint' (clear coat).
+def rim(m, x, z, R=.335, w=.215):
+    s = np.sign(x); rot = (0, 0, -s * np.pi / 2); at = (x, R, z); h = w / 2
+    m.lathe([(R * .70, -h), (R - .03, -h), (R - .010, -h + .014), (R, -h + .035), (R, h - .035), (R - .010, h - .014), (R - .028, h), (R - .040, h + .004), (R - .052, h - .002), (R - .066, h + .002), (R * .725, h - .006)], 40, 'rubber', at=at, rot=rot, ang=30)
+    for y in (-.05, 0, .05): m.lathe([(R + .0004, y - .004), (R + .0012, y), (R + .0004, y + .004)], 40, 'rubber', '#555555', at, rot, capb=False, capt=False)
+    m.lathe([(R * .735, h - .002), (R * .745, h + .004), (R * .715, h + .003), (R * .69, h - .016), (R * .67, -h * .4)], 40, 'paint', '#d0d4d6', at, rot, capb=False, capt=False)
+    m.lathe([(R * .70, -h * .55), (.001, -h * .5)], 24, 'rubber', '#444444', at, rot, capb=False); m.lathe([(R * .56, h * .12), (R * .56, h * .22), (R * .20, h * .24)], 32, 'metal', '#8f9294', at, rot, capb=False, capt=False)
+    m.box((x + s * h * .2, R + R * .02, z - R * .46), (.07, R * .52, R * .20), 'paint', '#a83a22', .015)
+    for i in range(5):
+        for o in (-.13, .13):
+            t = i * 2 * np.pi / 5 + .3; a, b = np.array([0, np.sin(t + o * .5), np.cos(t + o * .5)]) * R * .13, np.array([0, np.sin(t + o * 1.35), np.cos(t + o * 1.35)]) * R * .705
+            m.strut(np.array([x + s * (h + .004), R, z]) + a, np.array([x + s * (h - .012), R, z]) + b, .026, .030, 'paint', '#dfe2e4', .005, (1, 0, 0), False)
+    m.lathe([(R * .21, h - .03), (R * .20, h + .012), (R * .10, h + .020), (.001, h + .021)], 24, 'paint', '#b9bdc0', at, rot, capb=False)
+    for i in range(5): t = i * 2 * np.pi / 5; m.cyl((x + s * (h + .008), R + np.sin(t) * R * .145, z + np.cos(t) * R * .145), (x + s * (h + .022), R + np.sin(t) * R * .145, z + np.cos(t) * R * .145), .008, 6, 'chrome')
+def car_hi(n, hz, hy, bz, by, wf=.78, wr=.83, roofw=.76, doors=(.66, -.42, -1.3), glassy=(1.42, -1.72), van=False):
+    m = new(n); ax = (1.40, -1.40); H, B = PC(hz, hy), PC(bz, by); Rw = .335; Ra = Rw + .055; g0, g1 = glassy; fs, rs = (.95 if van else .55), -1.05
+    def wid(z): k = abs(z) / 2.25; e = 1 - (1 - (wf if z > 0 else wr)) * k ** 5; return .95 * e * (1 - max(0, (abs(z) - 1.98) / .27) ** 2.2 * .30)
+    def sec(z):  # 0..8 side, 8..12 greenhouse side, 12..16 roof
+        w, h, b = wid(z), float(H(z)), float(B(z)); s = arch(z, .20, ax, Ra, Rw); b = max(b, s + .04); g = np.clip((h - b) / .32, 0, 1); rw = w * (roofw * g + .80 * (1 - g)); d = b - s; k = np.clip(d / .5, 0, 1); e = .018 * sum(max(0, 1 - abs(abs(z - a) - 0) / (Ra + .10)) ** .7 for a in ax if abs(z - a) < Ra + .10)
+        sd = [(w * (1 - .080 * k) + e, s), (w * (1 - .050 * k) + e, s + d * .07), (w * (1 - .046 * k) + e, s + d * .19), (w * (1 - .030 * k) + e, s + d * .24), (w * .990 + e * .9, s + d * .52), (w * 1.002 + e * .6, s + d * .715), (w * .984 + e * .3, s + d * .775), (w * .974, b - .03), (w * .955, b)]
+        E, M_, R_ = np.array([w * .955, b]), np.array([w * .955 + (rw - w * .955) * .44 + .045 * g, b + (h - b) * .60]), np.array([rw + .02, h - .055 * g - .012]); q = lambda t: tuple(E * (1 - t) ** 2 + 2 * M_ * t * (1 - t) + R_ * t * t)
+        return sd + [q(.3), q(.6), q(.86), tuple(R_), (rw * .93, h - .012 - .010 * g), (rw * .72, h + .001), (rw * .38, h + .009), (0, h + .012)]
+    arcs = [a + Ra * k for a in ax for k in (-1.28, -1.12, -1.001, -1, -.97, -.90, -.78, -.6, -.4, -.2, 0, .2, .4, .6, .78, .90, .97, 1, 1.001, 1.12, 1.28)]
+    lines = [d + o for d in doors for o in (-.0045, .0045)] + [g0, g1, fs, rs, -.36, -.50]
+    Z = sorted(set(np.round(np.concatenate([np.linspace(-2.25, -1.98, 7), np.linspace(1.98, 2.25, 7), np.linspace(-1.95, 1.95, 34), arcs, lines]), 4))); Z = [z for i, z in enumerate(Z) if i == 0 or z - Z[i - 1] > .0015 or z in lines]
+    S = np.array([sec(z) for z in Z]); ns = S.shape[1]; cab = lambda z: g1 < z < g0
+    def kind(i, j):
+        z = (Z[i] + Z[i + 1]) / 2; tall = float(H(z) - B(z)) > .05
+        if j < 8:
+            if any(abs(z - d) < .0045 for d in doors) and j > 1: return 'rubber'
+            return 'rubber' if j < 2 and all(abs(z - a) > Ra for a in ax) else 'cpaint'
+        if not (cab(z) and tall): return 'cpaint'
+        if z > fs: return ('rubber' if j == 11 or z > g0 - .03 else ('pane', 'fr') if j > 11 else ('pane', 's0'))
+        if z < rs: return ('rubber' if j == 11 or z < g1 + .03 else ('pane', 'rr') if j > 11 else ('pane', 's2') if z < rs - .06 else 'rubber')
+        if j < 11: return 'rubber' if -.50 < z < -.36 else ('pane', 's0' if z > -.4 else 's1')
+        return 'rubber' if j == 11 else ('dglass' if j > 12 and van else 'cpaint')
+    by, panes, inner = {}, {}, []
+    P = lambda i, j, s: (s * S[i, j, 0], S[i, j, 1], Z[i])
+    for i in range(len(Z) - 1):
+        zc = (Z[i] + Z[i + 1]) / 2
+        for j in range(ns - 1):
+            k = kind(i, j); qs = [P(i, j, 1), P(i, j + 1, 1), P(i + 1, j + 1, 1), P(i + 1, j, 1)], [P(i, j, -1), P(i + 1, j, -1), P(i + 1, j + 1, -1), P(i, j + 1, -1)]
+            for s, q in zip((1, -1), qs):
+                if isinstance(k, tuple): panes.setdefault((k[1], s if k[1][0] == 's' else 0), []).append(q)
+                else:
+                    by.setdefault(k, []).append(q)
+                    if cab(zc) and j > 1: inner.append([(x * .965, y - .02 * (j > 11), z) for x, y, z in q[::-1]])
+    for e, i, d in ((-1, 0, -1), (1, len(Z) - 1, 1)):
+        for j in range(ns - 1): q = [P(i, j, -1), P(i, j, 1), P(i, j + 1, 1), P(i, j + 1, -1)]; by.setdefault('rubber' if j < 3 else 'cpaint', []).append(q if d > 0 else q[::-1])
+    def weld(Q):
+        V, F, ix = [], [], {}
+        for q in Q:
+            f = []
+            for p in q:
+                kk = tuple(np.round(p, 4)); n0 = len(V); f.append(ix.setdefault(kk, n0)); f[-1] == n0 and V.append(p)
+            f = [v for a, v in enumerate(f) if v != f[a - 1]]; len(f) > 2 and F.append(f)
+        return V, F
+    for k, Q in by.items(): V, F = weld(Q); m.add(V, F, k, '#ffffff' if k != 'rubber' else '#8a8a8a', ang=26 if k == 'cpaint' else 40)
+    V, F = weld(inner); m.add(V, F, 'rubber', '#77756f', ang=40)
+    for (k, s), Q in panes.items():  # one sheet of glass, one picture of cracks
+        V, F = weld(Q); A = np.array(V); lo, hi = A.min(0), A.max(0); a = 2 if s else 0; b = 1; f_ = r(0, 1) < .5; U = [[((A[v][a] - lo[a]) / (hi[a] - lo[a]) if f_ else (hi[a] - A[v][a]) / (hi[a] - lo[a]), (A[v][b] - lo[b]) / (hi[b] - lo[b])) for v in f] for f in F]; m.add(V, F, 'cglass', np.array([(.35 if k in ('fr', 'rr') else r(.4, 1.)) ** 2, 1, 1]), ang=80, uv=U, ao=1.)
+    top = lambda x, z: float(np.interp(abs(x), [p[0] for p in sec(z)[::-1][:9]], [p[1] for p in sec(z)[::-1][:9]])); side = lambda y, z: float(np.interp(y, [p[1] for p in sec(z)[:9]], [p[0] for p in sec(z)[:9]])); zf = lambda x, sg: next((z for z in np.arange(2.25, 1.0, -.004) if wid(sg * z) * .98 >= abs(x)), 1.) * sg
+    m.b2((-.74, .17, -2.10), (.74, .30, 2.10), 'rubber', b=.03)
+    for a in ax:
+        m.b2((-.70, .2, a - .42), (.70, .74, a + .42), 'rubber', b=0); [rim(m, s * .835, a) for s in (-1, 1)]
+        for s in (-1, 1):  # wheel house and lip
+            t = np.linspace(-.10, np.pi + .10, 20); L_ = [(s * (sec(a + Ra * np.cos(q))[0][0] + .004), Rw + Ra * np.sin(q), a + Ra * np.cos(q)) for q in t]; m.tube(L_, .009, 6, 'rubber', '#777777')
+            V = [(s * x, Rw + (Ra - .002) * np.sin(q), a + (Ra - .002) * np.cos(q)) for q in t for x in (.60, .925)]; F = [[2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2] if s < 0 else [2 * i + 2, 2 * i + 3, 2 * i + 1, 2 * i] for i in range(len(t) - 1)]; m.add(V, F, 'rubber', '#555555')
+    # cabin: floor, dash with its long screen, four seats, door cards by the inner skin
+    m.b2((-.78, .28, g1 + .25), (.78, .34, 1.0), 'fabric', '#2c2c2e', 0); m.b2((-.76, .30, .98), (.76, float(B(1.0)) - .02, 1.04), 'rubber', b=0); m.b2((-.74, .62, .72), (.74, float(B(.9)) + .015, 1.02), 'rubber', '#9a958c', .05); m.b2((-.62, float(B(.9)) - .02, .70), (.62, float(B(.9)) + .06, .715), 'dglass', b=.01); m.b2((-.76, .30, g1 + .10), (.76, float(B(g1)) - .02, g1 + .28), 'rubber', '#77756f', .02)
+    st = ['#8d8478', '#5d6468'][van]
+    for z0 in (.10, -.92):
+        for x in (-.37, .37):
+            m.box((x, .50, z0), (.50, .15, .52), 'fabric', st, .05, seg=2); m.box((x, .80, z0 - .29), (.48, .62, .13), 'fabric', st, .05, (-.20, 0, 0), seg=2); m.box((x, 1.13, z0 - .37), (.25, .15, .09), 'fabric', st, .035, (-.2, 0, 0), seg=2)
+            for o in (-.20, .20): m.box((x + o, .82, z0 - .245), (.07, .54, .09), 'fabric', st, .03, (-.20, 0, 0), seg=2)
+    m.b2((-.10, .34, -.55), (.10, .60, .62), 'rubber', '#9a958c', .03)
+    # shut lines of the bonnet and the tail, on the skin
+    ln = lambda Q: m.tube([(x, top(x, z) + .0005, z) for x, z in Q], .0045, 5, 'rubber', '#333333')
+    zb = min(g0 + .05, 1.5) if not van else 1.90; ze = 2.12
+    for s in (-1, 1): ln([(s * wid(z) * .775, z) for z in np.linspace(zb, ze, 9)])
+    ln([(x, ze) for x in np.linspace(-wid(ze) * .775, wid(ze) * .775, 9)])
+    zt = g1 - .05; zq = -2.16
+    for s in (-1, 1): ln([(s * wid(z) * .775, z) for z in np.linspace(zt, zq, 7)])
+    # belt trim, handles, side cameras, wipers
+    for s in (-1, 1):
+        zz = [z for z in np.linspace(g1 + .02, g0 - .02, 26) if H(z) - B(z) > .05]; m.tube([(s * (sec(z)[8][0] + .003), sec(z)[8][1] + .002, z) for z in zz], .009, 6, 'chrome', '#8a8e90')
+        for d0, d1 in zip(doors[:-1], doors[1:]):
+            z = d1 + .16; y = float(B(z)) - .115; x = side(y, z); m.box((s * (x + .001), y, z), (.012, .036, .19), 'rubber', '#444444', .005); m.box((s * (x + .008), y + .002, z), (.012, .022, .17), 'cpaint', b=.005)
+        z = doors[0] + .10; y = float(B(z)); x = sec(z)[8][0]; m.strut((s * (x - .01), y + .03, z), (s * (x + .10), y + .055, z - .02), .035, .02, 'rubber', bev=.004); m.box((s * (x + .135), y + .065, z - .03), (.10, .055, .15), 'cpaint', b=.022, seg=2); m.box((s * (x + .135), y + .065, z - .103), (.075, .038, .012), 'dglass', b=.004)
+        z0 = g0 - .06; m.tube([(s * .08 + q * .52 * (1 if s > 0 else .92), top(s * .08 + q * .52, z0 - .02 - q * .05) + .014, z0 - .02 - q * .05) for q in np.linspace(0, 1, 7)] if s > 0 else [(-.62 + q * .52, top(-.62 + q * .52, z0 - .02 - q * .05) + .014, z0 - .02 - q * .05) for q in np.linspace(0, 1, 7)], .007, 5, 'rubber', '#444444')
+    # front: thin running light, lens clusters under it, intake with slats, plate, sensor
+    yb = float(B(2.1)) - .085; yr = float(B(-2.1)) - .08; xs = np.linspace(-.72, .72, 25); strip(m, [(x, yb, zf(x, 1) + .003) for x in xs], .014, .014, 'white')
+    for s in (-1, 1):
+        xx = np.linspace(.40, .74, 7); pts = [(s * x, yb - .055, zf(x, 1) + .001) for x in xx]
+        for a, b in zip(pts[:-1], pts[1:]): m.strut(a, b, .012, .075, 'dglass')
+        for x in (.46, .555, .65): z = zf(x, 1); q = np.arctan2((zf(x + .03, 1) - zf(x - .03, 1)), .06); m.box((s * x, yb - .055, z + .008), (.060, .036, .008), 'chrome', '#d0d4d6', .004, (0, -s * q, 0)); m.sw((s * x, yb - .055, z + .012), (.042, .016, .008), 'white', rot=(0, -s * q, 0))
+        m.sw((s * .775, yb - .055, zf(.775, 1) + .001), (.03, .05, .02), 'amber', 'blink'); xx = np.linspace(.36, .76, 7); pts = [(s * x, yr - .035, zf(x, -1) - .002) for x in xx]
+        for a, b in zip(pts[:-1], pts[1:]): m.strut(a, b, .014, .085, 'dglass')
+        for x in (.44, .52, .60, .68): m.sw((s * x, yr - .055, zf(x, -1) - .010), (.055, .018, .008), 'red')
+        m.sw((s * .775, yr - .035, zf(.775, -1) - .001), (.03, .06, .02), 'amber', 'blink')
+        m.b2((s * .62 - .09, .235, 2.0), (s * .62 + .09, .33, zf(.60, 1) + .004), 'rubber', '#555555', .02); m.b2((s * .60 - .07, .235, -2.02), (s * .60 + .07, .262, zf(.60, -1) - .006), 'sign' if 0 else 'metal', '#6b6e70', .008)
+    strip(m, [(x, yr, zf(x, -1) - .003) for x in xs], .020, .014, 'red'); zn, zr = zf(0, 1), zf(0, -1)
+    m.b2((-.46, .225, zn - .10), (.46, .385, zn + .006), 'rubber', '#444444', .02); [m.b2((-.44, y - .005, zn), (.44, y + .005, zn + .014), 'metal', '#5c6063', .002) for y in (.262, .300, .338)]
+    m.b2((-.52, .185, zn - .16), (.52, .212, zn + .035), 'rubber', '#777777', .01); m.b2((-.48, .205, zr - .02), (.48, .315, zr + .10), 'rubber', '#444444', .02); [m.b2((x - .008, .20, zr - .035), (x + .008, .30, zr + .02), 'rubber', '#777777', .003) for x in (-.32, -.16, 0, .16, .32)]
+    for z, e, y in ((zn, 1, .455), (zr, -1, .50)): m.b2((-.20, y - .062, z - .004), (.20, y + .062, z + e * .010), 'rubber', '#666666', .004); m.quad((0, y, z + e * .0125), .372, .098, 'cpaint', (0, 0, 1, 1), (0, 0 if e > 0 else np.pi, 0), '#e9e6da', ao=.95); m.quad((0, y, z + e * .015), .33, .08, 'decal', 't_auto', (0, 0 if e > 0 else np.pi, 0))
+    y = float(H(-.2)); m.lathe([(.155, y - .01), (.16, y + .012), (.125, y + .02), (.12, y + .025), (.12, y + .062), (.112, y + .072), (.001, y + .078)], 32, 'rubber', '#777777', at=(0, .006, -.2), capb=False); m.lathe([(.121, y + .03), (.121, y + .058)], 32, 'dglass', at=(0, .006, -.2), capb=False, capt=False)
+    return m
+if not LO: car = car_hi
 car('car0', [-2.25, -2.05, -1.72, -1.2, -.4, .3, 1.0, 1.55, 2.0, 2.25], [.80, .93, 1.0, 1.20, 1.335, 1.33, 1.12, .87, .74, .60], [-2.25, -1.8, 0, 1.5, 2.25], [.78, .87, .83, .80, .58])
 car('car1', [-2.25, -2.12, -1.9, -1.4, 0, .8, 1.5, 1.95, 2.25], [.86, 1.05, 1.2, 1.31, 1.34, 1.31, 1.10, .84, .64], [-2.25, -1.8, 0, 1.6, 2.25], [.84, .86, .82, .80, .60], .82, .88, .84, (.92, -.2, -1.2), (1.86, -2.06), True)
 # ---- bus and tram share the body builder

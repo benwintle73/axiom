@@ -3,6 +3,7 @@ python enemy_scout.py [preview]"""
 import sys, math; from enemy_mech import *
 SEG = [f'seg{i}' for i in range(8)]; J = dict(body=(0, 0, 0), rotor=(0, 0, .015), eye=(0, 0, -.105), shade=(0, 0, .06), legs=(0, 0, -.03), **{s: (0, 0, 0) for s in SEG}); PAR = {b: None if b == 'body' else 'body' for b in J}
 K = Kit('scout', {b: (PAR[b], J[b]) for b in PAR}, dict(shade=(0, 0, .5), eye=(0, 0, -.4), rotor=(0, 0, -.15))); S, L, C, B = K.shell, K.loft, K.cyl, K.box; Z = (0, 0, 1)
+K.tint['shell'] = ((.84, .85, .86), .15, 0, .35, (.10, .105, .11)); K.tint['dark'] = ((.012, .013, .015), .18, .1, .35, (.10, .10, .11)); K.clean = .38  # the same white and black lacquer as the Sentinel
 # duct: a wing section swept round, dark inside, white outside, split by the call lights
 def duct(p, m, **k): K.lathe(p, (0, 0, 0), Z, 'body', m, n=48, **k)
 duct([(.222, -.040), (.236, -.048), (.262, -.034), (.271, -.013), (.262, -.013), (.250, -.020), (.232, -.030)], 'shell'); duct([(.262, .013), (.271, .013), (.264, .036), (.243, .052), (.222, .046), (.232, .034), (.250, .024)], 'shell'); duct([(.222, .046), (.214, .0), (.222, -.040), (.228, -.038), (.262, -.012), (.262, .012), (.228, .044)], 'dark')

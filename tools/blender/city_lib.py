@@ -7,7 +7,7 @@ from mathutils.bvhtree import BVHTree
 HERE = os.path.dirname(os.path.abspath(__file__)); TEX = os.path.join(HERE, '../../assets/textures'); MODELS = os.path.join(HERE, '../../assets/models')
 ATLAS = json.load(open(os.path.join(TEX, 'city_atlas.json')))
 EMIT = ('sign', 'lamp', 'blink', 'screen'); CARDS = EMIT + ('decal', 'leaf', 'glass', 'cglass', 'win')
-TILE = dict(stone=2.4, paving=2.4, asphalt=2.4, concrete=2.4, metal=1.6, paint=1.6, char=1.6, wood=1.6, fabric=.8, tile=1.2)
+TILE = dict(stone=2.4, paving=2.4, asphalt=2.4, concrete=2.4, metal=1.6, paint=1.6, cpaint=1.6, char=1.6, wood=1.6, fabric=.8, tile=1.2)
 rng = np.random.default_rng(5)
 # LO=1 python city_*.py ... writes the phone set city_*_lo.glb.bin: same shapes and sizes, without bevels, bolts and round sections nobody sees on a small screen
 LO = os.environ.get('LO') == '1'

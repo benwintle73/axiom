@@ -18,7 +18,7 @@ const BODY = /* glsl */`{ vec3 p = vMP * uWear.x, w = pow( abs( normalize( vMN )
   wR = near * ( g1 * .25 + g2 * .35 ) + soot * .22 * white + mud * .30 - chip * .05; wM = chip * .8; wBump = ( g1 * .0011 * near + g2 * .00055 * fine - ( chip + rim * .35 ) * .0010 * near ) / uWear.x; }`;
 let grain = null;
 export function wear(G, mat, kind, size) {
-  const K = { sentinel: [1, .8, 1], reaper: [1, .9, 1], hunter: [.9, .8, 1], scout: [.8, .7, 0], stalker: [.35, .8, .8] }[kind] || [1, .8, 1];
+  const K = { sentinel: [.12, .28, .8], reaper: [.35, .4, 1], hunter: [.25, .35, .9], scout: [.2, .3, 0], stalker: [.35, .8, .8] }[kind] || [1, .8, 1];
   grain ||= new THREE.TextureLoader().loadAsync(G.assetBase + 'hd/textures/grain_metal.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; });
   return grain.then(t => {
     const u = { uGrain: { value: t }, uWear: { value: new THREE.Vector4(size, ...K) } }, at = (s, a, b) => { if (!s.includes(a)) console.warn('machine wear: missing', a); return s.replace(a, () => b); };

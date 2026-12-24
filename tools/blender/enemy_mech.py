@@ -21,7 +21,7 @@ def frame(d, up=(0, 1, 0)):  # columns: side, up, direction
 
 class Kit:
     def __init__(s, name, bones, shift={}):  # bones: {name: (parent, head)}   shift: where detachable parts stand while the paint is baked
-        bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.bones = {b: (p, V(h)) for b, (p, h) in bones.items()}; s.shift = {b: V(v) for b, v in shift.items()}; s.parts = []; s.grooves = []; s.decals = []; s.tint = {}
+        bpy.ops.wm.read_factory_settings(use_empty=True); s.name = name; s.bones = {b: (p, V(h)) for b, (p, h) in bones.items()}; s.shift = {b: V(v) for b, v in shift.items()}; s.parts = []; s.grooves = []; s.decals = []; s.tint = {}; s.clean = 1  # clean: how much street is left on it, 1 = all
     def add(s, v, f, bone, mat, bevel=0, seg=1, mir=False, small=False, sharp=36, tex=1, xf=None):
         """mir: also build the mirrored twin (bone ...R -> ...L). small: left out of the far model. tex: texel density"""
         me = D.meshes.new('p'); me.from_pydata([tuple(a) for a in v], [], [tuple(int(i) for i in q) for q in f]); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -47,6 +47,24 @@ class Kit:
             p = a * m; q = p + m - 1; f += [(p, p + m, N + p + m, N + p), (q, N + q, N + q + m, q + m)]
         for b in range(m - 1): p = b; q = (n - 1) * m + b; f += [(p, N + p, N + p + 1, p + 1), (q, q + 1, N + q + 1, N + q)]
         return s.add(v, f, bone, mat, **k)
+    # a moulded cover: like shell, but its two side edges may run anywhere (rows of (from, to) degrees, one per section) and every edge rolls softly inwards
+    def cover(s, secs, arcs, bone, mat, th=.007, roll=.006, nu=24, nv=22, up=(0, 1, 0), ends=(1, 1), sides=1, **k):
+        secs = [tuple(q) + ((2.4,) if len(q) < 6 else ()) for q in secs]; e_ = lambda n: np.unique(np.concatenate([np.linspace(0, 1, n), [.004, .012, .025, .975, .988, .996]])); vs, us = e_(nv), e_(nu); m0 = len(secs); A0 = np.asarray(arcs, float); K = 40 * (m0 - 1) + 1; pick = lambda P: np.array([np.interp(vs, np.linspace(0, 1, K), c) for c in cat(P, K).T]).T
+        R = pick(secs); A = pick(A0) if A0.ndim > 1 else np.repeat(A0[None], len(vs), 0); C = R[:, :3]; dr = np.gradient(C, vs, axis=0); L = np.linalg.norm(np.diff(C, axis=0), axis=1).sum(); O, I = [], []
+        for i, r in enumerate(R):
+            F = frame(dr[i], up); lo, hi = A[i]; w = max(hi - lo, 0); rad = (r[3] + r[4]) / 2; W = math.radians(w) * rad
+            for u in us:
+                a = math.radians(lo + w * u); c, q = math.sin(a), math.cos(a); p = 2 / r[5]; du = min(u, 1 - u) * W if sides and w < 359.9 else 9; dv = min(vs[i] * L if ends[0] else 9, (1 - vs[i]) * L if ends[1] else 9)
+                if w > 354: du = 9 if w >= 359.9 else roll + (du - roll) * (360 - w) / 6 if du < roll else du
+                d = 0
+                for t in (du, dv): t = min(max(t / roll, 0), 1); d = max(d, 1 - math.sqrt(max(0, 1 - (1 - t) ** 2)))
+                for G, e in ((O, d * th * .9), (I, th)): X = math.copysign(abs(c) ** p, c) * (r[3] - e); Y = math.copysign(abs(q) ** p, q) * (r[4] - e); G.append(V(C[i]) + F.col[0] * X + F.col[1] * Y)
+        n, m = len(vs), len(us); N = n * m; v = O + I; f = []
+        for a in range(n - 1):
+            for b in range(m - 1): p = a * m + b; f += [(p, p + 1, p + m + 1, p + m), (N + p, N + p + m, N + p + m + 1, N + p + 1)]
+            p = a * m; q = p + m - 1; f += [(p, p + m, N + p + m, N + p), (q, N + q, N + q + m, q + m)]
+        for b in range(m - 1): p = b; q = (n - 1) * m + b; f += [(p, N + p, N + p + 1, p + 1), (q, q + 1, N + q + 1, N + q)]
+        return s.add(v, f, bone, mat, sharp=k.pop('sharp', 50), **k)
     def box(s, c, h, bone, mat, bevel=.004, rot=None, taper=1, **k):
         v = [V(x * h[0] * (taper if z > 0 else 1), y * h[1] * (taper if z > 0 else 1), z * h[2]) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]; M = Matrix.Translation(V(c)) @ (rot.to_4x4() if rot else Matrix()); return s.add(v, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], bone, mat, bevel=bevel, xf=M, **k)
     # outline in one plane pushed out along another axis. plane 'yz' -> extruded in x, etc.
@@ -79,7 +97,8 @@ class Kit:
 
 # ---------------------------------------------------------------- paint: (colour, roughness, metal, wear, under-colour)
 PAINT = dict(shell=((.74, .73, .69), .34, 0, 1, (.07, .075, .08)), accent=((.11, .27, .21), .38, 0, 1, (.45, .45, .44)), dark=((.030, .034, .040), .46, .25, .7, (.30, .31, .32)), steel=((.42, .43, .45), .30, 1, .3, (.62, .62, .62)), rubber=((.016, .017, .018), .78, 0, 0, (.03, .03, .03)), glass=((.006, .008, .011), .07, 0, 0, (.1, .1, .1)),
-             copper=((.50, .22, .09), .36, 1, .2, (.7, .4, .2)), signal=((.62, .10, .035), .42, 0, 1, (.10, .10, .10)), armour=((.085, .095, .105), .40, .55, 1.2, (.46, .46, .46)), grey=((.30, .31, .31), .42, 0, 1, (.07, .075, .08)))
+             copper=((.50, .22, .09), .36, 1, .2, (.7, .4, .2)), signal=((.62, .10, .035), .42, 0, 1, (.10, .10, .10)), armour=((.085, .095, .105), .40, .55, 1.2, (.46, .46, .46)), grey=((.30, .31, .31), .42, 0, 1, (.07, .075, .08)),
+             gloss=((.84, .85, .86), .15, 0, .30, (.12, .125, .13)), piano=((.010, .011, .013), .11, 0, .25, (.06, .06, .065)))  # moulded white and black, lacquered
 def paint(name, kit):
     m = D.materials.new('b_' + name); m.use_nodes = True; T = m.node_tree; T.nodes.clear(); L = T.links; col, rough, metal, wear, under = kit.tint.get(name, PAINT.get(name, PAINT['dark']))
     def N(t, **k): n = T.nodes.new('ShaderNode' + t); [setattr(n, a, b) for a, b in k.items()]; return n
@@ -98,14 +117,15 @@ def paint(name, kit):
         t = N('TexImage', extension='CLIP', interpolation='Cubic'); t.image = img; q = N('SeparateXYZ'); L.new(vec('SUBTRACT', P, tuple(c)), q.inputs[0]); h, d = {'y': (0, 1), 'x': (1, 0), 'z': (0, 1)}[ax]; flip = {'y': -side, 'x': side, 'z': 1}[ax]; vv = q.outputs[1] if ax == 'z' else q.outputs[2]
         cb = N('CombineXYZ'); put(cb.inputs[0], M('MULTIPLY_ADD', q.outputs[h], flip / sw, .5)); put(cb.inputs[1], M('MULTIPLY_ADD', vv, 1 / sh, .5)); L.new(cb.outputs[0], t.inputs[0]); nn = N('SeparateXYZ'); L.new(geo.outputs['Normal'], nn.inputs[0]); depth = q.outputs[2] if ax == 'z' else q.outputs[d]
         k = M('MULTIPLY', t.outputs['Color'], M('MULTIPLY', M('GREATER_THAN', M('MULTIPLY', nn.outputs[2 if ax == 'z' else d], side), .25), M('LESS_THAN', M('ABSOLUTE', depth), .09 * kit.scale)))
-        if name in ('shell', 'accent', 'grey', 'armour'): base = mix(M('MULTIPLY', k, step(fine, .30, .42)), base, ink)
+        if name in ('shell', 'accent', 'grey', 'armour', 'gloss'): base = mix(M('MULTIPLY', k, step(fine, .30, .42)), base, ink)
     cut = 0.
-    if name in ('shell', 'accent', 'armour', 'dark', 'grey'):
+    if name in ('shell', 'accent', 'armour', 'dark', 'grey', 'gloss', 'piano'):
         for p, n, c, r, gw in kit.grooves: d = M('ABSOLUTE', vec('DOT_PRODUCT', vec('SUBTRACT', P, tuple(p)), tuple(n), 1)); g = M('MULTIPLY', M('SUBTRACT', 1., step(d, gw * .6, gw * 1.5)), M('LESS_THAN', vec('LENGTH', vec('SUBTRACT', P, tuple(c)), (0, 0, 0), 1), r)); cut = M('MAXIMUM', cut, g)
         if kit.grooves: height = M('SUBTRACT', height, M('MULTIPLY', cut, 1.6))
     c = mix(w, base, under); grime = M('MULTIPLY', step(M('ADD', occ, M('MULTIPLY', M('SUBTRACT', mid, .5), .7)), .16, .85), .82, clamp=True); low = M('MULTIPLY', step(M('ADD', up.outputs[2], M('MULTIPLY', mid, -.25 * kit.scale)), kit.dust, 0.), .55); soot = M('MULTIPLY', step(M('MULTIPLY', noise(3.2, 6, (1.4, 1.4, .5)), M('ADD', big, .5)), .56, .80), .62)
+    if kit.clean < 1: grime, low, soot = (M('MULTIPLY', q, kit.clean) for q in (grime, low, soot))
     c = mix(grime, c, (.030, .026, .022)); c = mix(M('MULTIPLY', low, .8), c, (.12, .105, .088)); c = mix(soot, c, (.018, .017, .017)); c = mix(M('MULTIPLY', cut, .9), c, (.008, .008, .009))
-    ro = M('ADD', rough, M('MULTIPLY', M('SUBTRACT', mid, .5), .22)); ro = M('MAXIMUM', ro, M('MULTIPLY', M('MAXIMUM', M('MAXIMUM', grime, soot), low), .8)); ro = M('ADD', M('MULTIPLY', w, .06), ro, clamp=True); me = M('MULTIPLY', M('ADD', metal, M('MULTIPLY', w, .55 if name != 'rubber' else 0)), M('SUBTRACT', 1., M('MULTIPLY', grime, .8)), clamp=True)
+    ro = M('ADD', rough, M('MULTIPLY', M('SUBTRACT', mid, .5), .22 if name not in ('gloss', 'piano') else .05)); ro = M('MAXIMUM', ro, M('MULTIPLY', M('MAXIMUM', M('MAXIMUM', grime, soot), low), .8)); ro = M('ADD', M('MULTIPLY', w, .06), ro, clamp=True); me = M('MULTIPLY', M('ADD', metal, M('MULTIPLY', w, .55 if name != 'rubber' else 0)), M('SUBTRACT', 1., M('MULTIPLY', grime, .8)), clamp=True)
     orm = N('CombineColor'); L.new(M('POWER', ao.outputs['AO'], .8), orm.inputs[0]); L.new(ro, orm.inputs[1]); L.new(me, orm.inputs[2]); out = N('OutputMaterial'); E = {}
     for k, q in (('col', c), ('orm', orm.outputs[0])): e = N('Emission'); put(e.inputs[0], q); E[k] = e.outputs[0]
     b = N('Bump'); b.inputs['Strength'].default_value = .6; b.inputs['Distance'].default_value = .0012 * kit.scale; put(b.inputs['Height'], M('ADD', height, M('MULTIPLY', fine, .05))); L.new(bv.outputs[0], b.inputs['Normal']); df = N('BsdfDiffuse'); L.new(b.outputs[0], df.inputs['Normal']); E['nrm'] = df.outputs[0]; return dict(m=m, T=T, out=out.inputs[0], **E)
@@ -170,7 +190,7 @@ def preview(kit, name, views, c=(0, 0, .95), dist=5, ortho=2.05, res=(520, 900),
     for p in kit.parts:
         if p['mat'] not in ms:
             m = ms[p['mat']] = D.materials.new('c'); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']
-            if p['mat'] in ('glow', 'heat'): b.inputs['Emission Color'].default_value = (1, .05, .02, 1) if p['mat'] == 'glow' else (1, .3, .05, 1); b.inputs['Emission Strength'].default_value = 5
+            if p['mat'] in ('glow', 'heat'): b.inputs['Emission Color'].default_value = (.05, .45, 1, 1) if p['mat'] == 'glow' else (1, .3, .05, 1); b.inputs['Emission Strength'].default_value = 5
             else: q = kit.tint.get(p['mat'], PAINT[p['mat']]); b.inputs['Base Color'].default_value = (*q[0], 1); b.inputs['Roughness'].default_value = q[1]; b.inputs['Metallic'].default_value = q[2]
         p['o'].data.materials.clear(); p['o'].data.materials.append(ms[p['mat']]); 
         if p['mir']: o = p['o'].copy(); o.scale.x = -1; s.collection.objects.link(o); tmp.append(o)
