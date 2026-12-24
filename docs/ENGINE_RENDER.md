@@ -72,4 +72,17 @@ Hesitation (`hesitate {dur}`) cools and sharpens the picture in `post.js`. `ligh
 
 `auto` starts at high. It drops resolution first (100, 90, 80, 70 %), then the tier, and climbs back only after a long quiet spell. A setting that failed twice is not tried again. It uses GPU timer queries where the browser offers them, otherwise frame intervals. Simulated loads from 6 to 70 ms settled without endless switching; it has not run on a real GPU.
 
-Measured on a software renderer: up to about 200 draws and 0.8 M triangles at high without a crowd, 0.4 M at low with touch.
+Above ultra there is `max`, which adds contact shadows, softer shadow edges and edges gathered over several frames. It switches itself on only after ultra has run with time to spare.
+
+Measured on a software renderer with `tools/dev/render/budget.mjs`, all passes together, worst place of each chapter:
+
+| | high | low, touch |
+|---|---|---|
+| Prologue | 365 draws, 1.0 M triangles | 259, 0.21 M |
+| Chapter 1 | 307, 2.15 M | 191, 0.44 M |
+| Chapter 2 | 392, 1.52 M | 237, 0.36 M |
+| Chapter 3 | 365, 0.95 M | 231, 0.38 M |
+
+Limits: 600 draws and 3 M triangles on desktop, 350 and 0.45 M with touch. They are judgements, not measurements.
+
+Rooms with their own power (chapter 3 and the prologue) have their light baked per switch: `node tools/dev/render/bake_gi.mjs 3` or `0`.

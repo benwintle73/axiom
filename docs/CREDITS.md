@@ -28,5 +28,10 @@ People of chapters 2 and 3 (`folk*`, `folk3*`): bodies start from the MakeHuman 
 - The Stalker (`enemy_stalker*`): made for this game, no outside sources.
 
 
+## Prologue
+- Voices: synthetic, Piper libritts-high as above, speakers 132 (Kade), 75 (Kade as a boy), 2 (Mum), 144 (Grace), 147 (the Steward), 1 and 8 (television and passers-by). Sounds and music are computed from scratch by the scripts in `tools/audio`.
+- Hospital models, signs and textures (`mc_*`): made for this game by `tools/blender/mc_*.py`. The walls, lino, brick, quarry tiles and green paint start from Poly Haven scans, CC0: painted_plaster_wall, concrete_floor_worn_001, red_brick_03, terrazzo_tiles, green_metal_rust.
+- People (`folk0*`): bodies from the MakeHuman base mesh as in chapter 2, CC0. Clothes and hair made for this game.
+
 ## Desktop surfaces
 Photo-scanned materials from Poly Haven (polyhaven.com), CC0: asphalt_02, large_floor_tiles_02, dirty_concrete, plus long_white_tiles, concrete_wall_007, wood_floor_worn, rough_linen, brown_leather and blue_metal_plate. Recoloured and packed by `tools/hd_textures.py` and `tools/hd_detail.py`.

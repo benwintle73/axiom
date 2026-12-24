@@ -4,7 +4,14 @@
 
 A sci-fi first-person shooter that runs in a web browser, on a computer, phone or iPad, with touch, mouse and keyboard, or a PlayStation or Xbox controller. Earth, 2065: the machines were built to protect us and have decided the world is better without us. You are Kade Mercer, who helped build them.
 
-It is being made one chapter at a time. **Chapter 1: Blackout** is playable: the night the lights went out, from a ruined lobby to the last radio in the metro. **Chapter 2: The Fallen**: six months later, a flooded suburb in the fog, and the first people you have seen alive. AXIOM studies how you fight and sends machines built to beat it.
+It is being made one chapter at a time. Playable now:
+
+- **Prologue: The Cold Week.** January 2027. You are eight years old, in a hospital at night, when the lights go out.
+- **Chapter 1: Blackout.** 2065. From a ruined lobby to the last radio in the metro.
+- **Chapter 2: The Fallen.** Six months later, a flooded suburb in the fog, and the first people you have seen alive.
+- **Chapter 3: Resistance.** The people under the city, and what it takes to keep them there.
+
+AXIOM studies how you fight and sends machines built to beat it.
 
 ## Play
 
@@ -19,9 +26,9 @@ It is being made one chapter at a time. **Chapter 1: Blackout** is playable: the
 | Reload, switch | R, wheel | Square, Triangle |
 | Sprint, crouch, jump | Shift, C, Space | L3, Circle, Cross |
 
-Dodge at the moment a machine strikes and they all hesitate.
+Dodge at the moment a machine strikes and they all hesitate. Fallen machines drop ammunition: walk over it to pick it up. Every controller button can be changed in the settings.
 
 ## Inside
 
-- `docs/ENGINE_RENDER.md` lighting; `docs/CREDITS.md` voices and fonts
+- `docs/ENGINE_RENDER.md` lighting; `docs/CREDITS.md` voices, fonts and scanned surfaces
 - `src/core/learn.js` the mind that studies how you fight. `npm test` checks it
