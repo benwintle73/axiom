@@ -74,7 +74,7 @@ export function createSun(G, U) {
   function cascade(i) {
     const r = RAD[i], T = U.uSunT.value[i]; if (!r) { T.z = 0; return; } const C = G.camera, cam = cams[i], tx = r * 2 / S, f = G.player.forward; c0.set(C.position.x + f.x * r * .62, 0, C.position.z + f.z * r * .62); if (i === 2) c0.z = Math.max(-150, Math.min(-20, c0.z));
     const a = Math.round(c0.dot(rx) / tx) * tx, b = Math.round(c0.dot(uy) / tx) * tx, d = c0.dot(D); cam.position.set(0, 0, 0).addScaledVector(rx, a).addScaledVector(uy, b).addScaledVector(D, d + 210); cam.up.copy(uy); cam.lookAt(cam.position.x - D.x, cam.position.y - D.y, cam.position.z - D.z); cam.updateMatrixWorld();
-    const x = (i & 1) * S, y = (i >> 1) * S; rt.viewport.set(x, y, S, S); rt.scissor.copy(rt.viewport); R.setRenderTarget(rt); R.render(G.scene, cam); U.uSunM.value[i].multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).premultiply(bias); T.set(x / S / 2, y / S / 2, .5, tx);
+    G.level.shade?.(cam); const x = (i & 1) * S, y = (i >> 1) * S; rt.viewport.set(x, y, S, S); rt.scissor.copy(rt.viewport); R.setRenderTarget(rt); R.render(G.scene, cam); U.uSunM.value[i].multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).premultiply(bias); T.set(x / S / 2, y / S / 2, .5, tx);
   }
   const can = U.uCan.value.image, shade = (x, z) => { const i = Math.round((x + 48) * 2), k = Math.round((z + 206) * 2); return i < 0 || k < 0 || i >= can.width || k >= can.height ? 0 : can.data[k * can.width + i] / 255; };
   return {

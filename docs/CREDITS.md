@@ -35,3 +35,8 @@ People of chapters 2 and 3 (`folk*`, `folk3*`): bodies start from the MakeHuman 
 
 ## Desktop surfaces
 Photo-scanned materials from Poly Haven (polyhaven.com), CC0: asphalt_02, large_floor_tiles_02, dirty_concrete, plus long_white_tiles, concrete_wall_007, wood_floor_worn, rough_linen, brown_leather and blue_metal_plate. Recoloured and packed by `tools/hd_textures.py` and `tools/hd_detail.py`.
+
+## Chapter 4
+- Sky: kloppenheim_06_puresky, Poly Haven, CC0. Ground, rock and bark start from Poly Haven scans, CC0: leafy_grass, forest_ground_04, brown_mud_02, rock_face_03, river_small_rocks, gravel_road, withered_grass, pine_bark. Recoloured and packed for this game.
+- Trees, plants, animals, machines, vehicles and buildings of this chapter: made for this game with our own scripts.
+- Voices: synthetic, Piper libritts-high as above. Sounds and music are computed from scratch by the scripts in `tools/audio`.

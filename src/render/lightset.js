@@ -13,7 +13,7 @@ export async function createLightSet(G, U, grids, metro) { // metro: chapter 3, 
   const cams = []; let tiles = [], group = -1;
   L.forEach((l, i) => {
     tab.set([...l.p, l.range], row(0, i)); tab.set([...l.dir, l.cosO], row(1, i)); tab.set([0, 0, 0, l.cosI], row(2, i)); tab.set([-1, -1, l.vol, 0], row(3, i)); l.pos = V().fromArray(l.p); l.k = 1; l.vis = 0; l.ready = !l.sh; l.seen = 0;
-    if (l.sh) { const c = new THREE.PerspectiveCamera(Math.min(158, l.half * 2 / Math.PI * 180 + 1), 1, l.near, l.range); c.position.copy(l.pos); c.up.set(0, Math.abs(l.dir[1]) > .95 ? 0 : 1, Math.abs(l.dir[1]) > .95 ? 1 : 0); c.lookAt(l.p[0] + l.dir[0], l.p[1] + l.dir[1], l.p[2] + l.dir[2]); c.updateMatrixWorld(); cams[i] = c; }
+    if (l.sh) { const c = new THREE.PerspectiveCamera(Math.min(158, l.half * 2 / Math.PI * 180 + 1), 1, l.near, l.range); c.position.copy(l.pos); c.up.set(0, Math.abs(l.dir[1]) > .95 ? 0 : 1, Math.abs(l.dir[1]) > .95 ? 1 : 0); c.lookAt(l.p[0] + l.dir[0], l.p[1] + l.dir[1], l.p[2] + l.dir[2]); c.updateMatrixWorld(); c.layers.enable(11); cams[i] = c; }
   });
   const bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1), m4 = new THREE.Matrix4();
   const setMat = (t, c) => { const e = m4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse).premultiply(bias).elements; for (let k = 0; k < 4; k++) for (let j = 0; j < 4; j++) tab[row(4 + k, t) + j] = e[k * 4 + j]; };
@@ -34,7 +34,7 @@ export async function createLightSet(G, U, grids, metro) { // metro: chapter 3, 
   const withCasters = (pick, swap, fn) => { const undo = []; G.scene.traverseVisible(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return; const ms = Array.isArray(o.material) ? o.material : [o.material]; if (o.castShadow && pick(o) && !ms.every(m => m.transparent)) { if (swap) { const old = o.material; undo.push(() => o.material = old); o.material = Array.isArray(old) ? old.map(cutMat) : cutMat(old); } } else { const l = o.layers.mask; undo.push(() => o.layers.mask = l); o.layers.mask = 0; } }); try { fn(); } finally { for (const u of undo) u(); } };
   let dynRoots = new Set(), wrap = (g, fn) => fn(); // wrap: lighting.js shows all zones of the group while it is baked
   const isDyn = o => { for (let p = o; p; p = p.parent) { if (dynRoots.has(p)) return true; if (p === G.level.group) return false; } return true; };
-  const queue = [], bakeList = ls => { if (ls.length) wrap(group, () => withCasters(o => !isDyn(o), true, () => { for (const i of ls) { tileRender(L[i].tile, cams[i]); L[i].ready = true; } })); };
+  const queue = [], bakeList = ls => { if (ls.length) G.level.shadeAll?.(); if (ls.length) wrap(group, () => withCasters(o => !isDyn(o), true, () => { for (const i of ls) { tileRender(L[i].tile, cams[i]); L[i].ready = true; } })); };
   // give the atlas to another group. now: draw everything at once (respawn, menu); otherwise two tiles per frame, nearest lamp first, each lamp dark until its shadows are there
   function setGroup(g, now, eye) {
     if (g !== group) { group = g; tiles = packTiles(L, g, !!metro); tiles.forEach((q, t) => tab.set([q.x, q.y, q.s, 0], row(8, t))); }
