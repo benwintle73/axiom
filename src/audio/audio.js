@@ -104,6 +104,7 @@ class AudioEngine {
       const g = p.dir && p.normal ? Math.abs(p.dir.x * p.normal.x + p.dir.y * p.normal.y + p.dir.z * p.normal.z) : 1; if (s !== 'wood' && Math.random() < (g < .45 ? .4 : .09)) this.play('ricochet', { pos: p.point, group: 'ricochet', ref: 4, max: 55, vary: .14, hrtf: true, send: .2, delay: .004 });
     });
     on('bullet:whiz', p => this.play('whiz', { pos: p.point, group: 'whiz', ref: 1.2, max: 8, gain: clamp(1.25 - p.dist * .35, .4, 1.1), vary: .09, hrtf: true, occ: false, send: .05 }));
+    on('ammo:get', () => { this.play('magin', { ...H, gain: .8, send: .06 }); }); on('ammo:land', p => { if (!p.wet) this.play('magdrop', { pos: p.pos, bus: 'world', ref: 3, max: 25, vary: .08, send: .15 }); });
     on('enemy:hit', p => {
       const k = this.kind(p.enemy), t = now(), rank = p.killed ? 3 : p.part === 'head' ? 2 : 1, o = { bus: 'ui', group: 'feedback', send: 0, vary: .012 }, w = { pos: p.point, group: 'impact', ref: 4, max: 50, vary: .06, occ: false }, sh = /shield/.test(p.part || '') || p.shield, shrug = (sh || k === 'reaper' && (p.enemy?.lastHit?.kind || p.kind) !== 'weak') && !p.killed; // the shield or a plate took it: dull tick, loud armour
       if (t - this.lastHit > .045 || rank > this.hitRank) { this.lastHit = t; this.hitRank = rank; if (rank === 3) { this.play('kill', o); this.play(p.part === 'head' ? 'head' : 'hit', o); } else this.play(rank === 2 ? 'head' : 'hit', shrug ? { ...o, gain: .45, rate: .8 } : o); }

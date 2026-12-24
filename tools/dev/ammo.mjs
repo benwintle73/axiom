@@ -1,0 +1,14 @@
+// node tools/shot.mjs tools/dev/ammo.mjs --chapter 1|2|3   machines fall, their ammunition is seen, walked over and counted
+const AT = { 1: [3, 3, 15.5, 0], 2: [1, 0, 24, 0], 3: [1, 0, 40, 0] };
+export default async ({ ev, shot }) => {
+  const ch = await ev(() => __G.chapter); await ev(([st, x, z, y]) => { document.body.classList.add('playing'); const G = __G; G.test.start(st); G.enemies.clear(); G.player.god = true; G.test.step(.3); G.enemies.clear(); G.test.pose(x, 0, z, y, -.25); window.got = []; window.land = 0; G.events.on('ammo:get', e => got.push([e.r, e.s])); G.events.on('ammo:land', () => land++); }, AT[ch]);
+  const r = []; const ok = (n, c, x = '') => { r.push(c); console.log((c ? 'ok   ' : 'FAIL ') + n, x); };
+  const n0 = await ev(() => __G.renderer.info.programs.length);
+  await ev(([, x, z]) => { const G = __G, k = ['sentinel', 'hunter', 'scout']; for (let i = 0; i < 3; i++) G.enemies.spawn({ pos: new G.THREE.Vector3(x - 1.6 + i * 1.6, 0, z - 4.2), kind: k[i] }); G.test.step(.1); for (const e of [...G.enemies.list]) if (e.alive) e.die({ dir: new G.THREE.Vector3(0, 0, -1), part: 'torso', source: 'player' }, new G.THREE.Vector3(0, 0, -1), 40); }, AT[ch]);
+  const n = await ev(() => [__G.weapons.ammo.items.length, __G.enemies.list.filter(e => e.alive).length]);
+  ok('one drop for every machine', n[0] === 3, n); await ev(() => { __G.test.step(.3); __G.test.render(2); }); await shot(`ammo${ch}_fly`); await ev(() => { __G.test.step(1.6); __G.viewScene.visible = false; const i = __G.weapons.ammo.items[1]; __G.test.pose(i.x, i.y, i.z + 1.95, 0, -.65); __G.test.render(2); }); await shot(`ammo${ch}_floor`);
+  ok('landed', await ev(() => land) === 3); ok('full: it stays on the floor', await ev(() => { const G = __G, i = G.weapons.ammo.items[0]; G.test.pose(i.x, i.y, i.z, 0, -.4); G.test.step(.3); return got.length === 0 && G.weapons.ammo.items.length === 3; }));
+  const q = await ev(() => { const G = __G, W = G.weapons; W.slots[0].reserve = 5; W.slots[1].reserve = 1; W.slots[0].mag = 0; W.select(0); const a = W.ammo.items.map(i => [i.x, i.y, i.z]); for (const [x, y, z] of a) { G.test.pose(x, y, z, 0, -.2); G.test.step(.25); } G.viewScene.visible = true; G.test.render(2); return { got, left: W.ammo.items.length, rif: W.slots[0].reserve + W.slots[0].mag, sh: W.slots[1].reserve, own: W.has('shotgun') }; }); await ev(() => { const g = __G.hud.ammo.lastChild; g.style.animation = 'none'; g.style.opacity = 1; }); await shot(`ammo${ch}_get`);
+  ok('taken by walking over it', q.left === 0 && q.rif === 5 + 15 + 18 + 8, JSON.stringify(q)); ok('shells', q.sh === (q.own ? 6 : 1)); ok('empty gun reloads by itself', await ev(() => { __G.test.step(3.2); return __G.weapons.slots[0].mag > 0; }));
+  ok('no compiling after warm-up', await ev(() => __G.renderer.info.programs.length) === n0, [n0, await ev(() => __G.renderer.info.programs.length)]); console.log(r.every(Boolean) ? 'PASS' : 'FAIL');
+};

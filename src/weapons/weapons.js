@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DEFS, KIT, PUMP, SHELLS } from './defs.js'; import { loadAssets } from './assets.js'; import { View } from './view.js'; import { createFx } from './fx.js'; import { createPickups } from './pickup.js'; import { clamp, damp, lerp, smooth, rnd } from './util.js';
+import { DEFS, KIT, PUMP, SHELLS } from './defs.js'; import { loadAssets } from './assets.js'; import { View } from './view.js'; import { createFx } from './fx.js'; import { createPickups } from './pickup.js'; import { createAmmo } from './ammo.js'; import { clamp, damp, lerp, smooth, rnd } from './util.js';
 // Weapon logic: input -> fire / reload / switch / aim. Timing runs on accumulators so rates hold at any frame rate. Looks live in view.js, effects in fx.js.
 const HOLSTER = .20, DRAW = .34;
 export async function createWeapons(G) {
@@ -77,7 +77,7 @@ export async function createWeapons(G) {
   function swapTo(n) { if (st.swap || n === st.slot || !slots[n]?.own || !P.alive) return; cancelReload(); st.pumpT = -1; view.pump = 0; st.swap = { to: n, t: 0 }; st.buffer = 0; }
 
   function update(dt) {
-    const s0 = cur(); let s = s0, d = s.def; const alive = P.alive && !P.frozen && armed; if (!dt) { S.ads = P.ads; return; } pickups.update(dt); if (!armed) { st.buffer = 0; P.ads = 0; if (away) { view.equip = Math.max(0, view.equip - dt / .19); view.root.visible = view.equip > 0; if (view.root.visible) { S.ads = 0; S.reload = null; S.trigger = false; S.pumpT = -1; view.update(dt, S); } } fx.update(dt); return; }
+    const s0 = cur(); let s = s0, d = s.def; const alive = P.alive && !P.frozen && armed; if (!dt) { S.ads = P.ads; return; } pickups.update(dt); ammo.update(dt); if (!armed) { st.buffer = 0; P.ads = 0; if (away) { view.equip = Math.max(0, view.equip - dt / .19); view.root.visible = view.equip > 0; if (view.root.visible) { S.ads = 0; S.reload = null; S.trigger = false; S.pumpT = -1; view.update(dt, S); } } fx.update(dt); return; }
     st.sinceShot += dt; st.cd -= dt; st.dry -= dt; st.buffer -= dt; if (I.firePressed && alive) st.buffer = .16;
     if (!P.alive && (st.reload || st.pumpT >= 0 || st.swap)) { cancelReload(); st.pumpT = -1; view.pump = 0; st.swap = null; st.equipT = DRAW; }
     // ---- switching
@@ -112,5 +112,8 @@ export async function createWeapons(G) {
   const info = { name: '', mag: 0, reserve: 0, magSize: 0, spread: 0, reloading: false, id: '' };
   function refill() { slots.forEach(fill); cancelReload(); st.pumpT = -1; st.swap = null; st.equipT = 0; st.bloom = st.shotN = 0; view.lock = 0; view.pump = 0; view.showT = 9; for (const q of ['sway', 'rp', 'rr', 'bump', 'move', 'heave']) view[q].zero(); }
   view.equip = 1; view.update(1 / 60, { ...S, mag: 30, reserve: 180 });
-  const pickups = createPickups(G, assets, fx, view); const api = { armed: true, pickups, setArmed, update, refill, give, has, drop, select, state: st, slots, view, fx, rig: view.root, hud() { const s = cur(); info.name = s.def.name; info.mag = s.mag; info.reserve = s.reserve; info.magSize = s.def.magSize; info.spread = spread(); info.reloading = !!st.reload; info.id = s.def.id; return info; } }; return api;
+  const pickups = createPickups(G, assets, fx, view);
+  // rounds found on the floor go to the reserve, as many as there is room for. With an empty gun in hand they go straight in
+  function addAmmo(r, n) { const got = [r, n].map((k, i) => { const s = slots[i]; if (!s?.own) return 0; const g = Math.max(0, Math.min(k, s.def.reserveMax - s.reserve)); s.reserve += g; return g; }), c = cur(); if (c.mag === 0 && got[st.slot] && !st.reload) st.again = true; return got; }
+  const ammo = createAmmo(G, assets, fx, addAmmo); const api = { armed: true, pickups, ammo, addAmmo, setArmed, update, refill, give, has, drop, select, state: st, slots, view, fx, rig: view.root, hud() { const s = cur(); info.name = s.def.name; info.mag = s.mag; info.reserve = s.reserve; info.magSize = s.def.magSize; info.spread = spread(); info.reloading = !!st.reload; info.id = s.def.id; return info; } }; return api;
 }

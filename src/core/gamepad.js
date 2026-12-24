@@ -21,6 +21,7 @@ export class Pad {
     const out = () => { if (this.on && G.input.locked && !document.pointerLockElement) this.pause(); }; addEventListener('blur', () => G.mobile || out()); document.addEventListener('visibilitychange', () => document.hidden && out());
     G.events.on('weapon:fire', () => { const big = /BREAKER/i.test(G.weapons.hud().name); big ? this.rumble(170, 1, .8) : this.rumble(45, .35, .55); });
     G.events.on('enemy:hit', e => { const far = 1 - clamp((e.dist || 0) / 90) * .5; if (e.killed) this.rumble(120, .55 * far, .9); else if (e.part === 'head' || e.enemy?.lastHit?.zone === 'core') this.rumble(55, .15, .85 * far); }); // a hit you can feel: a short tick for a weak spot, a thump for a kill
+    G.events.on('ammo:get', () => this.rumble(50, .1, .4));
     G.events.on('hesitate', () => this.rumble(260, .2, .7)); G.events.on('emp:burst', () => this.rumble(220, .9, .5)); G.events.on('player:damage', e => this.rumble(140, clamp((e.amount || 10) / 26, .35, 1), .3)); G.events.on('player:land', () => this.rumble(60, .25, 0));
     // the machines are felt before they are seen: a Reaper's tread grows as it comes, and each of its moves has its own beat
     const by = (p, far) => { const q = G.player.pos, k = 1 - Math.hypot(p.x - q.x, p.z - q.z) / far; return k > 0 ? k * k * (3 - 2 * k) : 0; };
