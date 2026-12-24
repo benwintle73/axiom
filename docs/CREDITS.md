@@ -1,6 +1,9 @@
 # Credits
 
 ## Voices
+Newer recordings (chapter 4 on; the others follow one by one): synthetic, made with Chatterbox by Resemble AI (MIT, https://github.com/resemble-ai/chatterbox) by `tools/audio/speak.py`. What each voice sounds like comes from made-up Kokoro voices (Apache 2.0, https://huggingface.co/hexgrad/Kokoro-82M), some mixed or pitched; no real person's voice was copied for a character. Only the resulting audio is shipped.
+
+Older recordings:
 All spoken lines are synthetic. They were generated with the Piper voice "en_US-libritts-high" (trained from scratch on LibriTTS), then re-pitched and processed by `tools/audio/speech.py` and `tools/audio/voices.py`. Changes were made to the generated speech.
 
 - Training data: LibriTTS, by Heiga Zen, Viet Dang, Rob Clark, Yu Zhang, Ron J. Weiss, Ye Jia, Zhifeng Chen and Yonghui Wu, https://www.openslr.org/60/, licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). It is built from LibriVox recordings and Project Gutenberg texts, both public domain.
