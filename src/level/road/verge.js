@@ -16,7 +16,7 @@ function landMaterial(tex) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9 }); m.name = 'rland'; m.envMapIntensity = .5; m.userData.uOff = { value: 0 };
   return m;
 }
-const LANDF = [/* glsl */`#include <common>
+export const LANDF = [/* glsl */`#include <common>
 varying vec3 vLP, vLN; uniform mediump sampler2DArray tLA, tLN; uniform float uOff; float lnR = .9; vec3 lnN = vec3(0.);
 const float LT[${NL}] = float[](${TILE.map(t => (1 / t).toFixed(4)).join(', ')}); const float LR[${NL}] = float[](${ROUGH.map(t => t.toFixed(2)).join(', ')});
 float lh(vec2 p){ p = fract(p * vec2(.1031, .1147)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); } float lv(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(lh(i), lh(i + vec2(1., 0.)), f.x), mix(lh(i + vec2(0., 1.)), lh(i + 1.), f.x), f.y); }`,
