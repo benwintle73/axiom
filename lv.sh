@@ -1,0 +1,1 @@
+pkill -f UnrealEditor-Cmd; sleep 2; rm -f /work/cmd.out /work/cmd.py; /home/ue4/UnrealEngine/Engine/Binaries/Linux/UnrealEditor-Cmd /work/proj/Street.uproject /Game/Street/Avenue -ExecCmds="py /work/live.py" -RenderOffscreen -vulkan -unattended -nosplash -nosound -ResX=1920 -ResY=1080 -stdout -FullStdOutLogOutput > /work/live.log 2>&1
