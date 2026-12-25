@@ -14,7 +14,7 @@ for d, t in ts:
     if not EA.rename_asset(a.get_path_name(), p): print('NORENAME', d['key']); bad += 1
 h = next(d for d in DJ['list'] if d['key'] == 'hand'); t = U.AssetImportTask(); t.filename = '/work/pack/dyn/hand.glb'; t.destination_path = '/Game/Street/DynIn/hand'; t.automated = True; t.save = False; t.replace_existing = True; AT.import_asset_tasks([t]); L = [EA.load_asset(str(p)) for p in EA.list_assets('/Game/Street/DynIn/hand', True)]; print('hand', [(type(a).__name__, a.get_name()) for a in L]); sk = next((a for a in L if isinstance(a, U.SkeletalMesh)), None)
 if sk:
-    mm = sk.get_editor_property('materials'); mm[0].set_editor_property('material_interface', inst(h['mat'], 'hand')); sk.set_editor_property('materials', mm)
+    mm = sk.get_editor_property('materials'); x = mm[0]; x.set_editor_property('material_interface', inst(h['mat'], 'hand')); mm[0] = x; sk.set_editor_property('materials', mm); print('hand wears', [q.material_interface.get_name() for q in sk.get_editor_property('materials')])
     if EA.does_asset_exist(DP + '/hand'): EA.delete_asset(DP + '/hand')
     EA.rename_asset(sk.get_path_name(), DP + '/hand')
 n = 0
