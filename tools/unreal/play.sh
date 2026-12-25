@@ -21,6 +21,7 @@ r.AllowStaticLighting=False
 r.DefaultFeature.AutoExposure=False
 r.DefaultFeature.MotionBlur=False
 [/Script/LinuxTargetPlatform.LinuxTargetSettings]
+!TargetedRHIs=ClearArray
 +TargetedRHIs=SF_VULKAN_SM6
 [/Script/EngineSettings.GameMapsSettings]
 EditorStartupMap=/Game/Street/Avenue
