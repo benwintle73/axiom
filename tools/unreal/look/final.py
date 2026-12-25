@@ -6,6 +6,6 @@ eye('arcade', -98, -51, 1.9); eye('metro', -191, -151, 2.0); eye('platform', -22
 for a in actors('L_'):
     l = LT[a.get_actor_label()]; k = lc(a)
     if l['type'] == 'fire': k.set_source_radius(4); k.set_soft_source_radius(60)
-    if l['zone'] in ('metro', 'platform') and l['type'] != 'moon': k.set_intensity(l.get('I', 40) * (2.2 if l['zone'] == 'platform' else 4))
+    if l['zone'] in ('metro', 'platform') and l['type'] != 'moon': k.set_intensity(l.get('I', 40) * (2.2 if l['zone'] == 'platform' else 1 if l['color'].lower().startswith('#ff2') else 4))
     if l['id'] == 'arGate': k.set_intensity(k.get_editor_property('intensity') * .4) # the alarm over the shutter: it cooked the gun
 print(LV.save_current_level(), EA.save_directory('/Game/Street', only_if_is_dirty=True), 'FINAL DONE')

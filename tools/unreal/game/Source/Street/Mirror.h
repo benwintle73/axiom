@@ -21,7 +21,7 @@ public:
   AMirrorPawn();
   virtual void BeginPlay() override; virtual void EndPlay(const EEndPlayReason::Type R) override; virtual void Tick(float Dt) override;
   UPROPERTY() TObjectPtr<UCameraComponent> Cam; UPROPERTY() TObjectPtr<UProceduralMeshComponent> FxAdd; UPROPERTY() TObjectPtr<UProceduralMeshComponent> FxSoft; UPROPERTY() TObjectPtr<UProceduralMeshComponent> FxViewAdd; UPROPERTY() TObjectPtr<UProceduralMeshComponent> FxViewSoft;
-  UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Flash; UPROPERTY() TArray<TObjectPtr<UPoseableMeshComponent>> Hand; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Shell; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> ShellMid; UPROPERTY() TArray<TObjectPtr<UObject>> Keep;
+  UPROPERTY() TObjectPtr<UPointLightComponent> Fill; UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Flash; UPROPERTY() TArray<TObjectPtr<UPoseableMeshComponent>> Hand; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Shell; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> ShellMid; UPROPERTY() TArray<TObjectPtr<UObject>> Keep;
 private:
   void Net(); bool Message(const uint8* B, int32 N); void Names(const FString& Json); void Clear(); void Effects(); void Lamps(); void Note(const FString& S);
   UStaticMesh* Find(const FString& Key); UStaticMeshComponent* Spawn(const FString& Key, bool View);
