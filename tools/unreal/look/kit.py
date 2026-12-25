@@ -36,3 +36,6 @@ LT = {'L_' + l['id']: l for l in S['lights']}
 def bring(t):  # a picture already in and unchanged is left alone: bringing it in twice can hang the editor
     f = '/work/proj/Content/' + str(t.destination_path)[6:] + '/' + str(t.destination_name) + '.uasset'
     if not os.path.exists(f) or os.path.getmtime(f) < os.path.getmtime(str(t.filename)): AT.import_asset_tasks([t])
+def calm(m, e, uv, y=0, k=.012):  # where two surfaces meet, a pixel can get a nonsense slope and read the whole sheet averaged into one bright colour: cap the slope
+    e.set_editor_property('mip_value_mode', U.TextureMipValueMode.TMVM_DERIVATIVE)
+    for q in ('ddx', 'ddy'): link(custom(m, f'return clamp({q}(uv),-{k},{k});', dict(uv=(uv, '')), F2, x=-1520, y=y + (60 if q == 'ddx' else 120)), '', e, q.upper())
