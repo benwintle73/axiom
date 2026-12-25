@@ -1,0 +1,50 @@
+#!/bin/bash
+# On the rented machine. play.sh setup | code | level | turn | run [W H] | page. Needs /work/pack (split parts in /work/send), /work/repo (this branch), the engine in /home/ue4.
+UE=/home/ue4/UnrealEngine; ED=$UE/Engine/Binaries/Linux/UnrealEditor-Cmd; PR=/work/proj; X=/work/repo/tools/unreal; O="-RenderOffscreen -vulkan -unattended -nosplash -nosound -stdout -FullStdOutLogOutput"; S=; [ $(id -u) = 0 ] || S=sudo; export PACK=/work/pack
+case $1 in
+setup) mkdir -p $PR/Config $PR/Source /work/out; cat > $PR/Street.uproject <<'P'
+{"FileVersion":3,"EngineAssociation":"","Category":"","Description":"","Modules":[{"Name":"Street","Type":"Runtime","LoadingPhase":"Default"}],"Plugins":[{"Name":"PythonScriptPlugin","Enabled":true},{"Name":"EditorScriptingUtilities","Enabled":true},{"Name":"InterchangeEditor","Enabled":true},{"Name":"Interchange","Enabled":true},{"Name":"ProceduralMeshComponent","Enabled":true},{"Name":"PixelStreaming2","Enabled":true}]}
+P
+cat > $PR/Config/DefaultEngine.ini <<'P'
+[/Script/Engine.RendererSettings]
+r.DynamicGlobalIlluminationMethod=1
+r.ReflectionMethod=1
+r.GenerateMeshDistanceFields=True
+r.Shadow.Virtual.Enable=1
+r.RayTracing=True
+r.Lumen.HardwareRayTracing=True
+r.SkinCache.CompileShaders=True
+r.VolumetricFog=1
+r.Substrate=False
+r.AllowStaticLighting=False
+r.DefaultFeature.AutoExposure=False
+r.DefaultFeature.MotionBlur=False
+[/Script/LinuxTargetPlatform.LinuxTargetSettings]
++TargetedRHIs=SF_VULKAN_SM6
+[/Script/EngineSettings.GameMapsSettings]
+EditorStartupMap=/Game/Street/Avenue
+GameDefaultMap=/Game/Street/Avenue
+GlobalDefaultGameMode=/Script/Street.MirrorMode
+[/Script/Engine.Engine]
+bSmoothFrameRate=False
+[SystemSettings]
+r.Vulkan.Bindless.MaxResourceUniformTexelBufferCount=262144
+r.Vulkan.Bindless.MaxResourceStorageTexelBufferCount=262144
+r.Vulkan.Bindless.MaxResourceStorageBufferCount=262144
+r.Vulkan.Bindless.MaxResourceSampledImageCount=262144
+r.Vulkan.Bindless.MaxResourceStorageImageCount=131072
+r.Vulkan.Bindless.MaxResourceUniformBufferCount=262144
+P
+cat > $PR/Config/DefaultGame.ini <<'P'
+[/Script/UnrealEd.ProjectPackagingSettings]
++MapsToCook=(FilePath="/Game/Street/Avenue")
++DirectoriesToAlwaysCook=(Path="/Game/Street/Dyn")
+P
+;;
+code) rm -rf $PR/Source; cp -r $X/game/Source $PR/; time $UE/Engine/Build/BatchFiles/Linux/Build.sh StreetEditor Linux Development -project=$PR/Street.uproject -waitmutex 2>&1 | grep -E "error|warning: |Error|Result|succeeded|FAILED|Total" | head -60; echo CODE_EXIT;;
+level) cp $X/build_ue.py $X/live.py $X/look/room.hlsl /work/; rm -rf $PR/Content; $ED $PR/Street.uproject -ExecutePythonScript=/work/build_ue.py $O > /work/build.log 2>&1; echo BUILD_EXIT $?; grep -aE "BUILD DONE|LogPython: Error" /work/build.log | tail -5; rm -f /work/cmd.*
+  (nohup $ED $PR/Street.uproject /Game/Street/Avenue -ExecCmds="py /work/live.py" $O -ResX=1920 -ResY=1080 > /work/live.log 2>&1 &) ; for f in whole final dyn; do rm -f /work/cmd.out; cp $X/look/$f.py /work/cmd.new; mv /work/cmd.new /work/cmd.py; touch /work/cmd.py; for i in $(seq 1 400); do sleep 3; grep -q RAN /work/cmd.out 2>/dev/null && break; done; echo "== $f"; tail -25 /work/cmd.out | cut -c1-400; cp /work/cmd.out /work/$f.out; done; echo LEVEL_EXIT;;
+turn) $S apt-get update -qq; $S apt-get install -y -qq coturn > /tmp/apt.log 2>&1; tail -1 /tmp/apt.log; IP=$(hostname -I | cut -d' ' -f1); (nohup turnserver -n --listening-ip=$IP --relay-ip=$IP --listening-port=3478 --no-udp --no-tls --no-dtls --no-cli --lt-cred-mech --user=play:$TURNPASS --realm=play --allowed-peer-ip=$IP --min-port=49200 --max-port=49400 --log-file=stdout > /work/turn.log 2>&1 &); sleep 1; pgrep -a turnserver | cut -c1-60;;
+page) cd $X/stream && npm i --silent 2>&1 | tail -2; pkill -f '[s]erver.mjs'; (GAME=/work/repo KEY=$KEY TURN=$TURN nohup node server.mjs > /work/page.log 2>&1 &); sleep 3; tail -2 /work/page.log;;
+run) pkill -f '[U]nrealEditor'; sleep 2; (nohup $UE/Engine/Binaries/Linux/UnrealEditor $PR/Street.uproject /Game/Street/Avenue -game $O -ForceRes -ResX=${2:-1920} -ResY=${3:-1080} -PixelStreamingConnectionURL=ws://127.0.0.1:8888 -PixelStreamingURL=ws://127.0.0.1:8888 -PixelStreamingEncoderCodec=H264 -ExecCmds="r.VSync 0,t.MaxFPS 60,r.Streaming.PoolSize 8000" $RUNX > /work/run.log 2>&1 &); echo RUNNING;;
+esac

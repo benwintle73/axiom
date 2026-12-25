@@ -126,27 +126,9 @@ mi = AT.create_asset('MI_Sky', '/Game/Street/Mat', U.MaterialInstanceConstant, U
 [a.light_component.set_intensity(1.7) for a in ACT.get_all_level_actors() if isinstance(a, U.SkyLight)]
 post(auto_exposure_bias=1.25, bloom_intensity=.45, vignette_intensity=.3, film_toe=.48, lumen_max_trace_distance=30000, color_contrast=U.Vector4(1.04, 1.04, 1.04, 1), color_saturation=U.Vector4(1.02, 1.02, 1.02, 1))
 # ---- fire: simulated gas; one for every burning thing
-FIRE = EA.load_asset('/NiagaraFluids/Templates/Gas/3D/Systems/Grid3D_Gas_Fire'); g = EA.load_asset('/NiagaraFluids/Materials/Grid3D/Instances/MI_3DGas_Base'); ME.set_material_instance_scalar_parameter_value(g, 'FireGain', .035); ME.update_material_instance(g); [ACT.destroy_actor(a) for a in actors('FX_')]
-def fx(n, p, s): a = ACT.spawn_actor_from_object(FIRE, P(*p)); a.set_actor_label('FX_' + n); a.set_actor_scale3d(U.Vector(s, s, s)); a.get_component_by_class(U.NiagaraComponent).activate(True); return a
-FIRES = [l for l in S['lights'] if l['type'] == 'fire']; [print('fire', l['id'], l['p']) for l in FIRES]
-# ---- smoke: a real volume the lamps light up, leaning with the wind; rain: streaks on three shells round the camera
-m = fresh('M_Smoke'); m.set_editor_property('material_domain', U.MaterialDomain.MD_VOLUME); m.set_editor_property('blend_mode', U.BlendMode.BLEND_ADDITIVE); wp = node(m, U.MaterialExpressionWorldPosition, -900, 0); op = node(m, U.MaterialExpressionObjectPositionWS, -900, 100); bd = node(m, U.MaterialExpressionObjectBounds, -900, 200); tm = node(m, U.MaterialExpressionTime, -900, 300)
-d = custom(m, 'float3 q=(P-O)/max(B,1); float h=q.z*.5+.5; q.xy-=float2(.42,.18)*h*h; float R=lerp(.16,.62,pow(saturate(h),.8)); float3 s=P*.01; s.z-=T*1.6; float a=0, k=.5; float2 u=float2(s.x+s.y*.6,s.z); [loop] for(int i=0;i<4;i++){ a+=k*Texture2DSampleLevel(Noi,NoiSampler,float2(s.x*.9+s.y*.37,s.z*.8+s.y*.21)*.045*exp2(i)+i*.37,0).r; k*=.5; } float r=length(q.xy)/R; float v=smoothstep(1.05,.25,r+(.55-a)*1.6)*smoothstep(0,.08,h)*smoothstep(1,.55,h); return v*Dens;', dict(P=(wp, ''), O=(op, ''), B=(bd, ''), T=(tm, ''), Noi=(tobj(m, 'x_noise'), ''), Dens=(scalar(m, 'Dens', .035, 400), '')), F1)
-print('smoke', ME.connect_material_property(d, '', MP.MP_OPACITY), ME.connect_material_property(node(m, U.MaterialExpressionConstant3Vector, -300, -200, constant=U.LinearColor(.16, .14, .13, 1)), '', MP.MP_BASE_COLOR)); ME.recompile_material(m)
 CUBE = EA.load_asset('/Engine/BasicShapes/Cube')
-def smoke(n, p, w, h): a = ACT.spawn_actor_from_object(CUBE, P(p[0], p[1] + h / 2, p[2])); a.set_actor_label('SMK_' + n); a.set_actor_scale3d(U.Vector(w, w, h)); c = a.static_mesh_component; c.set_material(0, m); c.set_cast_shadow(False); c.set_collision_enabled(U.CollisionEnabled.NO_COLLISION); c.set_mobility(U.ComponentMobility.MOVABLE); return a
-[ACT.destroy_actor(a) for a in actors('SMK_')]
-for l in FIRES:
-    if l['zone'] in ('avenue', 'plaza'): x, y, z = l['p']; smoke(l['id'], (x + 1.2, y + .6, z), 9, 17)
-mr = fresh('M_Rain'); mr.set_editor_property('blend_mode', U.BlendMode.BLEND_TRANSLUCENT); mr.set_editor_property('shading_model', U.MaterialShadingModel.MSM_UNLIT); mr.set_editor_property('two_sided', True); uv = node(mr, U.MaterialExpressionTextureCoordinate, -900, 0); tm = node(mr, U.MaterialExpressionTime, -900, 100)
-r = custom(mr, 'float2 u=uv*float2(Den,Den*.05); u.x+=u.y*.25; float c=floor(u.x), f=frac(u.x)-.5; float h=frac(sin(c*127.1)*43758.5), h2=frac(h*91.7); float y=frac(uv.y*(1.5+h2)*2+h*7-T*(2.2+h)); float s=smoothstep(.16,.0,abs(f))*smoothstep(0,.02,y)*smoothstep(.10,.02,y)*step(.45,h2); return s*smoothstep(0,.2,uv.y)*smoothstep(1,.8,uv.y);', dict(uv=(uv, ''), T=(tm, ''), Den=(scalar(mr, 'Den', 420, 200), '')), F1); ME.connect_material_property(custom(mr, 'return S*.30;', dict(S=(r, '')), F1, x=0, y=200), '', MP.MP_OPACITY); ME.connect_material_property(custom(mr, 'return S*float3(.55,.6,.75)*.9;', dict(S=(r, '')), x=0), '', MP.MP_EMISSIVE_COLOR); ME.recompile_material(mr)
 CYL = EA.load_asset('/Engine/BasicShapes/Cylinder')
-def rain(eye):
-    [ACT.destroy_actor(a) for a in actors('RAIN_')]
-    if eye is None: return
-    for i, R in enumerate((3, 6, 12)): a = ACT.spawn_actor_from_object(CYL, P(*eye)); a.set_actor_label(f'RAIN_{i}'); a.set_actor_scale3d(U.Vector(R * 2, R * 2, R * 3)); c = a.static_mesh_component; c.set_material(0, mr); c.set_cast_shadow(False); c.set_collision_enabled(U.CollisionEnabled.NO_COLLISION)
 cc('r.VolumetricFog.GridPixelSize 6', 'r.VolumetricFog.GridSizeZ 128', 'r.VolumetricFog.HistoryWeight 0.94')
-for a in actors('bot_'): print(a.get_actor_label())
 V_ = dict(avenue=((-1.6, 1.7, 28.4), -4, 5, 76), fire=((-1.5, 1.7, 27.5), 40, 4, 74), north=((3.5, 1.7, -20), -4, 6, 76), arcade=((0, 1.7, -56), 0, 6, 78), arcade2=((6, 1.7, -90), 170, 8, 78), plaza=((2, 1.7, -101), 4, 8, 78), plaza2=((-6, 1.7, -130), 165, 8, 78), metro=((0, 1.7, -156), 0, 2, 78), platform=((-4, 1.7, -196), -8, 2, 78), lobby=((4.6, 1.7, 39.6), 60, 4, 78), bots=((.4, 1.6, 23.2), 6, 3, 60))
 for n, q in V_.items(): look(n, *q)
-print(LV.save_current_level(), EA.save_directory('/Game/Street', only_if_is_dirty=True)); snap('avenue lobby arcade plaza metro platform bots', 12)
+print(LV.save_current_level(), EA.save_directory('/Game/Street', only_if_is_dirty=True));
