@@ -15,7 +15,7 @@ export const LINES = {
 };
 const el = (c, p, h = '') => { const e = document.createElement('div'); e.className = c; e.innerHTML = h; p.append(e); return e; };
 export class Story {
-  constructor(G) { this.G = G; const r = this.root = el('story', document.body, '<div class="pic"></div><p class="say"></p><div class="card"></div><button class="skip">Skip</button>'); [this.pic, this.text, this.card, this.skipB] = r.children; this.skipB.onclick = () => this.end(); this.busy = false; this.cine = new Cine(this.pic); if (!G.TEST) setTimeout(() => this.cine.load(), 1500); /* ready before Start is pressed */ }
+  constructor(G) { this.G = G; const r = this.root = el('story', document.body, '<div class="pic"></div><p class="say"></p><div class="card"></div><button class="skip">Skip</button>'); [this.pic, this.text, this.card, this.skipB] = r.children; this.skipB.onclick = () => this.end(); this.busy = false; this.cine = new Cine(this.pic, G.mobile); if (!G.TEST) setTimeout(() => this.cine.load(), 1500); /* ready before Start is pressed */ }
   // steps: [at seconds, function]. Runs on game time, so pausing pauses it.
   run(cls, steps, len, done) { this.root0 = cls; this.root.className = 'story on ' + cls; this.steps = steps.slice(); this.t = 0; this.len = len; this.fin = done; this.busy = true; this.G.player.frozen = true; this.text.textContent = this.card.innerHTML = ''; document.body.classList.add('cine'); this.G.events.emit('story:start', { id: cls }); }
   say(k) { const [who, text, dur] = LINES[k]; this.text.innerHTML = (who ? `<b>${who}</b>` : '') + text; this.text.className = 'say in' + (who === 'AXIOM' ? ' ax' : ''); this.off = this.t + dur; this.G.events.emit('story:line', { line: k, who, text, dur }); }

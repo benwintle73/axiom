@@ -2,7 +2,7 @@
 The whole of chapter 1, the parts the game had switched off for the view as well. Sleeping machines and distant versions are left out."""
 import json, struct, os, re, shutil, numpy as np
 from PIL import Image
-D = '/tmp/claude-0/s/231039325608/scratchpad/unreal/'; O = D + 'pack/'; BOTS = os.environ.get('ROBOTS'); SRC = 'robots' if BOTS else 'street'  # ROBOTS=1 after the first run adds the posed machines to the same pack
+D = '/tmp/claude-0/s/231039325608/scratchpad/unreal/'; O = D + os.environ.get('PACKDIR', 'pack') + '/'; BOTS = os.environ.get('ROBOTS'); SRC = 'robots' if BOTS else 'street'  # ROBOTS=1 after the first run adds the posed machines to the same pack
 if not BOTS: shutil.rmtree(O, ignore_errors=True); os.makedirs(O + 'mesh'); os.makedirs(O + 'tex')
 R = '/home/user/axiom-cold/assets/'
 b = open(D + SRC + '.glb', 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; J = json.loads(b[20:20 + n]); B = memoryview(b)[28 + n:]
@@ -15,7 +15,35 @@ def acc(i):
 def mat(nd):
     if 'matrix' in nd: return np.array(nd['matrix'], 'f8').reshape(4, 4).T
     M = np.eye(4); x, y, z, w = nd.get('rotation', [0, 0, 0, 1]); M[:3, :3] = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]) * np.array(nd.get('scale', [1, 1, 1])); M[:3, 3] = nd.get('translation', [0, 0, 0]); return M
-P = {}; skipped = 0
+# the far towers stand where the rooms are: the game switches them off by zone, here the part of them inside a room is cut away
+ROOMS = [((-11.8, -1, 27.1), (11.8, 9.8, 42)), ((-18.5, -1, -98.6), (18.5, 6.8, -51.9)), ((-15.6, -1, -222.6), (15.6, 6, -151.5))]
+def cut(v, n, uv, col, T):
+    A = np.c_[v, n, uv, col]; out = []; keep = np.ones(len(T), bool); base = len(A); extra = []
+    for k, t in enumerate(T):
+        polys = [A[t]]; hit = False
+        for lo, hi in ROOMS:
+            nxt = []
+            for q in polys:
+                if any(q[:, a].max() <= lo[a] or q[:, a].min() >= hi[a] for a in range(3)): nxt.append(q); continue
+                rest = q; parts = []
+                for a in range(3):
+                    for lim, s in ((lo[a], 1), (hi[a], -1)):
+                        if len(rest) < 3: continue
+                        d = (rest[:, a] - lim) * s; IN, OUT = [], []
+                        for i in range(len(rest)):
+                            j = (i + 1) % len(rest); p, r, dp, dr = rest[i], rest[j], d[i], d[j]; (IN if dp >= 0 else OUT).append(p)
+                            if dp == 0: OUT.append(p)
+                            if dp * dr < 0: m = p + (r - p) * (dp / (dp - dr)); IN.append(m); OUT.append(m)
+                        if len(OUT) >= 3 and (d < 0).any(): parts.append(np.array(OUT))
+                        rest = np.array(IN) if (d > 0).any() else np.zeros((0, A.shape[1]))
+                if len(rest) >= 3: hit = True; nxt += parts
+                else: nxt.append(q)
+            polys = nxt
+        if hit: keep[k] = False; extra += polys
+    T = T[keep].tolist(); o = base
+    for q in extra: T += [[o, o + i, o + i + 1] for i in range(1, len(q) - 1)]; o += len(q)
+    A = np.concatenate([A] + extra) if extra else A; return A[:, :3], A[:, 3:6], A[:, 6:8], A[:, 8:12], np.array(T, 'i8').reshape(-1, 3), int((~keep).sum())
+P = {}; skipped = 0; cuts = {}
 for nd in J['nodes']:
     if 'mesh' not in nd: continue
     nm = nd.get('name', '')
@@ -26,6 +54,10 @@ for nd in J['nodes']:
         if flip: T = T[:, ::-1]
         nrm = acc(A['NORMAL'])[:, :3] @ N3.T if 'NORMAL' in A else np.zeros_like(v); nrm = nrm / np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-9)
         uv = acc(A['TEXCOORD_0']) if 'TEXCOORD_0' in A else np.zeros((len(v), 2)); col = acc(A['COLOR_0']) if 'COLOR_0' in A else np.ones((len(v), 4)); col = np.c_[col, np.ones(len(v))] if col.shape[1] == 3 else col
+        if 'back_' in nm and not os.environ.get('NOCUT'):
+            v, nrm, uv, col, T, h = cut(v, nrm, uv, col, T)
+            if h: cuts[k] = cuts.get(k, 0) + h
+            if not len(T): continue
         c = v[T].mean(1); machine = 'SK_' in nm; far = np.abs(c[:, 0]) > 40
         ok = np.ones(len(c), bool)
         for q in np.unique(np.floor(c[ok, 2] / 24)).astype(int):
@@ -57,4 +89,4 @@ for m in mats:
 L = json.load(open(D + 'lights.json'))
 if BOTS: A = json.load(open(O + 'scene.json')); A['pieces'] += pieces; A['mats'] += mats; A['tex'].update(files); json.dump(A, open(O + 'scene.json', 'w'), indent=1)
 else: json.dump({'pieces': pieces, 'mats': mats, 'tex': files, 'lights': L['lights'], 'start': L['start']}, open(O + 'scene.json', 'w'), indent=1)
-print(len(pieces), 'pieces', tot, 'triangles', len(mats), 'materials', len(files), 'textures, left out', skipped, 'hidden'); print(files)
+print('cut', cuts); print(len(pieces), 'pieces', tot, 'triangles', len(mats), 'materials', len(files), 'textures, left out', skipped, 'hidden'); print(files)
