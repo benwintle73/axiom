@@ -44,6 +44,8 @@ export async function loadGI(G, U) {
   const write = (from, to) => { for (let m = from; m < to; m++) { if (!dirty[m]) continue; dirty[m] = 0; const a = m * 8, q = at[m] * 4, u = q + N * 4, y = (acc[a] + acc[a + 1] + acc[a + 2]) / 3 + 1e-4; for (let k = 0; k < 4; k++) tex[q + k] = half(Math.max(0, acc[a + k])); for (let k = 0; k < 3; k++) tex[u + k] = half(clamp(acc[a + 4 + k] / y, -1.6, 1.6)); tex[u + 3] = half(acc[a + 7]); } };
   // openness sits in the last plane of the first layer; the share plane of that layer is not a region
   { const l = layers[0], { id, d } = l; for (let e = 0; e < id.length; e++) { acc[id[e] * 8 + 7] = d[e * 7 + 3]; d[e * 7 + 3] = 0; } } add(layers[0], 1); write(0, M);
+  // out of doors nothing is kept for the air more than a few metres up: it sees the sky
+  if (L.probesUp) { const [X, Y, Z] = GI.n, open = half(.95), ok = q => raw[q >> 3] >> (q & 7) & 1; for (let k = 0; k < Z; k++) for (let i = 0; i < X; i++) { if (L.zones.find(z => z.id === L.zoneAt(GI.o[0] + i, GI.o[2] + k)).indoor) continue; for (let j = 1; j < Y; j++) { const q = i + X * (k + Z * j); if (!ok(q) && (ok(q - X * Z) || tex[(q - X * Z + N) * 4 + 3] === open)) tex[(q + N) * 4 + 3] = open; } } }
   const ids = L.regions.map(r => r.id);
   // now: at once. Otherwise a slice per frame, so that a switch never costs a phone a visible hitch
   function update(level, now, dt) {
@@ -79,7 +81,7 @@ export function createMetro(G, U, set, grids, gi, post) {
     if (spinOn) spin = Math.min(1, spin + dt / spinT);
     for (const k in brk) { const l = lampOf[brk[k]]; if (!l) continue; let c = closed[k] || 0; if (c && c < 1) closed[k] = c = Math.min(1, c + dt * 1.6); const w = c < 1 && c > 0 ? (h1(Math.floor(c * 14)) > .5 ? 1.6 : .1) : 1, a = smooth(.6, 1, c); l.dim = w; l.color[0] = l.c0[0] + (.62 - l.c0[0]) * a; l.color[1] = l.c0[1] + (1 - l.c0[1]) * a; l.color[2] = l.c0[2] + (.35 - l.c0[2]) * a; }
   }
-  const level = id => reg[id] ? reg[id].lv : 1, litAt = (x, z) => { const r = G.power.region(x, z); return r ? level(r.id) : G.power.lit(x, z); };
+  const level = id => Array.isArray(id) ? Math.min(1, id.reduce((n, [q, k]) => n + (reg[q]?.lv || 0) * k, 0)) : reg[id] ? reg[id].lv : 1, litAt = (x, z) => { const r = G.power.region(x, z); return r ? level(r.id) : G.power.lit(x, z); };
   // ---- how a place looks: between its dark and its lit look. What lies in the other room is left to the probes ----
   const LA = {}, eyeLit = { v: 0 }, look = (id, zone) => id === 'ward' && G.power.v.dawn > .5 ? LIT.dawn : mixLook(LOOKS[id], LIT[id] || LOOKS[id], id === 'terminus' ? eyeLit.v : clamp(level(layout.power?.[id] || id)), LA[id] ||= {});
   // ---- headlamp ----

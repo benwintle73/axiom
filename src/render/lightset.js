@@ -94,6 +94,7 @@ export async function createLightSet(G, U, grids, metro) { // metro: chapter 3, 
   // ---- flicker and movement ----
   const h1 = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); }, vn = (x, s) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return h1(i + s * 57) * (1 - u) + h1(i + 1 + s * 57) * u; };
   const FLICK = {
+    neon: (t, i) => { const u = Math.sin(t * 1.7 + i * 5.3) * Math.sin(t * .61 + i * 2.1); return .96 + .04 * Math.sin(t * 100) - (u > .93 ? .55 * (Math.sin(t * 61 + i) > 0 ? 1 : 0) : 0); },
     // flames: a slow swell, a fast lick and now and then a gust that nearly blows them out
     fire: (t, s) => (.42 + .5 * vn(t * 3.1, s) + .42 * vn(t * 8.7, s + 3) + .22 * vn(t * 19, s + 5)) * (1 - .45 * Math.max(0, vn(t * .9, s + 7) - .72) / .28),
     // a tube that mostly holds, then stutters for a second

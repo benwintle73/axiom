@@ -36,7 +36,7 @@ export function step(dt) { // one simulation tick. Order matters.
 }
 // The Hesitation: half a second in which every machine could still choose not to. Kade built it in; a well-timed dodge finds it. scripted: the first one, given for free
 G.hesT = 0; let hesNext = 0;
-G.hesitate = (dur = .55, scripted = false) => { if (G.hesT > 0 || (G.time.t < hesNext && !scripted)) return false; G.hesT = dur; hesNext = G.time.t + 7; G.events.emit('hesitate', { dur, scripted }); return true; };
+G.hesitate = (dur = .55, scripted = false) => { if (G.missing) return G.missing(); if (G.hesitationOff && !scripted) { G.events.emit('hesitate:none', {}); return false; } if (G.hesT > 0 || (G.time.t < hesNext && !scripted)) return false; G.hesT = dur; hesNext = G.time.t + 7; G.events.emit('hesitate', { dur, scripted }); return true; };
 function render(dt = 1 / 60) { G.lighting.render(dt); }
 let last = 0, playing = false, menuT = 0;
 function loop(now) {

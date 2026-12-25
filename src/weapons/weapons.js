@@ -12,7 +12,7 @@ export async function createWeapons(G) {
   const emit = (n, o = {}) => E.emit(n, { id: cur().def.id, ...o }), rel = step => emit('weapon:reload', { step });
 
   function spread() {
-    const d = cur().def.spread, a = P.ads, base = lerp(d.hip, d.ads, a) + st.bloom, mv = lerp(d.move * clamp(P.speed / 4.1, 0, 1.6), d.move * .12 * clamp(P.speed / 4.1), a), air = P.grounded ? 0 : lerp(d.air, d.air * .5, a); return (base + mv + air) * (1 - P.crouch * .22);
+    const d = cur().def.spread, a = P.ads, base = lerp(d.hip, d.ads, a) + st.bloom, mv = lerp(d.move * clamp(P.speed / 4.1, 0, 1.6), d.move * .12 * clamp(P.speed / 4.1), a), air = P.grounded ? 0 : lerp(d.air, d.air * .5, a); return (base + mv + air) * (1 - P.crouch * .22) * (api.tuned ? .72 : 1) * (api.oneHand ? 1.35 : 1);
   }
   function cancelReload() { if (!st.reload) return; st.reload = null; view.dropMag.visible = false; view.lock = cur().open ? 1 : 0; }
   function startReload() {
@@ -52,7 +52,7 @@ export async function createWeapons(G) {
       const q = C.fire({ origin: cam.position.clone(), dir: dir.clone(), source: 'player', damage: d.damage, headMult: d.headMult, limbMult: d.limbMult, falloff: d.falloff, range: d.range, force: d.force, muzzle: mz, tracer: d.pellets === 1 || i % 3 === 0 }); if (q.type === 'enemy') hit = true;
     }
     if (hit) C.stats.hits++;
-    const c = d.climb[Math.min(st.shotN, d.climb.length - 1) - (st.shotN >= d.climb.length ? (st.shotN - d.climb.length) % 6 : 0)], m = lerp(1, .82, a) * (1 - P.crouch * .15); P.addRecoil(c[0] * m * rnd(.94, 1.06), -c[1] * m + rnd(.0006)); const k = d.kick; P.punch(k.punch[0] * lerp(1, .6, a), rnd(k.punch[1]) * lerp(1, .6, a), rnd(k.punch[2]) * lerp(1, .6, a));
+    const c = d.climb[Math.min(st.shotN, d.climb.length - 1) - (st.shotN >= d.climb.length ? (st.shotN - d.climb.length) % 6 : 0)], m = lerp(1, .82, a) * (1 - P.crouch * .15) * (api.oneHand ? 1.7 : 1); P.addRecoil(c[0] * m * rnd(.94, 1.06), -c[1] * m + rnd(.0006)); const k = d.kick; P.punch(k.punch[0] * lerp(1, .6, a), rnd(k.punch[1]) * lerp(1, .6, a), rnd(k.punch[2]) * lerp(1, .6, a));
     st.shotN++; const sp = d.spread; st.bloom = Math.min(lerp(sp.maxHip - sp.hip, sp.maxAds - sp.ads, a), st.bloom + lerp(sp.bloomHip, sp.bloomAds, a));
     view.fire(k, a); fx.muzzle(d, mz); if (KIT[d.id]) { view.boltT = d.bolt; fx.shell(view.toWorld(view.gun.eject, ej), 0); if (!s.mag) { s.open = true; view.lock = 1; } } else { s.needPump = true; startPump(); }
     emit('weapon:fire', { pos: mz.clone(), mag: s.mag }); st.autoR = .22;
@@ -71,7 +71,7 @@ export async function createWeapons(G) {
   let armed = true, away = false; function setArmed(v, raise) { // false: empty hands, nothing drawn. raise: the first time, held up and turned to the light
     if (v === armed) return; if (two && (v ? raise && away : G.people?.carried)) return carry(!v); away = false; armed = api.armed = v; view.root.visible = v; cancelReload(); st.swap = null; st.pumpT = -1; view.pump = 0; if (!v) { st.adsT = P.ads = 0; view.dropMag.visible = false; } st.equipT = v && raise ? 0 : DRAW; view.equip = v && raise ? 0 : 1; if (v && raise) { view.show(); emit('weapon:switch'); } }
   // chapter 2, somebody in your arms: the gun is swung down out of sight and swung up again from wherever it had got to. No flourish: you put them down because you need it
-  function carry(on) { armed = api.armed = !on; away = on; cancelReload(); st.swap = null; st.pumpT = -1; view.pump = 0; view.throwT = view.showT = 9; view.dropMag.visible = false; if (on) { view.clicker.stow(); st.adsT = P.ads = 0; st.equipT = DRAW; } else { view.root.visible = true; st.equipT = view.equip * DRAW; view.hit(0, .3, 0, 1, -.3, .2); emit('weapon:switch'); } }
+  function carry(on) { armed = api.armed = !on; away = on; cancelReload(); st.swap = null; st.pumpT = -1; view.pump = 0; view.throwT = view.showT = 9; view.dropMag.visible = false; if (on) { view.clicker?.stow(); st.adsT = P.ads = 0; st.equipT = DRAW; } else { view.root.visible = true; st.equipT = view.equip * DRAW; view.hit(0, .3, 0, 1, -.3, .2); emit('weapon:switch'); } }
   // throwing takes the left hand: a reload that has not seated its magazine starts again afterwards
   E.on('emp:throw', () => { const R = st.reload; if (R && !R.done) { cancelReload(); st.again = true; } view.throwing(); });
   function swapTo(n) { st.again = false; if (st.swap || n === st.slot || !slots[n]?.own || !P.alive) return; cancelReload(); st.pumpT = -1; view.pump = 0; st.swap = { to: n, t: 0 }; st.buffer = 0; }
@@ -94,7 +94,7 @@ export async function createWeapons(G) {
     } st.shiftWas = shift;
     if (st.reload) stepReload(dt); if (st.pumpT >= 0) stepPump(dt); if (R && R.quit) st.buffer = Math.max(st.buffer, I.fire || st.buffer > 0 ? .1 : 0);
     // ---- aim
-    const rl = st.reload, relAds = !rl || (rl.kind === 'shells' ? rl.stop > SHELLS.outro * .4 : rl.t > rl.def.adsFrom), want = alive && I.ads && drawn && relAds; st.adsT = clamp(st.adsT + (want ? dt / d.adsTime : -dt / (d.adsTime * .85))); P.ads = smooth(st.adsT); P.adsFov = d.adsFov;
+    const rl = st.reload, relAds = !rl || (rl.kind === 'shells' ? rl.stop > SHELLS.outro * .4 : rl.t > rl.def.adsFrom), want = alive && I.ads && drawn && relAds && !api.oneHand; st.adsT = clamp(st.adsT + (want ? dt / d.adsTime : -dt / (d.adsTime * .85))); P.ads = smooth(st.adsT); P.adsFov = d.adsFov;
     if (want !== st.ads) { st.ads = want; emit('weapon:ads', { on: want }); }
     // ---- fire. sprint-out is short; holding the trigger always drops sprint
     const trig = alive && (I.fire || st.buffer > 0), ready = drawn && !st.reload && st.pumpT < 0 && !s.needPump; if (P.sprinting) st.sprintOut = .11; else st.sprintOut -= dt; P.noSprint = (alive && (I.fire || I.ads)) || !!st.reload || st.sinceShot < .18;
@@ -107,7 +107,7 @@ export async function createWeapons(G) {
     // pump that was interrupted by a weapon swap finishes on draw
     if (s.needPump && drawn && st.pumpT < 0 && !st.reload && alive && s.mag > 0) startPump();
     if (st.sinceShot > .12) { st.climb += dt; if (st.sinceShot > .30) st.shotN = 0; else if (st.climb > .03) { st.climb = 0; st.shotN = Math.max(0, st.shotN - 1); } } st.bloom = st.bloom > 1e-5 ? st.bloom * Math.exp(-d.spread.recover * dt * (st.sinceShot > .1 ? 1.6 : .7)) : 0;
-    S.ads = P.ads; S.reload = st.reload; S.busy = !!st.swap; S.trigger = trig && ready; S.mag = s.mag; S.reserve = s.reserve; S.pumpT = st.pumpT; view.update(dt, S); fx.update(dt);
+    S.ads = P.ads; S.reload = st.reload; S.busy = !!st.swap; S.trigger = trig && ready; S.mag = s.mag; S.reserve = s.reserve; S.pumpT = st.pumpT; S.one = !!api.oneHand; view.update(dt, S); fx.update(dt);
   }
   const info = { name: '', mag: 0, reserve: 0, magSize: 0, spread: 0, reloading: false, id: '' };
   function refill() { slots.forEach(fill); cancelReload(); st.pumpT = -1; st.swap = null; st.equipT = 0; st.bloom = st.shotN = 0; view.lock = 0; view.pump = 0; view.showT = 9; for (const q of ['sway', 'rp', 'rr', 'bump', 'move', 'heave']) view[q].zero(); }
@@ -115,5 +115,5 @@ export async function createWeapons(G) {
   const pickups = createPickups(G, assets, fx, view);
   // rounds found on the floor go to the reserve, as many as there is room for. With an empty gun in hand they go straight in
   function addAmmo(r, n) { const got = [r, n].map((k, i) => { const s = slots[i]; if (!s?.own) return 0; const g = Math.max(0, Math.min(k, s.def.reserveMax - s.reserve)); s.reserve += g; return g; }), c = cur(); if (c.mag === 0 && got[st.slot] && !st.reload) st.again = true; return got; }
-  const ammo = createAmmo(G, assets, fx, addAmmo); const api = { armed: true, pickups, ammo, addAmmo, setArmed, update, refill, give, has, drop, select, state: st, slots, view, fx, rig: view.root, hud() { const s = cur(); info.name = s.def.name; info.mag = s.mag; info.reserve = s.reserve; info.magSize = s.def.magSize; info.spread = spread(); info.reloading = !!st.reload; info.id = s.def.id; return info; } }; return api;
+  const ammo = createAmmo(G, assets, fx, addAmmo); const api = { armed: true, pickups, ammo, addAmmo, setArmed, carry, update, refill, give, has, drop, select, state: st, slots, view, fx, rig: view.root, hud() { const s = cur(); info.name = s.def.name; info.mag = s.mag; info.reserve = s.reserve; info.magSize = s.def.magSize; info.spread = spread(); info.reloading = !!st.reload; info.id = s.def.id; return info; } }; return api;
 }

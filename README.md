@@ -14,6 +14,8 @@ It is being made one chapter at a time. Playable now:
 - **Chapter 5: The Long Road.** One night, one storm, five trailers behind a tractor, and everything that wants to climb aboard.
 - **Chapter 6: The Foundry.** A works that never stops, three ways in, and something very large on the floor.
 - **Chapter 7: Ghost Signal.** Alone, in the snow, following a voice on an old radio.
+- **Chapter 8: The Garden.** A valley with no snow in it, and a very kind welcome.
+- **Chapter 9: Evolution.** A house on a frozen ridge, a door that should not be there, and a long way down.
 
 AXIOM studies how you fight and sends machines built to beat it.
 

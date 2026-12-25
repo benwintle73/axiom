@@ -71,6 +71,7 @@ export class View {
       else { track(R.def.gun, rt, this.g, 6); add(1, ...this.g); track(R.def.mag, rt, this.m, 6); hand = R.def.hand; }
     }
     if (this.throwT < THROW.dur) { this.throwT += dt; const w = Math.sin(clamp(this.throwT / THROW.dur) * Math.PI); add(w * (1 - ads * .7), .022, -.030, .012, .05, -.10, -.09); }
+    this.one = damp(this.one || 0, S.one && !R ? 1 : 0, 9, dt); if (this.one > .001) { const t = this.breath; add(this.one, -.020 + Math.sin(t * 2.1) * .004, -.030 + Math.sin(t * 3.3) * .005, .055, -.02 + Math.sin(t * 2.7) * .010, .05 + Math.sin(t * 1.9) * .012, .34); } this.L.root.visible = !(S.one && !R); // the other hand is busy: the gun hangs over to one side and will not keep still
     if (this.clicker) this.clicker.pre(dt, S, add);
     const hv = this.heave.x; oy += hv[0]; oz += hv[1]; rx += hv[2]; const sway = this.sway.x, mv = this.move.x, rp = this.rp.x, rr = this.rr.x, bu = this.bump.x;
     p.set(px + ox + bx + sway[3] + mv[0] + rp[0] + bu[0] + b2 * .0011 * bs, py + oy + by + sway[4] + mv[1] + rp[1] + bu[1] + b1 * .0021 * bs + P.land * .10 * (hipK * .8 + .2), pz + oz + sway[5] + mv[2] + rp[2] + bu[2]);

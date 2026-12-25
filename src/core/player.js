@@ -15,7 +15,7 @@ export class Player {
   // Quick sidestep. For its first moments nothing can hurt you, and a machine that fires into it meets the Hesitation (main.js).
   dodge(fx, fz) {
     if (this.dodgeWait > 0 || !this.grounded || this.crouch > .6) return; if (!fx && !fz) fz = -1; const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), l = Math.hypot(fx, fz); fx /= l; fz /= l;
-    this.dodgeT = .26; this.dodgeWait = .95; this.dodgeX = fx * cs - fz * sn; this.dodgeZ = -fx * sn - fz * cs; this.punch(fz * .25, 0, -fx * .9); this.landVel -= .35; this.G.events.emit('player:dodge', { side: fx });
+    this.dodgeT = .26; this.dodgeWait = this.dodgeRest || .95; this.dodgeX = fx * cs - fz * sn; this.dodgeZ = -fx * sn - fz * cs; this.punch(fz * .25, 0, -fx * .9); this.landVel -= .35; this.G.events.emit('player:dodge', { side: fx });
   }
   // Crouch while sprinting: down on one hip, on the speed you had. Steers a little, the gun stays up, a jump out of it keeps the speed.
   slide() {

@@ -32,7 +32,7 @@ export class Mission {
   update(dt) {
     if (this.done || this.stage < 0) return; const G = this.G; this.time += dt; this.st += dt; const q = G.player.pos, Z = this.L.zones.find(z => q.x >= z.x0 && q.x <= z.x1 && q.z >= z.z0 && q.z < z.z1); if (Z && G.zone !== Z) { G.zone = Z; G.events.emit('zone', { id: Z.id, zone: Z }); }
     if (this.respawnT > 0) { this.respawnT -= dt; if (this.respawnT <= 0) { this.respawning = true; G.events.emit('mission:respawn', {}); this.enter(this.stage); } return; }
-    for (let i = this.timers.length - 1; i >= 0; i--) if ((this.timers[i].t -= dt) <= 0) { const f = this.timers[i].f; this.timers.splice(i, 1); f(); }
+    for (let i = this.timers.length - 1; i >= 0; i--) if (this.timers[i] && (this.timers[i].t -= dt) <= 0) { const f = this.timers[i].f; this.timers.splice(i, 1); f(); }
     if (this.queue.length) this.flush(); this.prompt = null; if (this.arrive) { const A = this.arrive; A.t += dt; this.setDoor(A.id, ss(A.t)); if (A.t > 1.1) this.arrive = null; } this.tick(dt, G.player.pos.z, this.stage, G.player.pos.x);
   }
   // Two identical cabs stand for one place: step in, the door shuts, you are moved to the twin while you cannot see out, it hums, the far door opens.

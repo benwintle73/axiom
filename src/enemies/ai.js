@@ -17,7 +17,7 @@ export class Director {
     this.top = []; this.reset(); this.player = { x: 0, z: 0, eye: 1.6, speed: 0, seen: false, reload: false };
     this.far0 = 34; this.far1 = 70; this.x = null; // how far they see, calm and alarmed; x: what only chapter 2's machines do (fallen.js)
     this.mercy = 1; let at = -1; G.events.on('player:death', () => this.mercy = Math.max(.34, this.mercy * .80)); G.events.on('mission:stage', e => { if (e.stage !== at) this.mercy = 1; at = e.stage; }); // each death in a stage makes them less accurate and slower to press there
-    G.events.on('enemy:death', () => this.dragT = 0); G.events.on('weapon:fire', () => this.noise(48)); G.events.on('player:step', e => { if (!e.crouch && !G.hide?.pass) this.noise(e.sprint ? 10 : 5); });
+    G.events.on('enemy:death', () => this.dragT = 0); G.events.on('weapon:fire', () => this.noise(G.hide?.loud ?? 48)); G.events.on('player:step', e => { if (!e.crouch && !G.hide?.pass) this.noise(e.sprint ? 10 : 5); });
     G.events.on('impact', e => { if (e.source === 'player') for (const q of this.list) if (q.alive) { const d = Math.hypot(e.point.x - q.pos.x, e.point.z - q.pos.z); if (d < 1.7 && e.point.y < 2.6) q.suppress = Math.min(3, q.suppress + (1.7 - d) * .42); } });
   }
   reset() { this.heavyFire = null; this.dragT = 0; this.close = 1; this.space ??= 10; this.room ??= 1; this.known = false; this.kx = this.kz = 0; this.seenT = 99; this.contactT = 0; this.shoot = new Set(); this.flankT = 2.5; this.pushT = 3; this.tick = 0; this.barkT = 0; this.flushT = 6; this.stillT = 0; this.sx = this.sz = 0; this.seeker = null; this.hiddenT = 0; for (const c of this.covers) { c.owner = null; c.hot = 0; } }
@@ -33,7 +33,7 @@ export class Director {
   update(dt) {
     // a fight nobody is winning gets decided: after a while without a loss they give up their distance and come, one or two at a time
     this.dragT = this.alertN ? this.dragT + dt : 0; this.close = 1 - .5 * clamp((this.dragT - 13) / 16, 0, 1); const p = this.G.player, P = this.player; { const d = dist(p.pos.x, p.pos.z, this.sx, this.sz); if (d > 2.6) { this.sx = p.pos.x; this.sz = p.pos.z; this.stillT = 0; } else this.stillT += dt; } this.flushT -= dt; P.x = p.pos.x; P.z = p.pos.z; P.eye = p.pos.y + (p.eye || 1.6); P.speed = p.speed || 0; this.seenT += dt; this.barkT -= dt; this.contactT += this.known ? dt : 0; this.flankT -= dt; this.pushT -= dt; this.tick -= dt; if (this.tick > 0) return; this.tick = .4;
-    { const a = this.rayA = (this.rayA || 0) + 2.4, dx = Math.sin(a), dz = Math.cos(a), f = d => this.nav.los(P.x, 1.3, P.z, P.x + dx * d, 1.3, P.z + dz * d); this.space += ((f(16) ? 16 : f(8) ? 8 : 3) - this.space) * .14; this.room = clamp(this.space / 10, .55, 1); } // how open the place is: in cabins and corridors they fight closer
+    { const a = this.rayA = (this.rayA || 0) + 2.4, dx = Math.sin(a), dz = Math.cos(a), f = d => this.nav.over(P.x, 1.3, P.z, P.x + dx * d, 1.3, P.z + dz * d); this.space += ((f(16) ? 16 : f(8) ? 8 : 3) - this.space) * .14; this.room = clamp(this.space / 10, .55, 1); } // how open the place is: in cabins and corridors they fight closer
     const L = this.list; let n = 0, fl = 0, pu = 0, sx = 0, sz = 0; for (const e of L) if (e.alive && e.alerted) { n++; sx += e.pos.x; sz += e.pos.z; if (e.role === 'flank') fl++; if (e.role === 'push') pu++; } this.alertN = n; for (const e of this.shoot) if (!e.alive) this.shoot.delete(e); if (!n) return; sx /= n; sz /= n;
     this.hiddenT = this.seenT > 1 ? this.hiddenT + .4 : 0; try { P.reload = !!this.G.weapons.hud().reloading; } catch { P.reload = false; } if (!p.alive || !this.known) return;
     // FLUSH: the player has sat in one place too long. One of those with a thrower lobs a charge beside them
@@ -58,7 +58,7 @@ export class Director {
       c.score = s; T.push(c);
     }
     T.sort((a, b) => b.score - a.score); let best = null, bs = -1e9; const ey = P.eye, n = Math.min(T.length, 12);
-    for (let i = 0; i < n; i++) { const c = T[i]; if (nav.los(kx, ey, kz, c.x, c.low ? .72 : 1.35, c.z) || (!c.low && nav.los(kx, ey, kz, c.x, .6, c.z))) continue; let s = c.score; if (nav.los(c.side ? c.px : c.x, 1.5, c.side ? c.pz : c.z, kx, 1.2, kz)) s += 4; else s -= mode === 'flank' ? 1 : 3; if (s > bs) { bs = s; best = c; } }
+    for (let i = 0; i < n; i++) { const c = T[i]; if (nav.los(kx, ey, kz, c.x, nav.lift(c.x, c.z) + (c.low ? .72 : 1.35), c.z) || (!c.low && nav.los(kx, ey, kz, c.x, nav.lift(c.x, c.z) + .6, c.z))) continue; let s = c.score; if (nav.over(c.side ? c.px : c.x, 1.5, c.side ? c.pz : c.z, kx, 1.2, kz)) s += 4; else s -= mode === 'flank' ? 1 : 3; if (s > bs) { bs = s; best = c; } }
     return best;
   }
 }
@@ -93,7 +93,7 @@ export class Enemy {
   lob() { if (!this.G.enemies?.charges) return false; const p = t1.copy(this.body.P[B.chest]).multiplyScalar(this.body.s); p.x += Math.sin(this.yaw) * .2; p.y += .45; p.z += Math.cos(this.yaw) * .2; const a = R() * 6.28, d = rr(.7, 1.5), P = this.D.player; return this.G.enemies.charges.launch(p, P.x + Math.cos(a) * d, P.z + Math.sin(a) * d, this); }
   stepFx(p, v) { if (v > .5) this.G.events.emit('enemy:step', { pos: p, enemy: this, speed: v }); }
   alert(pos) { if (this.alive) this.alertAt(pos.x, pos.z, rr(.2, .6)); }
-  alertAt(x, z, delay = .4, quiet = false) { if (this.alerted) return; this.alerted = true; this.st = 'react'; this.reactT = delay; this.goal = null; this.D.known || this.D.spotted(x, z); if (!quiet) this.D.bark(this, 'spot', 1.2); this.cancelPath(); for (const e of this.D.list) if (e !== this && e.alive && !e.alerted && dist(e.pos.x, e.pos.z, this.pos.x, this.pos.z) < 26) e.alertAt(x, z, Math.min(.95, delay + rr(.15, .5)), true); }
+  alertAt(x, z, delay = .4, quiet = false) { if (this.alerted) return; this.alerted = true; this.st = 'react'; this.reactT = delay; this.goal = null; this.D.known || this.D.spotted(x, z); if (!quiet) this.D.bark(this, 'spot', 1.2); this.cancelPath(); for (const e of this.D.list) if (e !== this && e.alive && !e.alerted && dist(e.pos.x, e.pos.z, this.pos.x, this.pos.z) < (this.G.hide?.hear ?? 26)) e.alertAt(x, z, Math.min(.95, delay + rr(.15, .5)), true); }
 
   // ------------------------------------------------ damage
   damage(amount, i = {}) {
@@ -194,7 +194,7 @@ export class Enemy {
     const g = this.burst > 0 ? 8 : this.charge > 0 ? lerp(4, 15, this.charge) : this.alerted ? 3.6 : 2.4; this.glow = damp(this.glow, this.stag > .1 ? 1 + R() * 5 : g, 18, dt); this.body.glow(this.glow); if (this.body.heatMat) this.body.heat = this.plated ? 2.6 + Math.sin(this.age * 5) * .9 : this.thrower ? 1.6 : .4;
   }
   firstMove(kd) { if (kd < 7 && this.sees) { this.open(); return; } if (!this.seekCover('hold')) this.open(); }
-  coverHolds(c) { const P = this.D.player; return !this.nav.los(P.x, P.eye, P.z, this.pos.x, c.low ? .74 : 1.15, this.pos.z); }
+  coverHolds(c) { const P = this.D.player; return !this.nav.los(P.x, P.eye, P.z, this.pos.x, this.nav.lift(this.pos.x, this.pos.z) + (c.low ? .74 : 1.15), this.pos.z); }
   flanked(kd) { this.D.bark(this, 'hurt', 2); this.leaveCover(); if (kd < 9 || R() < .35) { this.open(); this.thinkT = rr(.6, 1.1); this.tokT = 0; } else if (!this.seekCover('hold', { leave: true })) this.open(); }
   decide(kd, c) {
     const D = this.D; if (this.noPeek >= 2 || (this.coverT > 9 && this.bursts >= 3 && R() < .5) || (kd > 27 * D.close && D.known)) { this.noPeek = 0; this.coverT = 0; this.bursts = 0; if (D.seenT > 7 && R() < .5) { this.leaveCover(); this.search(); return; } if (this.seekCover(kd > 20 * D.close || D.seenT > 4 ? 'push' : 'hold', { leave: true })) return; if (D.seenT > 4) { this.leaveCover(); this.search(); return; } }
@@ -207,7 +207,7 @@ export class Enemy {
     const p = this.path; let i = this.pathI || 0; const n = p.length; if (i >= n) return true; const last = i + 2 >= n, x = p[i], z = p[i + 1], dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz); if (d < (last ? eps : .45) || (!last && d < 1.6 && this.nav.line(this.pos.x, this.pos.z, p[i + 2], p[i + 3], this.big))) { this.pathI = i + 2; if (last) return true; return this.follow(dt, eps); } this.want.set(dx / d, 0, dz / d); if (last && d < 1) this.want.multiplyScalar(clamp(d * 1.3, .35, 1)); return false;
   }
   // move, then get pushed out of anything solid
-  advance(dt, girth) { const ox = this.pos.x, oz = this.pos.z; this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; if (collide(this.G.physics, this.pos, girth)) { this.vel.x = (this.pos.x - ox) / dt; this.vel.z = (this.pos.z - oz) / dt; this.vel.clampLength(0, 6); } }
+  advance(dt, girth) { const ox = this.pos.x, oz = this.pos.z; this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; const hit = collide(this.G.physics, this.pos, girth, false, this.base || 0), off = this.nav.tall && Math.abs(this.G.physics.ground0(this.pos.x, this.pos.z) - (this.base || 0)) > .7; if (off) { this.pos.x = ox; this.pos.z = oz; } if (hit || off) { this.vel.x = (this.pos.x - ox) / dt; this.vel.z = (this.pos.z - oz) / dt; this.vel.clampLength(0, 6); } }
   // Is there a wall where the barrel would be? Then it is carried high. Without this, rifles poke through thin walls and fire on the far side.
   barrelBlocked(dt, len) { if ((this.brlT = (this.brlT || 0) - dt) > 0) return this.blocked; this.brlT = .09; const a = this.aimYaw ?? this.yaw, y = this.big ? 1.22 : 1.42 * (1 - .28 * this.anim.crouch), p = this.inp.aimPitch, c = Math.cos(p) * len; this.blocked = !this.nav.los(this.pos.x, y, this.pos.z, this.pos.x - Math.sin(a) * c, y + Math.sin(p) * len, this.pos.z - Math.cos(a) * c); if (this.blocked) this.brlT = .3; return this.blocked; }
   // last check before a round leaves: nothing between its chest and the muzzle
@@ -221,7 +221,7 @@ export class Enemy {
     const D = this.D, I = this.inp; if (this.reloadT >= 0 || this.stag > .05 || !this.G.player.alive) { this.charge = 0; return 'busy'; } if (this.ammo <= 0) { this.startReload(); return 'done'; }
     if (this.burst > 0) { this.shotT -= dt; while (this.shotT <= 0 && this.burst > 0) { this.shotT += 60 / TUNE.rpm; this.burst--; this.fire(scale, kd); } if (this.burst <= 0) { this.charge = 0; this.first = false; this.aimT = -rr(.45, 1.1); D.release(this, rr(.35, 1.0)); return 'done'; } return 'busy'; }
     this.aimT += dt; const on = this.anim.aimW > .86 && Math.abs(wrap(Math.atan2(-this.anim.muzzleDir.x, -this.anim.muzzleDir.z) - Math.atan2(-(D.player.x - this.muzzle.x), -(D.player.z - this.muzzle.z)))) < .11; if (!this.sees || this.aimT < 0 || !on) { this.charge = Math.max(0, this.charge - dt * 3); return this.sees ? 'busy' : 'blind'; } if ((this.chkT = (this.chkT || 0) - dt) <= 0) { this.chkT = .12; this.shotOk = this.clearShot(); } if (!this.shotOk) { this.charge = 0; return 'blind'; } if (!D.token(this)) { this.charge = 0; return 'busy'; }
-    this.charge += dt / (TUNE.telegraph * (this.first ? 1.25 : 1)); if (this.charge >= 1) { this.charge = 1; this.burst = this.burstN = 3 + Math.floor(R() * 3); this.shotT = 0; this.hitP = (this.first ? TUNE.firstHit : TUNE.baseHit) * this.D.ease(); } return 'busy';
+    this.charge += dt / (this.tell ? this.tell * (this.first ? 1.3 : 1) * (this.D.tellK || 1) : TUNE.telegraph * (this.first ? 1.25 : 1)); if (this.charge >= 1) { this.charge = 1; this.burst = this.burstN = 3 + Math.floor(R() * 3); this.shotT = 0; this.hitP = (this.first ? TUNE.firstHit : TUNE.baseHit) * this.D.ease(); } return 'busy';
   }
   fire(scale, kd) {
     if (!this.bore()) { this.burst = 0; return; } const P = this.D.player, pl = this.G.player, m = this.muzzle; const far = 1 - clamp((kd - 7) / TUNE.far, 0, .72), spd = 1 / (1 + (P.speed / 4.6) ** 1.6 * .9), grace = this.age - this.sawAt < TUNE.grace, p = grace ? 0 : this.hitP * scale * far * spd * (1 + .12 * (this.burstN - this.burst)); this.ammo--; this.stats.shots++; const hit = R() < p, lx = P.z - m.z, lz = -(P.x - m.x), l = Math.hypot(lx, lz) || 1; // misses are thrown wide on purpose so they crack past the head instead of through it

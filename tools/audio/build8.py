@@ -1,7 +1,7 @@
 """Chapter 8: renders and packs everything only 'The Garden' needs into assets/audio/c8 with a manifest of its own. Same tools and same loudness table as build.py.
 usage: python build8.py [sheet ...]     (no args = all; -e = new bit rates only)"""
 import sys, os, json; import build as B
-from build import v, one; from score8 import *; from voices8 import *
+from build import v, one; from machines import sc_fly; from score8 import *; from voices8 import *
 B.OUT = os.environ.get('AUDIO_OUT') or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/audio/c8')); B.TMP = B.TMP + '_c8'; os.makedirs(B.OUT, exist_ok=True); os.makedirs(B.TMP, exist_ok=True)
 SHARE = ['feedback', 'guns', 'handling', 'impacts', 'moves', 'ui', 'pulse', 'sentinel', 'hunter', 'scout']; ALSO = {'c7/': ['snow7']}
 TONE = dict(near=-18.5, room=-19.5, speaker=-19, tram=-20, old=-19, open=-19, stage=-18, letter=-19); SOFT = {'m_1': -22, 'm_2': -22, 'c_tick': -21}
@@ -10,7 +10,7 @@ K = pick('ka'); QA = [k for k in C8.L if k[:2] in ('a_', 'q_', 'f_', 'u_') or k 
 B.SHEETS = {
  'cine8': (2, 32, 24, {'open8': (-22, one(open8))}, 32000), 'talk8': (1, 32, 24, W(EARLY), 24000), 'talk8b': (1, 40, 24, W(QA), 24000), 'talk8c': (1, 32, 24, W(LATE), 24000),
  'beds8': (2, 40, 20, loops((('b_rail', b_rail, -33), ('b_tram', b_tram, -26), ('b_day', b_day, -31), ('b_eve', b_eve, -33), ('b_house8', b_house8, -37), ('b_dawn8', b_dawn8, -33), ('b_pass', b_pass, -26), ('b_box8', b_box8, -29))), 32000),
- 'loops8': (1, 40, 24, loops((('fountain', fountain, -21), ('hearth', hearth, -23), ('myclock', myclock, -25), ('crowd8', crowd8, -23), ('swish', swish, -24), ('engine8', engine8, -21), ('run8', run8, -17), ('lampred', lampred, -27), ('openmic', openmic, -30))), 32000),
+ 'loops8': (1, 40, 24, loops((('fountain', fountain, -21), ('hearth', hearth, -23), ('myclock', myclock, -25), ('crowd8', crowd8, -23), ('swish', swish, -24), ('engine8', engine8, -21), ('run8', run8, -17), ('lampred', lampred, -27), ('openmic', openmic, -30), ('sc_fly', sc_fly, -23))), 32000),
  'band8': (1, 56, 32, {'band8~': (-17, one(band8))}, 32000),
  'feet8': (1, 40, 24, {'step_grass': (-22, e(grass8, 7)), 'step_gravel': (-21, e(gravel8, 6))}, 32000),
  'hand8': (1, 40, 24, {'tdoor': (-18, e(tdoor, 2)), 'leaf8': (-21, e(leaf8, 3)), 'squeak8': (-17, one(squeak8)), 'bell8': (-19, e(bell8, 2)), 'give8': (-17, one(give8)), 'sit8': (-21, e(sit8, 3)), 'rise8': (-22, one(rise8)), 'bread8': (-25, one(bread8)), 'knock8': (-16, e(knock8, 2)), 'mic8': (-17, e(mic8, 2)), 'tick8': (-18, one(tick8)), 'key8': (-18, one(key8)), 'lock8': (-13, one(lock8)), 'lever8': (-11, e(lever8, 2)), 'strain8': (-18, e(strain8, 3)), 'tstop': (-12, one(tstop)), 'pan8': (-26, e(pan8, 3)), 'owl8': (-28, one(owl8)),  'board8': (-28, e(board8, 3)), 'askup': (-25, one(askup)), 'askmove': (-27, e(askmove, 3)), 'askpick': (-23, one(askpick))}, 32000),
