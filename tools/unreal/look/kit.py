@@ -29,13 +29,13 @@ def scalar(m, n, v, y=0): return node(m, U.MaterialExpressionScalarParameter, -9
 def tobj(m, n, y=0, st=None): t = EA.load_asset('/Game/Street/Tex/' + n); e = node(m, U.MaterialExpressionTextureObject, -900, y, texture=t); return e
 ST = U.MaterialSamplerType; BASE_W = '/Engine/EngineResources/WhiteSquareTexture'
 def par(m, n, t, st, y):
-    e = node(m, U.MaterialExpressionTextureSampleParameter2D, -1400, y, parameter_name=n, texture=EA.load_asset(t), sampler_type=st); uv = node(m, U.MaterialExpressionTextureCoordinate, -1900, y); f = custom(m, 'return float2(uv.x,1-uv.y);', dict(uv=(uv, '')), F2, x=-1650, y=y); link(f, '', e, 'UVs'); return e
+    e = node(m, U.MaterialExpressionTextureSampleParameter2D, -1400, y, parameter_name=n, texture=EA.load_asset(t), sampler_type=st); uv = node(m, U.MaterialExpressionTextureCoordinate, -1900, y); f = flip(m, uv, y=y); link(f, '', e, 'UVs'); return e
 def vec(m, n, v, y): return node(m, U.MaterialExpressionVectorParameter, -1400, y, parameter_name=n, default_value=U.LinearColor(*v))
 def lc(a): return a.light_component if isinstance(a, U.DirectionalLight) else a.point_light_component if isinstance(a, U.PointLight) else a.spot_light_component
 LT = {'L_' + l['id']: l for l in S['lights']}
 def bring(t):  # a picture already in and unchanged is left alone: bringing it in twice can hang the editor
     f = '/work/proj/Content/' + str(t.destination_path)[6:] + '/' + str(t.destination_name) + '.uasset'
     if not os.path.exists(f) or os.path.getmtime(f) < os.path.getmtime(str(t.filename)): AT.import_asset_tasks([t])
-def calm(m, e, uv, y=0, k=.012):  # where two surfaces meet, a pixel can get a nonsense slope and read the whole sheet averaged into one bright colour: cap the slope
-    e.set_editor_property('mip_value_mode', U.TextureMipValueMode.TMVM_DERIVATIVE)
-    for q in ('ddx', 'ddy'): link(custom(m, f'return clamp({q}(uv),-{k},{k});', dict(uv=(uv, '')), F2, x=-1520, y=y + (60 if q == 'ddx' else 120)), '', e, q.upper())
+def flip(m, uv, x=-1650, y=0):  # upside-down pictures, in the engine's own nodes: through a custom() Nanite cannot tell the exact slope, guesses it across an edge and reads the whole sheet averaged into one bright colour
+    a = node(m, U.MaterialExpressionComponentMask, x - 180, y, r=True, g=False, b=False, a=False); b = node(m, U.MaterialExpressionComponentMask, x - 180, y + 60, r=False, g=True, b=False, a=False); o = node(m, U.MaterialExpressionOneMinus, x - 90, y + 60); f = node(m, U.MaterialExpressionAppendVector, x, y)
+    link(uv, '', a, ''); link(uv, '', b, ''); link(b, '', o, ''); link(a, '', f, 'A'); link(o, '', f, 'B'); return f
