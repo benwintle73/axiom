@@ -26,7 +26,7 @@ def body(name, kind):
     s = custom(m, GRAIN, dict(uv=(uv, ''), Base=(base, 'RGB'), Tint=(vec(m, 'Color', (1, 1, 1, 1), -900), ''), VC=(vc, ''), Orm=(orm, 'RGB'), N=(nrm, 'RGB'), GL=(tobj(m, 'grain_leather'), ''), GC=(tobj(m, 'grain_cloth'), ''), GM=(tobj(m, 'grain_metal'), ''), **ps), more=(('Ro', F1), ('Me', F1), ('Ao', F1), ('Nn', F3)))
     CO(m, s, 'return', MP.MP_BASE_COLOR); CO(m, s, 'Ro', MP.MP_ROUGHNESS); CO(m, s, 'Me', MP.MP_METALLIC); CO(m, s, 'Nn', MP.MP_NORMAL); CO(m, s, 'Ao', MP.MP_AMBIENT_OCCLUSION)
     CO(m, custom(m, 'return E*T*K;', dict(E=(emi, 'RGB'), T=(vec(m, 'GlowTint', (0, 0, 0, 1), 1300), ''), K=(scalar(m, 'GlowPower', 1, 1350), '')), y=900), '', MP.MP_EMISSIVE_COLOR)
-    if kind == 'coat': m.set_editor_property('shading_model', U.MaterialShadingModel.MSM_CLEAR_COAT); CO(m, scalar(m, 'Coat', .33, 1500), '', MP.MP_CUSTOM_DATA0); CO(m, scalar(m, 'CoatRough', .28, 1550), '', MP.MP_CUSTOM_DATA1)
+    if kind == 'coat': m.set_editor_property('shading_model', U.MaterialShadingModel.MSM_CLEAR_COAT); print('coat', U.StreetTools.connect_coat(scalar(m, 'Coat', .33, 1500), scalar(m, 'CoatRough', .28, 1550)))
     if kind == 'decal': m.set_editor_property('blend_mode', U.BlendMode.BLEND_TRANSLUCENT); m.set_editor_property('translucency_lighting_mode', U.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING); CO(m, custom(m, 'return A*lerp(1,V,HasVC);', dict(A=(base, 'A'), V=(vc, 'A'), HasVC=ps['HasVC']), F1), '', MP.MP_OPACITY)
     ME.recompile_material(m); return m
 def flat(name, code, ins, blend=U.BlendMode.BLEND_ADDITIVE, alpha=None): # light of its own, nothing falls on it
