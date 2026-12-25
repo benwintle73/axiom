@@ -44,3 +44,4 @@ Photo-scanned materials from Poly Haven (polyhaven.com), CC0: asphalt_02, large_
 - Trees, plants, animals, machines, vehicles and buildings of this chapter: made for this game with our own scripts.
 - Voices: synthetic, Piper libritts-high as above. Sounds and music are computed from scratch by the scripts in `tools/audio`.
 - Printed signs (`rd_*`): Overpass, SIL OFL 1.1; only the rendered pictures are shipped.
+- House, archive and moor models, cards and textures (`sg_*`): made for this game by `tools/blender/sg_*.py`. Paint, stone, planks, rock, iron and lino start from Poly Haven scans, CC0: blue_painted_planks, stone_wall_04, wood_planks_grey, lichen_rock, worn_corrugated_iron, linoleum_brown.

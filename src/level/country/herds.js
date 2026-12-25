@@ -13,8 +13,7 @@ void deer(inout vec3 p, inout vec3 n){ float run = aG.y, bound = smoothstep(.45,
   if (o.z > .60 && o.y > .78) { float t = bound; mat2 m = dR(-1.9 * t); p.yz = m * (p.yz - vec2(.99, .61)) + vec2(.99, .61); n.yz = m * n.yz; }
   float pit = sin(aG.x + 1.2) * .13 * bound, lift = max(0., sin(aG.x + .4)) * .34 * bound; mat2 b = dR(pit); p.yz = b * (p.yz - vec2(.6, 0.)) + vec2(.6, 0.); n.yz = b * n.yz; p.y += lift; p.x += sin(p.y * 2. + aG.w * 9.) * .004; }`;
 const inject = sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aG;\n' + BEND).replace('#include <begin_vertex>', '#include <begin_vertex>\n{ vec3 dn = vec3(0., 1., 0.); deer(transformed, dn); }').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n{ vec3 dp = position; deer(dp, objectNormal); }'); };
-export async function createHerds(G, parent) {
-  const P = await loadModels(G, 'co_deer'), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3(), s = new THREE.Vector3(), B = G.layout.bounds, E = G.events, home = [];
+export function elkSkin() {
   const fur = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82 }); fur.name = 'mc4_deer'; fur.envMapIntensity = .5; const coat = sh => { inject(sh);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO, vR;').replace('#include <begin_vertex>', 'vO = position; vR = normal;\n#include <begin_vertex>');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
@@ -25,6 +24,11 @@ float fK;`).replace('#include <color_fragment>', `{ vec3 own = vColor.rgb * vCol
   vec3 q = nk > .5 || leg > .5 ? vO.xzy : vO; float px = length(fwidth(vO)), st = fN(vec3(q.x * 150., q.y * 150., q.z * 22.)) * .6 + fN(vec3(q.x * 340., q.y * 340., q.z * 40.)) * .4 - .5; fK = st * smoothstep(.012, .002, px); c *= 1. + fK * .95;
   if (vO.y > 1.50 || dot(own, vec3(.333)) < .014) c = own * (1. + fK * .6); diffuseColor.rgb *= c * mix(.35, 1., vColor.a); }`).replace('#include <opaque_fragment>', `{ float rf = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 3.); outgoingLight += reflectedLight.indirectDiffuse * rf * .8 + reflectedLight.directDiffuse * rf * .5; }\n#include <opaque_fragment>`); }; const mat = hook(fur, 'deerfur', coat), dark = hook(new THREE.MeshStandardMaterial({ color: 0x050403, roughness: .15 }), 'deer', inject); dark.name = 'mc4_deer_eye';
   const sun = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, fog: false }); sun.onBeforeCompile = inject; sun.customProgramCacheKey = () => 'deerSun'; mat.userData.sunMat = dark.userData.sunMat = sun;
+  return { mat, dark };
+}
+export async function createHerds(G, parent) {
+  const P = await loadModels(G, 'co_deer'), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3(), s = new THREE.Vector3(), B = G.layout.bounds, E = G.events, home = [];
+  const { mat, dark } = elkSkin();
   G.layout.deer.forEach(([x, z, n], h) => { for (let i = 0; i < n; i++) { const a = R() * 6.28, d = 1.4 + i * 1.1; home.push({ h, x: x + Math.cos(a + i * 2.4) * d, z: z + Math.sin(a + i * 2.4) * d, stag: i === 0 && h !== 2, k: i === 0 && h !== 2 ? 1.36 : i === n - 1 && n > 4 ? .85 : rr(1.14, 1.26) }); } });
   const D = home.map(o => ({ ...o })), sorts = [false, true].map(st => { const at = D.filter(d => d.stag === st), g = new THREE.InstancedBufferAttribute(new Float32Array(at.length * 4), 4); g.setUsage(THREE.DynamicDrawUsage); const ms = Object.entries(P[st ? 'stag' : 'hind']).map(([k, geo]) => { geo.setAttribute('aG', g); const o = new THREE.InstancedMesh(geo, k === 'paint' ? mat : dark, at.length); o.name = 'deer'; o.frustumCulled = false; o.castShadow = k === 'paint'; o.receiveShadow = true; parent.add(o); return o; }); return { at, g, ms }; });
   const herds = G.layout.deer.map((_, h) => ({ h, at: D.filter(d => d.h === h), fear: 0, gone: false, calls: 0 }));

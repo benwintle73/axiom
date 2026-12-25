@@ -9,6 +9,6 @@ export const CHAPTERS = {
   6: { name: 'The Foundry', place: 'Regional Manufacturing', load: async () => ({ layout: (await import('./level/foundry/layout.js')).layout, createLevel: (await import('./level/foundry/level.js')).createLevel, Mission: (await import('./core/mission_foundry.js')).FoundryMission }) },
   7: { name: 'Ghost Signal', place: 'Tarn Head', load: async () => ({ layout: (await import('./level/signal/layout.js')).layout, createLevel: (await import('./level/signal/level.js')).createLevel, Mission: (await import('./core/mission_signal.js')).SignalMission }) },
 };
-export const LAST = 6;
+export const LAST = 7;
 const KEY = 'axiom.done';
 export const progress = { any() { try { return localStorage[KEY] !== undefined; } catch { return false; } }, get() { try { return +localStorage[KEY] || 0; } catch { return 0; } }, done(n) { try { localStorage[KEY] = Math.max(n, progress.get()); } catch { } } };

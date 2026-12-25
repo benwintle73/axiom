@@ -14,7 +14,7 @@ export const clock = { value: 0 }; // seconds, moved by level.js: windows, scree
 // Installs a shader patch that composes with whatever another module assigns later (or defines on the prototype).
 // chain: keep the patch that is already there and run this one after it (without it the newer patch replaces the older).
 export function hook(mat, key, patch, chain = false) {
-  let own = null, ownKey = null; const proto = Object.getPrototypeOf(mat), prev = chain ? mat.onBeforeCompile : null, prevKey = chain ? mat.customProgramCacheKey : null, run = function (sh, r) { if (prev) prev.call(this, sh, r); patch(sh); const next = own || (prev ? null : proto.onBeforeCompile); if (next) next.call(this, sh, r); };
+  let own = null, ownKey = null; const proto = Object.getPrototypeOf(mat), prev = chain ? mat.onBeforeCompile : null, prevKey = chain && mat.customProgramCacheKey !== proto.customProgramCacheKey ? mat.customProgramCacheKey : null, run = function (sh, r) { if (prev) prev.call(this, sh, r); patch(sh); const next = own || (prev ? null : proto.onBeforeCompile); if (next) next.call(this, sh, r); };
   Object.defineProperty(mat, 'onBeforeCompile', { configurable: true, get: () => run, set: f => { own = f; } });
   Object.defineProperty(mat, 'customProgramCacheKey', { configurable: true, get: () => function () { const k = ownKey || proto.customProgramCacheKey; let s = ''; try { s = k ? k.call({ userData: mat.userData, onBeforeCompile: own || proto.onBeforeCompile || '' }) : ''; } catch { s = String(own); } return 'city:' + key + '|' + (prevKey ? prevKey() + '|' : '') + s; }, set: f => { ownKey = f; } });
   return mat;

@@ -13,6 +13,7 @@ It is being made one chapter at a time. Playable now:
 - **Chapter 4: Machine Country.** Out in the open for the first time, through a valley the machines have been rebuilding.
 - **Chapter 5: The Long Road.** One night, one storm, five trailers behind a tractor, and everything that wants to climb aboard.
 - **Chapter 6: The Foundry.** A works that never stops, three ways in, and something very large on the floor.
+- **Chapter 7: Ghost Signal.** Alone, in the snow, following a voice on an old radio.
 
 AXIOM studies how you fight and sends machines built to beat it.
 
