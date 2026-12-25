@@ -6,7 +6,13 @@ def link(a, ao, b, bi):
     ins = [str(q) for q in ME.get_material_expression_input_names(b)]; c = [q for q in ins if bi and bi.lower() in q.lower()] or ins[:1]
     if any(ME.connect_material_expressions(a, o, b, q) for q in c for o in (ao, '')): return
     print('NOPIN', a.get_name(), ao, b.get_name(), bi, ins)
-CUR = globals().get('CUR', {})
+class Latest(dict):  # a material made in an earlier session: the newest version saved
+    def __missing__(self, n):
+        k = 0
+        while EA.does_asset_exist(f'/Game/Street/Mat/{n}_v{k}'): k += 1
+        if not k: raise KeyError(n)
+        self[n] = EA.load_asset(f'/Game/Street/Mat/{n}_v{k - 1}'); return self[n]
+CUR = globals().get('CUR', Latest())
 def fresh(n):
     k = 0  # never delete a material that is in use: the engine then rebuilds everything that hung on it
     while EA.does_asset_exist(f'/Game/Street/Mat/{n}_v{k}'): k += 1

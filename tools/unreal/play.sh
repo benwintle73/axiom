@@ -40,6 +40,7 @@ cat > $PR/Config/DefaultGame.ini <<'P'
 [/Script/UnrealEd.ProjectPackagingSettings]
 +MapsToCook=(FilePath="/Game/Street/Avenue")
 +DirectoriesToAlwaysCook=(Path="/Game/Street/Dyn")
++DirectoriesToAlwaysCook=(Path="/Engine/BasicShapes")
 P
 ;;
 code) rm -rf $PR/Source; cp -r $X/game/Source $PR/; time $UE/Engine/Build/BatchFiles/Linux/Build.sh StreetEditor Linux Development -project=$PR/Street.uproject -waitmutex 2>&1 | grep -E "error|warning: |Error|Result|succeeded|FAILED|Total" | head -60; echo CODE_EXIT;;
