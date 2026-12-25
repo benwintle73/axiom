@@ -2,6 +2,8 @@
 import time as _t; t0 = _t.time(); ts = []
 for d in DJ['list']:
     if d['key'] == 'hand': continue
+    f = f"/work/proj/Content/Street/Dyn/{d['key']}.uasset"
+    if os.path.exists(f) and os.path.getmtime(f) > os.path.getmtime(f"/work/pack/dyn/{d['key']}.glb"): continue # already in, unchanged
     t = U.AssetImportTask(); t.filename = f"/work/pack/dyn/{d['key']}.glb"; t.destination_path = '/Game/Street/DynIn/' + d['key']; t.automated = True; t.save = False; t.replace_existing = True; ts.append((d, t))
 AT.import_asset_tasks([t for _, t in ts]); SMS = U.get_editor_subsystem(U.StaticMeshEditorSubsystem); bad = 0; print('imported', round(_t.time() - t0))
 for d, t in ts:
