@@ -48,5 +48,5 @@ export function createAir(G, K) {
   flames.onBeforeRender = () => { const n = performance.now(); if (!G.started && !G.TEST && n - last > 150) { const q = Math.min(.05, (n - beat) / 1000); U.uT.value += q; } beat = n; };
   const menu = () => { if (!G.started && !G.TEST && performance.now() - last > 150) place(.05); }; flakes.onBeforeRender = smoke.onBeforeRender = menu;
   G.events.on('mission:stage', () => { pick = 0; }); place(.5);
-  return { spots, F, update(dt) { last = performance.now(); place(dt); } };
+  return { spots, F, uniforms: fu, update(dt) { last = performance.now(); place(dt); } };
 }

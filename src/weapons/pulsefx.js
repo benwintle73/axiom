@@ -23,7 +23,7 @@ export function createPulseFx(G, K, view, assets) {
     for (const e of G.enemies.list) if (e.alive && e.pos.distanceToSquared(pos) < r * r) { B.set(e.pos.x, e.aimY || e.pos.y + 1.1, e.pos.z); arc(A, B, .034, .2, 3, 7, 13); glow(B, .8, .2, 3, 7, 13, .4); }
   });
   const jump = (p, s, w) => { A.copy(p).add(B.set(rnd(s), rnd(s), rnd(s))); D.copy(p).add(B.set(rnd(s), rnd(s), rnd(s))); arc(A, D, w, rnd(.06, .13), 2.6, 6.2, 11); };
-  return { slots, update(dt, w) {
+  return { slots, shells, update(dt, w) {
     for (const s of slots) { const g = s.src; if (!g) continue; if (!g.live) { s.src = null; s.g.visible = false; continue; }
       const real = view.throwT, t = g.t; if (!s.on && t < THROW.release) continue; if (!s.on) { s.on = true; s.g.visible = true; s.from.set(-.05, .02, -.55).applyMatrix4(camera.matrixWorld).sub(g.pos); } // it leaves the hand, then joins the simulated path
       const k = clamp((t - THROW.release) / .16); s.g.position.copy(g.pos).addScaledVector(s.from, (1 - k) * (1 - k)); const v = clamp(g.vel.length() / 9, .05, 1.2); s.g.quaternion.multiply(Q.setFromEuler(eul.set(s.spin.x * dt * v, s.spin.y * dt * v, s.spin.z * dt * v)));
