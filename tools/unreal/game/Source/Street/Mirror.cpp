@@ -114,6 +114,7 @@ bool AMirrorPawn::Message(const uint8* B, int32 Len) {
     case 12: R.Fs(Air, 61); break;
     case 13: { const uint8 g = R.U1(); const FString Want = g ? TEXT("v_bk_screen") : TEXT("v_vk_screen"); TArray64<uint8> Png; Png.Append(R.P, N - 1); if (UTexture2D* T = FImageUtils::ImportBufferAsTexture2D(Png)) { T->SRGB = true; for (auto& I : Items) if (I.Mesh && I.Key == Want) { if (!I.Mid) I.Mid = I.Mesh->CreateDynamicMaterialInstance(0); if (I.Mid) I.Mid->SetTextureParameterValue(TEXT("Base"), T); } } } break;
     case 14: for (int i = 0; i < 2; i++) { float v[6]; R.Fs(v, 6); if (!Shell.IsValidIndex(i)) continue; const bool On = v[3] > 0; Shell[i]->SetVisibility(On); if (!On) continue; Shell[i]->SetWorldLocation(W(V3(v[0], v[1], v[2]))); Shell[i]->SetWorldScale3D(FVector(v[3] * 2)); ShellMid[i]->SetScalarParameterValue(TEXT("K"), v[4]); ShellMid[i]->SetScalarParameterValue(TEXT("Seed"), v[5]); } break;
+    case 16: if (GEngine) { const FString Cmd = FString(FUTF8ToTCHAR((const ANSICHAR*)R.P, N)).Left(N); UE_LOG(LogTemp, Display, TEXT("MIRROR CON %s"), *Cmd); GEngine->Exec(GetWorld(), *Cmd); } break; // only from the machine itself: see server.mjs
     default: UE_LOG(LogTemp, Warning, TEXT("MIRROR block %d"), K);
     }
     if (R.Bad) return false;
