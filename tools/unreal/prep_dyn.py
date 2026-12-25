@@ -38,4 +38,4 @@ for n, d in (('flame', 'fire/flame.png'), ('smoke', 'fire/smoke.png')):
     f = os.path.dirname(D.rstrip('/')) + '/' + d
     if os.path.exists(f): shutil.copy(f, O + f'tex/fx_{n}.png'); files['fx_' + n] = 'book'
     else: print('no flipbook', n)
- json.dump({'list': out, 'tex': files, 'spots': J['spots']}, open(O + 'dyn.json', 'w')); print(len(out), 'meshes', tris, 'triangles', files)
+json.dump({'list': out, 'tex': files, 'spots': J['spots']}, open(O + 'dyn.json', 'w')); print(len(out), 'meshes', tris, 'triangles', files)
