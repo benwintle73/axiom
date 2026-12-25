@@ -31,3 +31,8 @@ ST = U.MaterialSamplerType; BASE_W = '/Engine/EngineResources/WhiteSquareTexture
 def par(m, n, t, st, y):
     e = node(m, U.MaterialExpressionTextureSampleParameter2D, -1400, y, parameter_name=n, texture=EA.load_asset(t), sampler_type=st); uv = node(m, U.MaterialExpressionTextureCoordinate, -1900, y); f = custom(m, 'return float2(uv.x,1-uv.y);', dict(uv=(uv, '')), F2, x=-1650, y=y); link(f, '', e, 'UVs'); return e
 def vec(m, n, v, y): return node(m, U.MaterialExpressionVectorParameter, -1400, y, parameter_name=n, default_value=U.LinearColor(*v))
+def lc(a): return a.light_component if isinstance(a, U.DirectionalLight) else a.point_light_component if isinstance(a, U.PointLight) else a.spot_light_component
+LT = {'L_' + l['id']: l for l in S['lights']}
+def bring(t):  # a picture already in and unchanged is left alone: bringing it in twice can hang the editor
+    f = '/work/proj/Content/' + str(t.destination_path)[6:] + '/' + str(t.destination_name) + '.uasset'
+    if not os.path.exists(f) or os.path.getmtime(f) < os.path.getmtime(str(t.filename)): AT.import_asset_tasks([t])

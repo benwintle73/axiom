@@ -3,7 +3,7 @@ import json, os, math
 DJ = json.load(open('/work/pack/dyn/dyn.json')); DP = '/Game/Street/Dyn'; X = U.MaterialExpressionCustom
 if not EA.does_directory_exist(DP): EA.make_directory(DP)
 def dtex(n, ch):
-    t = U.AssetImportTask(); t.filename = f'/work/pack/dyn/tex/{n}.png'; t.destination_path = '/Game/Street/Tex'; t.destination_name = n; t.automated = True; t.replace_existing = True; t.save = False; AT.import_asset_tasks([t]); a = EA.load_asset('/Game/Street/Tex/' + n); C = U.TextureCompressionSettings
+    t = U.AssetImportTask(); t.filename = f'/work/pack/dyn/tex/{n}.png'; t.destination_path = '/Game/Street/Tex'; t.destination_name = n; t.automated = True; t.replace_existing = True; t.save = False; bring(t); a = EA.load_asset('/Game/Street/Tex/' + n); C = U.TextureCompressionSettings
     if not a: print('MISSING', n); return
     if ch == 'normalMap': a.set_editor_property('compression_settings', C.TC_NORMALMAP); a.set_editor_property('srgb', False); a.set_editor_property('flip_green_channel', False)
     elif ch in ('roughnessMap', 'metalnessMap', 'aoMap'): a.set_editor_property('compression_settings', C.TC_MASKS); a.set_editor_property('srgb', False)

@@ -1,6 +1,6 @@
 # sky picture, sky light, exposure, window rooms
 def tex(f, name, srgb, wrap=True):
-    t = U.AssetImportTask(); t.filename = f; t.destination_path = '/Game/Street/Tex'; t.destination_name = name; t.automated = True; t.replace_existing = True; t.save = False; AT.import_asset_tasks([t]); a = EA.load_asset('/Game/Street/Tex/' + name); print(name, type(a).__name__, t.imported_object_paths)
+    t = U.AssetImportTask(); t.filename = f; t.destination_path = '/Game/Street/Tex'; t.destination_name = name; t.automated = True; t.replace_existing = True; t.save = False; bring(t); a = EA.load_asset('/Game/Street/Tex/' + name); print(name, type(a).__name__, t.imported_object_paths)
     if isinstance(a, U.Texture2D): a.set_editor_property('srgb', srgb); a.set_editor_property('compression_settings', U.TextureCompressionSettings.TC_DEFAULT if srgb else U.TextureCompressionSettings.TC_VECTOR_DISPLACEMENTMAP)
     return a
 for n, s in (('rooms', True), ('shatter', False), ('noise', False), ('roomsz', False)): tex(f'/work/send/x_{n}.png', 'x_' + n, s)
