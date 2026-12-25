@@ -22,13 +22,13 @@ gust = [noise((6, 3, 4), 100 + i) for i in range(8)]; frames = []; t0 = time.tim
 for f in range(START + N + FADE):
     for s in range(SUB):
         t = f / 30 + s * dt; src = torch.zeros(Z, NY, NX)
-        for i, (bx, by, r) in enumerate(beds): p = .55 + .45 * math.sin(t * (3.1 + i * .83) + i * 2.1) * math.sin(t * 1.27 + i); a = torch.exp(-(((x - bx - .05 * math.sin(t * 2 + i)) / r) ** 2 + ((y - by) / r) ** 2 + ((z - z0) / (r * .45)) ** 2) * 1.5); src = torch.maximum(src, a * max(p, .12))
-        if FL: q[0, 0] = torch.maximum(q[0, 0], src * 1.05); q[0, 1] = torch.maximum(q[0, 1], src * .8)
+        for i, (bx, by, r) in enumerate(beds): p = .55 + .45 * math.sin(t * (3.1 + i * .83) + i * 2.1) * math.sin(t * 1.27 + i); a = torch.exp(-(((x - bx - .05 * math.sin(t * 2 + i)) / r) ** 2 + ((y - by) / r) ** 2 + ((z - z0) / (r * .45)) ** 2) * 1.5); src = torch.maximum(src, a * max(p, .42 if FL else .12))
+        if FL: q[0, 0] = torch.maximum(q[0, 0], src * 1.25); q[0, 1] = torch.maximum(q[0, 1], src * .8)
         else: q[0, 1] = torch.maximum(q[0, 1], src * 1.1); q[0, 2] = torch.maximum(q[0, 2], torch.clamp(src * 1.6, 0, 1))
         fuel, heat, soot = q[0]
-        if FL: burn = torch.clamp(fuel, 0, 1) * 2.3 * dt; q[0, 0] = fuel - burn * 1.0 - .55 * dt * (fuel > 0) * (1 + z * .35); q[0, 1] = heat + burn * 2.2 - heat * 1.5 * dt - .25 * dt; q[0, 2] = soot + burn * .5 - soot * .35 * dt
+        if FL: burn = torch.clamp(fuel, 0, 1) * .85 * dt; q[0, 0] = fuel - burn * 1.0 - .36 * dt * (fuel > 0) * (1 + z * .3); q[0, 1] = heat + burn * 3.8 - heat * 1.1 * dt - .2 * dt; q[0, 2] = soot + burn * .9 - soot * .35 * dt
         else: q[0, 1] = heat - heat * .28 * dt; q[0, 2] = soot - soot * .055 * dt - .004 * dt
-        q.clamp_(0); buoy = (6.6 if FL else 4.3) * q[0, 1] - (.0 if FL else .12) * q[0, 2]; v[2] += buoy * dt
+        q.clamp_(0); buoy = (12.5 if FL else 4.3) * q[0, 1] - (.0 if FL else .12) * q[0, 2]; v[2] += buoy * dt
         w = curl(v); m = w.norm(dim=0); g = torch.stack(grad(m)); g = g / (g.norm(dim=0) + 1e-4); v += dt * (.30 if FL else .34) * dx * torch.linalg.cross(g, w, dim=0) * (3.2 if FL else 6)
         a = t * (1.6 if FL else .5); i = int(a); u = a - i; u = u * u * (3 - 2 * u); G = gust[i % 8] * (1 - u) + gust[(i + 1) % 8] * u; v += dt * (1.5 if FL else 1.1) * G
         if not FL: v[0] += dt * (1.15 * torch.clamp(z / 6, 0, 1.4) - v[0]) * .55
