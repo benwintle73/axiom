@@ -26,7 +26,7 @@ async function boot() {
   prog(.05, layout.name); G.level = await createLevel(G, f => prog(.05 + f * .2, CH.place));
   prog(.25, 'Lights'); G.lighting = await createLighting(G); prog(.32, 'Weapons'); G.weapons = await createWeapons(G); prog(.4, 'Machines'); G.enemies = await createEnemies(G); G.level.machines?.(); prog(.46, 'Sound'); G.audio = await createAudio(G);
   G.emp = new Emp(G); G.axiom = new Axiom(G); G.story = new Story(G); G.people = new People(G); G.hack = new Hack(G); G.craft = new Craft(G); G.posts = new Posts(G); G.folk = await layout.folk?.(G); G.mission = new Mission(G, layout); G.save = new Save(G); G.hud = new Hud(G); G.assist = new Assist(G); G.pad = new Pad(G); if (G.mobile) G.touch = new Touch(G); G.player.spawn(layout.start.p, layout.start.yaw);
-  const t0 = performance.now(), say = () => performance.now() - t0 < 6000 ? 'Preparing the graphics' : 'Preparing the graphics. The first time on a computer this can take a few minutes. After that it is quick.'; prog(.5, say()); await G.lighting.warmup?.(f => prog(.5 + f * .5, say())); prog(1, 'Ready');
+  const t0 = performance.now(), say = () => performance.now() - t0 < 6000 ? 'Preparing the graphics' : 'Preparing the graphics. The first time on a computer this can take a few minutes. After that it is quick.'; prog(.5, say()); if (window.__UE) await (await import('../unreal/client.js')).attach(G, prog); await G.lighting.warmup?.(f => prog(.5 + f * .5, say())); prog(1, 'Ready');
   addEventListener('resize', resize); resize(); ui();
   if (!TEST) requestAnimationFrame(loop); G.ready = true; document.body.classList.add('ready');
 }

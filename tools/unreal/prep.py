@@ -19,7 +19,7 @@ P = {}; skipped = 0
 for nd in J['nodes']:
     if 'mesh' not in nd: continue
     nm = nd.get('name', '')
-    if not nm.startswith(('V_', 'H_level_zone_')): skipped += 1; continue
+    if not nm.startswith(('V_', 'H_level_zone_')) or not BOTS and re.search(r'door_|back_flyer|armdoor', nm): skipped += 1; continue  # doors and flying machines move: export_dyn.mjs has them
     M = mat(nd); N3 = np.linalg.inv(M[:3, :3]).T; flip = np.linalg.det(M[:3, :3]) < 0
     for p in J['meshes'][nd['mesh']]['primitives']:
         A = p['attributes']; v = acc(A['POSITION']) @ M[:3, :3].T + M[:3, 3]; k = J['materials'][p['material']]['name']; ix = acc(p['indices']).reshape(-1).astype('i8') if 'indices' in p else np.arange(len(v)); T = ix[:len(ix) // 3 * 3].reshape(-1, 3)

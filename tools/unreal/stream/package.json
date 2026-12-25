@@ -1,0 +1,1 @@
+{ "name": "stream", "private": true, "type": "module", "dependencies": { "@epicgames-ps/lib-pixelstreamingfrontend-ue5.6": "0.3.2", "@epicgames-ps/lib-pixelstreamingsignalling-ue5.6": "0.3.1", "esbuild": "^0.25.0", "ws": "^8.18.0" } }
