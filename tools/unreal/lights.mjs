@@ -1,0 +1,1 @@
+import fs from 'fs'; const m = await import('/home/user/axiom-cold/src/level/layout.js'); const L = Object.values(m).find(v => v?.lights); fs.writeFileSync('/tmp/claude-0/s/231039325608/scratchpad/unreal/lights.json', JSON.stringify({ lights: L.lights, start: L.start }, null, 1)); console.log(L.lights.length);

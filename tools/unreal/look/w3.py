@@ -1,0 +1,1 @@
+eye('lobby', 28.5, 42, 2.1); eye('platform', -223, -191, 2.9); look('platform', (-2.6, 1.7, -199), 12, 2, 80); look('platform2', (-2.4, 1.7, -219), 180, 2, 80); snap('metro plaza platform platform2', 12)

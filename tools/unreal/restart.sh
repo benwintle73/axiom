@@ -1,0 +1,4 @@
+# restart.sh [file.py] : bigger descriptor tables in the project, open the editor again, run the file when it is ready
+S=/tmp/claude-0/s/231039325608/scratchpad; X="python3 $S/runpod/pod.py"; P=$(cat $S/runpod/id)
+$X sh $P "pkill -f '[U]nrealEditor-Cmd'; grep -q Bindless.MaxResourceUniformTexel /work/proj/Config/DefaultEngine.ini || printf '\n[SystemSettings]\nr.Vulkan.Bindless.MaxResourceUniformTexelBufferCount=262144\nr.Vulkan.Bindless.MaxResourceStorageTexelBufferCount=262144\nr.Vulkan.Bindless.MaxResourceStorageBufferCount=262144\nr.Vulkan.Bindless.MaxResourceSampledImageCount=262144\nr.Vulkan.Bindless.MaxResourceStorageImageCount=131072\nr.Vulkan.Bindless.MaxResourceUniformBufferCount=262144\n' >> /work/proj/Config/DefaultEngine.ini; tail -4 /work/proj/Config/DefaultEngine.ini"
+$X bg $P lv 'bash /work/lv.sh'
