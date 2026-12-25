@@ -74,7 +74,7 @@ export async function createWeapons(G) {
   function carry(on) { armed = api.armed = !on; away = on; cancelReload(); st.swap = null; st.pumpT = -1; view.pump = 0; view.throwT = view.showT = 9; view.dropMag.visible = false; if (on) { view.clicker.stow(); st.adsT = P.ads = 0; st.equipT = DRAW; } else { view.root.visible = true; st.equipT = view.equip * DRAW; view.hit(0, .3, 0, 1, -.3, .2); emit('weapon:switch'); } }
   // throwing takes the left hand: a reload that has not seated its magazine starts again afterwards
   E.on('emp:throw', () => { const R = st.reload; if (R && !R.done) { cancelReload(); st.again = true; } view.throwing(); });
-  function swapTo(n) { if (st.swap || n === st.slot || !slots[n]?.own || !P.alive) return; cancelReload(); st.pumpT = -1; view.pump = 0; st.swap = { to: n, t: 0 }; st.buffer = 0; }
+  function swapTo(n) { st.again = false; if (st.swap || n === st.slot || !slots[n]?.own || !P.alive) return; cancelReload(); st.pumpT = -1; view.pump = 0; st.swap = { to: n, t: 0 }; st.buffer = 0; }
 
   function update(dt) {
     const s0 = cur(); let s = s0, d = s.def; const alive = P.alive && !P.frozen && armed; if (!dt) { S.ads = P.ads; return; } pickups.update(dt); ammo.update(dt); if (!armed) { st.buffer = 0; P.ads = 0; if (away) { view.equip = Math.max(0, view.equip - dt / .19); view.root.visible = view.equip > 0; if (view.root.visible) { S.ads = 0; S.reload = null; S.trigger = false; S.pumpT = -1; view.update(dt, S); } } fx.update(dt); return; }
@@ -86,7 +86,7 @@ export async function createWeapons(G) {
     else if (st.equipT < DRAW) { st.equipT += dt; view.equip = clamp(st.equipT / DRAW); } else view.equip = 1;
     const drawn = !st.swap && st.equipT > DRAW * .72;
     // ---- reload, with cancels: a fresh sprint press or a shot before the magazine leaves the gun; anything once the new one is seated
-    const busy = view.throwT < .5; if (I.reload && busy) st.again = true; if (alive && (I.reload || (st.again && !busy)) && drawn && !busy) { st.again = false; startReload(); }
+    const busy = view.throwT < .5 || st.pumpT >= 0; if (I.reload && busy) st.again = true; if (alive && (I.reload || (st.again && !busy)) && drawn && !busy) { st.again = false; startReload(); }
     const shift = I.has('ShiftLeft'), R = st.reload; if (R && alive) {
       if (R.kind === 'shells') { if (s.mag > 0 && !R.quit && (st.buffer > 0 || (shift && !st.shiftWas) || (R.st > .1 && I.ads && !R.adsWas))) R.quit = true; }
       else if (st.buffer > 0 && s.mag > 0 && ((!R.done && R.t < R.def.ev[0][0]) || R.t > R.def.fireFrom)) { cancelReload(); s.open = false; view.lock = 0; } else if (shift && !st.shiftWas && (!R.done || R.t > R.def.fireFrom)) { if (R.done) { s.open = false; } cancelReload(); }

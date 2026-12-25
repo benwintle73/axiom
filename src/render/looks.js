@@ -42,6 +42,9 @@ export const LIT = {
   ward: look({ amb: [.10, .095, .08], sky: [.22, .19, .13], gloss: .4, fog: [.002, .002, .3, 1.25], room: [.045, .038, .026], vol: .5, exp: 1.2, rim: [.72, .60, .42], fill: [.42, .42, .38] }), corridor: look({ amb: [.09, .09, .08], sky: [.20, .18, .13], gloss: .6, fog: [.003, .003, .3, 1.25], room: [.04, .036, .028], vol: .6, exp: 1.25, rim: [.70, .60, .44], fill: [.42, .42, .38] }), plant: look({ amb: [.075, .080, .07], sky: [.17, .14, .09], gloss: .2, fog: [.004, .005, .3, 1.25], room: [.036, .030, .020], vol: .9, exp: 1.3, rim: [.70, .58, .40], fill: [.42, .42, .38] }),
   line: look({ amb: [.085, .115, .125], sky: [.15, .15, .11], gloss: .35, fog: [.008, .010, .35, 1.25], room: [.040, .036, .026], vol: 1.9, exp: 1.45, rim: [.62, .54, .40], fill: [.40, .42, .38] }), works: look({ amb: [.075, .100, .100], sky: [.17, .16, .11], gloss: .25, fog: [.005, .006, .3, 1.25], room: [.036, .031, .020], vol: .9, exp: 1.35, rim: [.70, .58, .40], fill: [.42, .43, .38] }), terminus: look({ amb: [.085, .120, .115], sky: [.20, .23, .19], gloss: .55, fog: [.0038, .004, .3, 1.25], room: [.022, .026, .021], vol: .5, exp: 1.24, rim: [.72, .62, .46], fill: [.42, .45, .40] }),
 };
+// chapter 8: outside is painted by render/garden.js, hour by hour. A streetcar, always lit, and a house with a fire
+LOOKS.town = LOOKS.rail = LOOKS.lane = LOOKS.pass = look({ out: 1 });
+LOOKS.coach = LIT.coach = look({ amb: [.060, .054, .048], sky: [.10, .09, .07], gloss: .12, fog: [.0022, .0022, .3, 1.35], room: [.036, .030, .024], vol: 1.1, exp: 1.46, rim: [.80, .60, .40], fill: [.36, .34, .32] }); LOOKS.home = look({ amb: [.046, .046, .052], sky: [.1, .1, .1], gloss: .10, fog: [.003, .003, .3, 1.35], room: [.034, .027, .021], vol: 1.4, exp: 1.70, rim: [.78, .48, .26], fill: [.30, .28, .28] }); LIT.home = look({ amb: [.058, .049, .040], sky: [.10, .085, .06], gloss: .12, fog: [.0024, .0024, .3, 1.4], room: [.040, .030, .020], vol: 1.2, exp: 1.46, rim: [.86, .58, .34], fill: [.36, .32, .28] });
 // The sky of each group. z zenith, h horizon, g glow low towards the fires, r rose above it, dark/lit smoke deck, k sharpness and height of the glow
 export const SKIES = {
   // chapter 2: z straight up, h fog at eye level away from the sun, g wide glow, r tight glow, dark/lit factors for thick and thin places, k width of the two glows
@@ -53,6 +56,7 @@ export const SKIES = {
 SKIES.valley = { z: [.10, .19, .36], h: [.29, .36, .45], g: [.34, .24, .10], r: [.42, .32, .18], dark: [1, 1, 1], lit: [1, 1, 1], k: [5, 14] };
 SKIES.wood = SKIES.yard = { z: [.0075, .0125, .026], h: [.020, .023, .036], g: [.34, .075, .022], r: [.10, .030, .018], dark: [.010, .010, .015], lit: [.060, .030, .030], k: [2.6, 3.4] };
 SKIES.flat = SKIES.stock = { z: [.014, .020, .032], h: [.040, .052, .070], g: [.10, .085, .070], r: [.05, .045, .045], dark: [.012, .016, .024], lit: [.060, .074, .098], k: [2.2, 3.2] };
+SKIES.town = SKIES.rail = SKIES.lane = SKIES.pass = SKIES.coach = SKIES.home = { z: [.1, .1, .1], h: [.1, .1, .1], g: [0, 0, 0], r: [0, 0, 0], dark: [0, 0, 0], lit: [0, 0, 0], k: [3, 20] };
 export const LOWFOG = -8; // chapter 2, roof: the fog layer lies on the streets eight metres below
 // a little standing water where a pipe has broken: x, z, radius, amount
 export const POOL = { metro: [-5.4, -182.4, 2.1, 1] };

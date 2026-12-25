@@ -17,20 +17,20 @@ const T = {
 const T3 = { moon2: { I: 440, o: 79, i: 38, r: 27, sh: 2, rad: .42, near: .7, vol: .35 }, globe: { I: 62, o: 89, i: 50, r: 11, sh: 0, rad: .15 }, cove: { I: 170, o: 87, i: 30, r: 19, sh: 0, rad: 0, vol: .15 }, ring: { I: 370, o: 79, i: 38, r: 25, sh: 2, rad: 0, near: .5, vol: .45 }, room: { I: 46, o: 79, i: 40, r: 11, sh: 1, rad: .11, near: .3 }, bay: { I: 380, o: 66, i: 30, r: 24, sh: 1, rad: .3, near: .3 } };
 // the prologue only. opal: glass globe on a ceiling | snow: the pale sky over a white city, far away, so that windows throw long patches | exit: green sign | oven: hot metal behind glass | red: battery lamp
 const T0 = { sun: { I: 118000, o: 8.4, i: 7.6, r: 330, sh: 2, rad: 0, near: 88, vol: 1.1 }, up: { I: 3.4, o: 89, i: 8, r: 6, sh: 0, rad: .15, vol: 0 }, opal: { I: 64, o: 88, i: 52, r: 13, sh: 1, rad: .15, near: .3, vol: .5 }, cove: T3.cove, snow: { I: 5200, o: 14, i: 12.5, r: 190, sh: 2, rad: 0, near: 38, vol: 1.6 }, exit: { I: 3.4, o: 89, i: 50, r: 9, sh: 0, rad: 0, vol: .8 }, oven: { I: 15, o: 86, i: 40, r: 9, sh: 1, rad: 0, near: .15, vol: .8 }, red: { I: 14, o: 86, i: 40, r: 14, sh: 1, rad: .06, near: .15, vol: .8 } };
-export const metroOf = L => L.id === 3 || L.id === 0 || L.id === 6 || L.id === 7; // rooms with their own power, a lamp that is carried: see metro.js
+export const metroOf = L => L.id === 3 || L.id === 0 || L.id === 6 || L.id === 7 || L.id === 8; // rooms with their own power, a lamp that is carried: see metro.js
 export const HEAD = 95; // shadow tile of the headlamp: last column of the light table, block 12 of the atlas
 // Zones that can be seen from one another share one set of shadow maps and one pair of looks: see looks.js. split: z of the doorway between the two.
 export function groupsOf(layout) { return layout?.groups || [{ zones: ['lobby', 'avenue'], split: 28, door: { x: -3.4, hx: 1.8, h: 3.2 } }, { zones: ['arcade', 'plaza'], split: -98, door: { id: 'shutter', x: 2, h: 3 } }, { zones: ['metro'], split: -1e4 }, { zones: ['platform'], split: -1e4 }]; }
 // where a searchlight points at time t (seconds). `sweep` = [x half width, z half width, x speed, z speed] around the anchor's target
 export function sweepAt(l, t, o) { const s = l.sweep, x = l.t[0] + Math.sin(t * s[2] + s[0]) * s[0] - l.p[0], y = l.t[1] - l.p[1], z = l.t[2] + Math.sin(t * s[3] + 1.3) * s[1] - l.p[2], n = Math.hypot(x, y, z); o[0] = x / n; o[1] = y / n; o[2] = z / n; return o; }
 export function buildLights(layout) {
-  const out = [], groups = groupsOf(layout), TT = layout.id === 0 ? { ...T, ...T0 } : layout.id === 7 ? { ...T, ...T3, opal: T0.opal, snow: T0.snow, exit: T0.exit } : metroOf(layout) ? { ...T, ...T3 } : T; if (layout.lights.length > NL) console.warn('render: too many lights', layout.lights.length);
+  const out = [], groups = groupsOf(layout), TT = layout.id === 0 ? { ...T, ...T0 } : layout.id === 7 || layout.id === 8 ? { ...T, ...T3, opal: T0.opal, snow: T0.snow, exit: T0.exit } : metroOf(layout) ? { ...T, ...T3 } : T; if (layout.lights.length > NL) console.warn('render: too many lights', layout.lights.length);
   for (const l of layout.lights.slice(0, NL)) {
     const d = { ...(TT[l.type] || T.wall) }; for (const k of ['I', 'o', 'i', 'r', 'sh', 'vol']) if (l[k] !== undefined) d[k] = l[k]; /* any anchor may tune its type */ const c = hexLin(l.color), p = l.p, t = l.t || [p[0] + 1, p[1], p[2]], zone = l.zone || layout.zones[0].id;
     // a little white in every lamp so painted surfaces keep their own hue under coloured light
     const m = Math.max(...c), w = l.type === 'screen' || l.type === 'glow' ? .02 : l.type === 'fire' ? .04 : .10, col = c.map(v => (v / m) * (1 - w) + w);
     let v = [t[0] - p[0], t[1] - p[1], t[2] - p[2]]; const n = Math.hypot(...v) || 1; v = v.map(x => x / n);
-    out.push({ id: l.id, type: l.type, zone, group: Math.max(0, groups.findIndex(g => g.zones.includes(zone))), key: !!l.key, flicker: l.flicker || (l.type === 'fire' ? 'fire' : ''), sweep: l.sweep, p: [...p], t: [...t], dir: v, color: col, I: d.I, cosO: Math.cos(d.o * D), cosI: Math.cos(d.i * D), half: d.o * D, range: d.r, rad: d.rad, near: d.near || .2, vol: d.vol ?? 1, size: l.size ?? (l.type === 'fire' ? 1.6 : 0), cut: l.cut, own: !!l.at, at: l.at || [p[0], p[1] - 1, p[2]], axis: l.axis || 'x', len: l.len || 1.15, sh: d.sh, pw: l.pw, dk: l.dk, ord: l.ord, twin: l.twin });
+    out.push({ id: l.id, type: l.type, zone, group: Math.max(0, groups.findIndex(g => g.zones.includes(zone))), key: !!l.key, flicker: l.flicker || (l.type === 'fire' ? 'fire' : ''), sweep: l.sweep, p: [...p], t: [...t], dir: v, color: col, I: d.I, cosO: Math.cos(d.o * D), cosI: Math.cos(d.i * D), half: d.o * D, range: d.r, rad: d.rad, near: d.near || .2, vol: d.vol ?? 1, flat: l.flat, size: l.size ?? (l.type === 'fire' ? 1.6 : 0), cut: l.cut, own: !!l.at, at: l.at || [p[0], p[1] - 1, p[2]], axis: l.axis || 'x', len: l.len || 1.15, sh: d.sh, pw: l.pw, dk: l.dk, ord: l.ord, twin: l.twin });
   }
   return out;
 }
@@ -68,9 +68,10 @@ export const dawnOf = L => L.id === 2 ? DAWN : null;
 export const DAY = { key: { az: 2.007, el: .44, wide: .05, high: .05 } };
 export const dayOf = L => L.id === 4 ? DAY : null;
 export const snowOf = L => L.id === 7; // chapter 7: snow.js on top of metro.js
+export const gardenOf = L => L.id === 8; // chapter 8: garden.js, snow and summer
 export const stormOf = L => L.id === 5; // chapter 5: rain and lightning, see storm.js
 export const keyOf = L => dayOf(L)?.key || dawnOf(L)?.key || KEY;
 export const MOON = [.456, .743, -.489]; // towards the moon: north-east, high enough to reach half of the road
 export const giFile = L => `textures/render_gi${L.id === 1 ? '' : L.id}.bin`;
 // hashes the inputs only (no trig results), so node and every browser agree
-export function lightHash(layout) { let h = 2166136261; const s = JSON.stringify([layout.boxes.map(b => [b.kind, b.x, b.y, b.z, b.hx, b.hy, b.hz, b.yaw, !!b.see]), layout.lights, layout.doors ? Object.values(layout.doors).map(d => [d.id, d.x, d.z]) : 0, T, gridsOf(layout), keyOf(layout), 8, ...(layout.id === 0 ? [T0] : layout.id === 7 ? [T3, T0, 'snow 1'] : metroOf(layout) ? [T3, 'metro 1'] : [])]); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
+export function lightHash(layout) { let h = 2166136261; const s = JSON.stringify([layout.boxes.map(b => [b.kind, b.x, b.y, b.z, b.hx, b.hy, b.hz, b.yaw, !!b.see]), layout.lights, layout.doors ? Object.values(layout.doors).map(d => [d.id, d.x, d.z]) : 0, T, gridsOf(layout), keyOf(layout), 8, ...(layout.id === 0 ? [T0] : layout.id === 7 ? [T3, T0, 'snow 1'] : layout.id === 8 ? [T3, T0, 'garden 1'] : metroOf(layout) ? [T3, 'metro 1'] : [])]); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }

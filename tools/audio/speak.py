@@ -3,7 +3,7 @@ The words come from src/core/lines_*.js, so the screen and the ear always agree.
 usage: python speak.py DIR_WITH_THE_MODELS CHAPTER [line or speaker ...]      prints lines that last longer than the time they have on screen"""
 import sys, os, re, difflib, importlib, numpy as np, soundfile as sf, soxr
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT, CH = os.path.abspath(sys.argv[1]), int(sys.argv[2]); ONLY = sys.argv[3:]; SR = 22050
-sys.path.insert(0, HERE); FILE = {0: 'cold', 1: None, 2: 'fallen', 3: 'resistance', 4: 'country', 5: 'road', 6: 'foundry', 7: 'signal'}[CH]
+sys.path.insert(0, HERE); FILE = {0: 'cold', 1: None, 2: 'fallen', 3: 'resistance', 4: 'country', 5: 'road', 6: 'foundry', 7: 'signal', 8: 'garden'}[CH]
 C = importlib.import_module('speech' if CH == 1 else f'speech{CH}_cast'); WHO = {k: v[0] for k, v in (C.LINES if CH == 1 else C.L).items()}
 src = open(f'{HERE}/../../src/core/{"story" if CH == 1 else "lines_" + FILE}.js').read()
 WHO = {k: 'echo' if CH == 1 and v == 'juno' else v for k, v in WHO.items()}
@@ -11,7 +11,7 @@ TEXT = {k: ((a or b).replace("\\'", "'"), float(s)) for k, a, b, s in re.findall
 os.chdir(ROOT); sys.path.insert(0, ROOT); from cbox import voice, say; from norm import norm, words; import pause; from faster_whisper import WhisperModel
 wm = WhisperModel('wh', compute_type='int8', cpu_threads=2)
 SAME = {'band': 'tv', 'signal': 'echo', 'gate': 'tin', 'door': 'tin'}  # who: (acting, temperature, pauses x, speed)
-HOW = {'kade': (.55, .75, .8, 1), 'okoro': (.5, .7, .75, 1), 'axiom': (.28, .6, 1., 1), 'echo': (.3, .55, .9, 1), 'pip': (.75, .8, .7, 1), 'boy': (.7, .8, .7, 1), 'steward': (.3, .6, .9, 1), 'tin': (.2, .5, 1., 1), 'juno': (.5, .7, 1., 1)}
+HOW = {'kade': (.55, .75, .8, 1), 'okoro': (.5, .7, .75, 1), 'axiom': (.28, .6, 1., 1), 'echo': (.3, .55, .9, 1), 'pip': (.75, .8, .7, 1), 'boy': (.7, .8, .7, 1), 'steward': (.3, .6, .9, 1), 'tin': (.2, .5, 1., 1), 'juno': (.5, .7, 1., 1), 'vane': (.6, .75, .8, 1), 'graceold': (.45, .7, .9, 1), 'streetcar': (.25, .55, 1., 1), 'assistant': (.25, .55, 1., 1), 'kid': (.7, .8, .7, 1)}
 SAY = [(r'\bOkoro\b', 'Oh-koro'), (r'\bOyelaran\b', 'Oh-yeh-laran'), (r'\bReyes\b', 'Rayess'), (r'\bIlse\b', 'Ilsa'), (r'\bTarn\b', 'Tarn')]
 HEAR = lambda t: ''.join(words(t)); done = set(); w0 = pause.want
 def take(who, t, n0=0, tries=6):

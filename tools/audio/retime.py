@@ -1,6 +1,6 @@
 """After speak.py: gives every line of a chapter the time on screen that its new take needs (its length + .4 to .9 s). usage: python retime.py CHAPTER [write]"""
 import re, sys, os, soundfile as sf
-H = os.path.dirname(os.path.abspath(__file__)); CH = int(sys.argv[1]); N = {0: 'lines_cold', 1: 'story', 2: 'lines_fallen', 3: 'lines_resistance', 4: 'lines_country', 5: 'lines_road', 6: 'lines_foundry', 7: 'lines_signal'}[CH]
+H = os.path.dirname(os.path.abspath(__file__)); CH = int(sys.argv[1]); N = {0: 'lines_cold', 1: 'story', 2: 'lines_fallen', 3: 'lines_resistance', 4: 'lines_country', 5: 'lines_road', 6: 'lines_foundry', 7: 'lines_signal', 8: 'lines_garden'}[CH]
 p = f'{H}/../../src/core/{N}.js'; s = open(p).read(); d = f'{H}/voices' + ('' if CH == 1 else f'/c{CH}'); out = []
 def f(m):
     k, sec = m[1], float(m[3]); q = f'{d}/{k}.flac'

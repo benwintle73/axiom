@@ -1,7 +1,7 @@
 // Trees, ferns, flowers, reeds: grown here from a few numbers, drawn from one leaf sheet (tools/country_leaves.py). Trees come in three richnesses, chosen by distance.
 import * as THREE from 'three'; import { hook, clock } from '../materials.js'; import { height, cover, fbm, RIVER } from './height.js'; import { createField } from './field.js';
 export const CELL = { pine: [0, 1, 2, 3], birch: [4, 5, 6, 7], fern: [8, 9], dryfern: [10], reed: [11], flower: [12, 13, 14], dead: [15] };
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z); let seed = 11; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647, U = (a, b) => a + (b - a) * R();
+export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z); let seed = 11; export const reseed = s => { seed = s; }; export const R = () => (seed = seed * 16807 % 2147483647) / 2147483647, U = (a, b) => a + (b - a) * R();
 export class Shape { // plain arrays, two of them per tree: wood and leaves
   constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }
   limb(P, Rr, seg, rep = 1.1) { // a bent, tapering branch along the points P
@@ -32,9 +32,9 @@ export function birch(sd, rich) {
     const m = [2, 5, 13][rich], z = [1.9, 1.15, .74][rich]; for (let j = 0; j < m; j++) { const u = .25 + .78 * (j + .5) / m, p = pt(u).add(V((r[j] - .5) * .5, (r[(j + 5) % 26] - .5) * .4, (r[(j + 9) % 26] - .5) * .5)), e = j % 2 ? 1 : -1, d = V(dx * .5 + side.x * e * r[j + 3], -.35 + r[j + 8] * .8, dz * .5 + side.z * e * r[j + 3]).normalize(), c = p.distanceTo(heart) / 3.6; F.card(p, d, V(r[j + 1] - .5, .8, r[j + 4] - .5).normalize(), z, z * 1.05, CELL.birch[(k + j) % 4], heart, .45 + .55 * Math.min(1, c), .92 + .16 * r[j + 2], .25); } }
   return [W.geo(), F.geo()];
 }
-export async function floraMaterials(G) {
+export async function floraMaterials(G, sheet = 'mc4_leaf') {
   const L = new THREE.TextureLoader(), dir = `${G.assetBase}${G.mobile ? '' : 'hd/'}textures/mc4_`, tex = (n, srgb, rep = true) => L.loadAsync(dir + n + '.webp').then(t => { t.wrapS = t.wrapT = rep ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = G.mobile ? 2 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; });
-  const [leaf, pa, pn, ba, bn] = await Promise.all([tex('leaf', true, false), tex('pine_a', true), tex('pine_n'), tex('birch_a', true), tex('birch_n')]), M = {};
+  const [leaf, pa, pn, ba, bn] = await Promise.all([L.loadAsync(`${G.assetBase}${G.mobile ? '' : 'hd/'}textures/${sheet}.webp`).then(t => { t.anisotropy = G.mobile ? 2 : 8; t.colorSpace = THREE.SRGBColorSpace; return t; }), tex('pine_a', true), tex('pine_n'), tex('birch_a', true), tex('birch_n')]), M = {};
   const wind = (m, key, k) => hook(m, 'flora' + key, sh => { sh.uniforms.uClk = clock; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\ninvariant gl_Position; uniform float uClk;').replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
 { vec2 ph = instanceMatrix[3].xz; float g = .5 + .5 * sin(uClk * .55 - dot(ph, vec2(.055, .023))), h = max(transformed.y, 0.); transformed.xz += (vec2(.7, .35) * g * .0032 * h * h / 6. + vec2(sin(uClk * 1.7 + ph.x), cos(uClk * 1.4 + ph.y)) * .0016 * h) * ${k[0].toFixed(2)}; ${k[1] ? `transformed += vec3(sin(uClk * 3.1 + position.y * 3. + ph.y + position.x * 2.), sin(uClk * 3.7 + position.x * 4.) * .7, cos(uClk * 2.9 + position.z * 3. + ph.x)) * ${k[1].toFixed(3)} * (.3 + g);` : ''} }

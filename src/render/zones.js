@@ -11,7 +11,7 @@ export function createZones(G, U, { set, sky, metro }) {
   const two = ['uSkyC', 'uAmbC', 'uMixC', 'uRoomC', 'uFogC'].map(k => U[k].value), fr = new THREE.Frustum(), m4 = new THREE.Matrix4(), box = new THREE.Box3(), clone = l => mixLook(l, l, 0);
   let cur = -1, soft = false, fade = 1; const old = [clone(LOOKS[layout.zones[0].id]), clone(LOOKS[layout.zones[0].id])], eye = clone(LOOKS[layout.zones[0].id]), tA = {}, tB = {}, key = [0, 0, 0];
   G.events.on('ride:move', () => { soft = true; });
-  const zoneOf = p => layout.zones.find(q => p.x >= q.x0 - 30 && p.x <= q.x1 + 30 && p.z >= q.z0 && p.z < q.z1) || layout.zones[0];
+  const zoneOf = p => layout.zoneAt ? layout.zones.find(q => q.id === layout.zoneAt(p.x, p.z)) : layout.zones.find(q => p.x >= q.x0 - 30 && p.x <= q.x1 + 30 && p.z >= q.z0 && p.z < q.z1) || layout.zones[0];
   const write = (l, i) => { const o = i * 4, [S, M, X, F, D] = two; for (let k = 0; k < 3; k++) { S[o + k] = l.sky[k]; M[o + k] = l.amb[k]; F[o + k] = l.room[k]; } M[o + 3] = l.env; F[o + 3] = l.vol; X[o] = l.out; X[o + 1] = l.gloss; if (dawn) { const t = U.uTime.value, k = wv(t * .047) * .6 + wv(t * .019 + 2) * .4; puff[0] = l.fog[0] * (.90 + .20 * k); puff[1] = l.fog[1] * (.70 + .60 * k); puff[2] = l.fog[2]; puff[3] = l.fog[3]; D.set(puff, o); } else D.set(l.fog, o); };
   function palette(g) {
     const p = SKIES[g.zones[1]] || SKIES[g.zones[0]] || SKIES.avenue, H = U.uHz.value; H.set(p.z, 0); H.set(p.h, 3); H.set(p.g, 6); H.set(p.r, 9); U.uHzK.value.z = p.k[0]; U.uHzK.value.w = p.k[1];
