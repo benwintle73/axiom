@@ -73,7 +73,7 @@ export class ColdMission extends Mission {
     const S = this.G.story; this.done = true; const fin = () => { this.done = false; this.finish(); }; if (this.G.TEST) return fin();
     const G = this.G; S.run('closing', [[.2, () => S.shot('black')], [1.2, () => { G.power.set('dawn', true, true); G.power.set('ward', false, true); G.events.emit('cold:dawn', {}); S.show('<b>06:52</b>'); }],
       [4, () => { S.show(''); this.look(8, [-3.6, 1.35, 9.6, -66, 1], [-1.6, 1.25, 8.6, -76, -1]); }], [6.2, () => S.say('e_1')], [9.2, () => { this.look(9, [4.55, 1.16, 7.35, -46, -1], [4.72, 1.16, 7.22, -45, -1]); S.say('e_2'); }],
-      [14, () => { this.look(12, [-4.7, 1.5, 11.1, 90, 2], [-5.6, 1.62, 11.1, 90, 4]); }], [14.8, () => S.say('e_3')], [20.4, () => S.say('e_4')], [27, () => { this.look(9, [.1, 1.5, 7.6, 0, 9], [0, 1.75, 5.6, 0, 12]); S.say('e_5'); }], [32.6, () => S.say('e_6')], [35.6, () => S.shot('black')], [37, () => S.show('<h1>MERCER</h1><span>Humanity was never the plan.</span>', 'title')]], 43.5, () => { G.power.set('dawn', false, true); fin(); });
+      [14, () => { this.look(12, [-4.7, 1.5, 11.1, 90, 2], [-5.6, 1.62, 11.1, 90, 4]); }], [14.8, () => S.say('e_3')], [20.4, () => S.say('e_4')], [27, () => { this.look(9, [.1, 1.5, 7.6, 0, 9], [0, 1.75, 5.6, 0, 12]); }], [27.6, () => S.say('e_5')], [33, () => S.say('e_6')], [35.6, () => S.shot('black')], [37, () => S.show('<h1>MERCER</h1><span>Humanity was never the plan.</span>', 'title')]], 43.5, () => { G.power.set('dawn', false, true); fin(); });
   }
   tick(dt, z, s) {
     const G = this.G, T = G.torch, P = G.player; if (this.takeT > 0) { if ((this.takeT -= dt) <= 0) { this.takeT = 0; this.jumpTo(s); } return; }
