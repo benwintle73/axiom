@@ -1,0 +1,27 @@
+# helpers every look script uses; put in front of each by play.sh
+def node(m, c, x, y, **p):
+    e = ME.create_material_expression(m, c, x, y); [e.set_editor_property(k, v) for k, v in p.items()]; return e
+def link(a, ao, b, bi):
+    if ME.connect_material_expressions(a, ao, b, bi): return
+    ins = [str(q) for q in ME.get_material_expression_input_names(b)]; c = [q for q in ins if bi and bi.lower() in q.lower()] or ins[:1]
+    if any(ME.connect_material_expressions(a, o, b, q) for q in c for o in (ao, '')): return
+    print('NOPIN', a.get_name(), ao, b.get_name(), bi, ins)
+CUR = globals().get('CUR', {})
+def fresh(n):
+    k = 0  # never delete a material that is in use: the engine then rebuilds everything that hung on it
+    while EA.does_asset_exist(f'/Game/Street/Mat/{n}_v{k}'): k += 1
+    a = AT.create_asset(f'{n}_v{k}', '/Game/Street/Mat', U.Material, U.MaterialFactoryNew()); CUR[n] = a; return a
+def custom(m, code, ins, out=U.CustomMaterialOutputType.CMOT_FLOAT3, more=(), x=-300, y=0):
+    e = node(m, U.MaterialExpressionCustom, x, y, code=code, output_type=out, description='c'); L = []
+    for n in ins: i = U.CustomInput(); i.set_editor_property('input_name', n); L.append(i)
+    e.set_editor_property('inputs', L)
+    if more: O = []; [(lambda o: (o.set_editor_property('output_name', n), o.set_editor_property('output_type', t), O.append(o)))(U.CustomOutput()) for n, t in more]; e.set_editor_property('additional_outputs', O)
+    for n, (a, ao) in ins.items(): link(a, ao, e, n)
+    return e
+MP = U.MaterialProperty; F1, F2, F3, F4 = (getattr(U.CustomMaterialOutputType, 'CMOT_FLOAT%d' % i) for i in (1, 2, 3, 4))
+def scalar(m, n, v, y=0): return node(m, U.MaterialExpressionScalarParameter, -900, y, parameter_name=n, default_value=v)
+def tobj(m, n, y=0, st=None): t = EA.load_asset('/Game/Street/Tex/' + n); e = node(m, U.MaterialExpressionTextureObject, -900, y, texture=t); return e
+ST = U.MaterialSamplerType; BASE_W = '/Engine/EngineResources/WhiteSquareTexture'
+def par(m, n, t, st, y):
+    e = node(m, U.MaterialExpressionTextureSampleParameter2D, -1400, y, parameter_name=n, texture=EA.load_asset(t), sampler_type=st); uv = node(m, U.MaterialExpressionTextureCoordinate, -1900, y); f = custom(m, 'return float2(uv.x,1-uv.y);', dict(uv=(uv, '')), F2, x=-1650, y=y); link(f, '', e, 'UVs'); return e
+def vec(m, n, v, y): return node(m, U.MaterialExpressionVectorParameter, -1400, y, parameter_name=n, default_value=U.LinearColor(*v))

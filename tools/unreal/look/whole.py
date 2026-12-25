@@ -5,28 +5,6 @@ def tex(f, name, srgb, wrap=True):
     return a
 for n, s in (('rooms', True), ('shatter', False), ('noise', False), ('roomsz', False)): tex(f'/work/send/x_{n}.png', 'x_' + n, s)
 SKY = tex('/work/the_sky_is_on_fire.hdr', 'x_sky', False)
-def node(m, c, x, y, **p):
-    e = ME.create_material_expression(m, c, x, y); [e.set_editor_property(k, v) for k, v in p.items()]; return e
-def link(a, ao, b, bi):
-    if ME.connect_material_expressions(a, ao, b, bi): return
-    ins = [str(q) for q in ME.get_material_expression_input_names(b)]; c = [q for q in ins if bi and bi.lower() in q.lower()] or ins[:1]
-    if any(ME.connect_material_expressions(a, o, b, q) for q in c for o in (ao, '')): return
-    print('NOPIN', a.get_name(), ao, b.get_name(), bi, ins)
-CUR = {}
-def fresh(n):
-    k = 0  # never delete a material that is in use: the engine then rebuilds everything that hung on it
-    while EA.does_asset_exist(f'/Game/Street/Mat/{n}_v{k}'): k += 1
-    a = AT.create_asset(f'{n}_v{k}', '/Game/Street/Mat', U.Material, U.MaterialFactoryNew()); CUR[n] = a; return a
-def custom(m, code, ins, out=U.CustomMaterialOutputType.CMOT_FLOAT3, more=(), x=-300, y=0):
-    e = node(m, U.MaterialExpressionCustom, x, y, code=code, output_type=out, description='c'); L = []
-    for n in ins: i = U.CustomInput(); i.set_editor_property('input_name', n); L.append(i)
-    e.set_editor_property('inputs', L)
-    if more: O = []; [(lambda o: (o.set_editor_property('output_name', n), o.set_editor_property('output_type', t), O.append(o)))(U.CustomOutput()) for n, t in more]; e.set_editor_property('additional_outputs', O)
-    for n, (a, ao) in ins.items(): link(a, ao, e, n)
-    return e
-MP = U.MaterialProperty; F1, F2, F3, F4 = (getattr(U.CustomMaterialOutputType, 'CMOT_FLOAT%d' % i) for i in (1, 2, 3, 4))
-def scalar(m, n, v, y=0): return node(m, U.MaterialExpressionScalarParameter, -900, y, parameter_name=n, default_value=v)
-def tobj(m, n, y=0, st=None): t = EA.load_asset('/Game/Street/Tex/' + n); e = node(m, U.MaterialExpressionTextureObject, -900, y, texture=t); return e
 # sky dome: the photographed sky, turned so its glow stands at the end of the avenue, cooled and darkened
 m = fresh('M_Sky'); m.set_editor_property('shading_model', U.MaterialShadingModel.MSM_UNLIT); m.set_editor_property('two_sided', True); m.set_editor_property('is_sky', True)
 cv = node(m, U.MaterialExpressionCameraVectorWS, -900, 0); ts = node(m, U.MaterialExpressionTextureSampleParameterCube, -400, 0, parameter_name='Sky', texture=SKY) if isinstance(SKY, U.TextureCube) else None
@@ -44,12 +22,8 @@ post(auto_exposure_method=U.AutoExposureMethod.AEM_MANUAL, auto_exposure_apply_p
 tex('/work/send/x_ground.png', 'x_ground', False); tex('/work/send/x_white.png', 'x_white', False)
 for n in ('asphalt_02', 'concrete_wall_008'):
     a = tex(f'/work/ph/{n}_nor.jpg', 'd_%s_n' % n, False); a.set_editor_property('compression_settings', U.TextureCompressionSettings.TC_NORMALMAP); b = tex(f'/work/ph/{n}_arm.jpg', 'd_%s_o' % n, False); b.set_editor_property('compression_settings', U.TextureCompressionSettings.TC_MASKS); tex(f'/work/ph/{n}_diff.jpg', 'd_%s_a' % n, True)
-ST = U.MaterialSamplerType; BASE_W = '/Engine/EngineResources/WhiteSquareTexture'
-def par(m, n, t, st, y):
-    e = node(m, U.MaterialExpressionTextureSampleParameter2D, -1400, y, parameter_name=n, texture=EA.load_asset(t), sampler_type=st); uv = node(m, U.MaterialExpressionTextureCoordinate, -1900, y); f = custom(m, 'return float2(uv.x,1-uv.y);', dict(uv=(uv, '')), F2, x=-1650, y=y); link(f, '', e, 'UVs'); return e
 for n, ch in S['tex'].items():
     if ch == 'normalMap': EA.load_asset('/Game/Street/Tex/' + n).set_editor_property('flip_green_channel', False)
-def vec(m, n, v, y): return node(m, U.MaterialExpressionVectorParameter, -1400, y, parameter_name=n, default_value=U.LinearColor(*v))
 SHADE = '''
 float3 v2=VC*VC; float3 c=Base*Tint*lerp(v2,lerp(1.0.xxx,v2,.3),HasOrm*Orm.r)*(.72+.28*A); float r=saturate(lerp(1,Orm.g,HasOrm)*Rough); float mt=Metal*lerp(1,Orm.b,MetalTex*HasOrm);
 float3 p=float3(P.x,P.z,P.y)*.01, n=float3(N.x,N.z,N.y); float up=smoothstep(.55,.9,n.y), wall=1-smoothstep(.35,.75,abs(n.y));
