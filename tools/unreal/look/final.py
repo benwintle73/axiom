@@ -8,6 +8,6 @@ for a in actors('L_'):
     if l['type'] == 'fire': k.set_source_radius(4); k.set_soft_source_radius(60)
     if l['zone'] in ('metro', 'platform') and l['type'] != 'moon': k.set_intensity(l.get('I', 40) * (2.2 if l['zone'] == 'platform' else 1 if l['color'].lower().startswith('#ff2') else 4))
     if l['id'] == 'arGate': k.set_intensity(l['I'] * 1.3) # the alarm over the shutter: it cooked the gun
-    if l['id'].startswith('cab'): k.set_editor_property('use_inverse_squared_falloff', False); k.set_editor_property('light_falloff_exponent', 2.0); k.set_attenuation_radius(560); k.set_intensity(.62); k.set_source_radius(45); k.set_specular_scale(.35) # low ceilings: an even falloff, or the gun burns white under dark walls
+    if l['id'].startswith('cab'): k.set_editor_property('use_inverse_squared_falloff', False); k.set_editor_property('light_falloff_exponent', 2.0); k.set_attenuation_radius(560); k.set_intensity(2.4); k.set_outer_cone_angle(80); k.set_inner_cone_angle(77); k.set_source_radius(45); k.set_specular_scale(.35) # low ceilings: an even falloff, or the gun burns white under dark walls
     if l['id'] == 'pfRadio': k.set_intensity(60); k.set_source_radius(35)
 print(LV.save_current_level(), EA.save_directory('/Game/Street', only_if_is_dirty=True), 'FINAL DONE')
