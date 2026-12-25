@@ -1,0 +1,2 @@
+// where the pad, phone and ammunition tests stand in the later chapters: [stage, x, z, yaw]. The height is the ground's
+export const SPOT = { 10: [0, 45, -300, 0] };

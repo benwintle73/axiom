@@ -8,6 +8,8 @@ export const UPGRADES = [
   { id: 'brake', name: 'Muzzle brake', text: 'Carbine: climbs half as much', cost: 20 },
   { id: 'coil', name: 'Wide coil', text: 'Pulse grenades reach half as far again', cost: 25 },
   { id: 'aerial', name: 'Long aerial', text: 'Clicker: machines stay on your side for 28 seconds', cost: 30 },
+  { id: 'b_cell', name: 'New battery', text: 'For Button. His old one hums', cost: 15 },
+  { id: 'b_hoop', name: 'A second guard', text: 'For Button. He likes it', cost: 10 },
 ];
 export class Craft {
   constructor(G) { this.G = G; this.upgrades = UPGRADES; this.scrap = 0; this.on = !!G.layout.tools; this.made = new Set(); this.drops = []; this.caches = []; const E = G.events; if (G.chapter > 3) { try { this.made = new Set(JSON.parse(localStorage[KEY] || '{}').kit || []); } catch { } this.apply(); } if (!this.on) return; E.on('enemy:death', p => { const n = DROP[p.enemy.role0 || p.enemy.kind] || 5, s = { n, e: p.enemy, x: p.enemy.pos.x, z: p.enemy.pos.z, t: 0 }; this.drops.push(s); E.emit('scrap:drop', { s }); }); }

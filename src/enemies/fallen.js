@@ -65,7 +65,7 @@ export function createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) {
     const d = t3.set(-Math.sin(e.yaw), 0, -Math.cos(e.yaw)).multiplyScalar(-1).clone(), p = e.pos.clone(); p.y += e.aimY || 1.2; sparks(p, 1.4, 22); F()?.glow?.(p, 1, .25, 5, 2.4, .3, .5); for (let i = 0; i < 6; i++) F()?.puff?.(p, t2.set(rr(-.4, .4), rr(.4, 1.3), rr(-.4, .4)), rr(1, 1.9), .12, .8, .16, .16, .17, .4); e.beam?.hide(); e.hp = 0; e.die({ part: 'torso', point: p, force: .4 }, d, 6); if (e.pool === 'hunter') e.pos.y = 0; end(e, false);
   }
   // the nearest thing worth fighting: one that holds somebody first of all
-  function seek(e, dt) {
+  function seek(e, dt) { if (G.kin) { e.foe = null; return null; }
     if ((e.foeT -= dt) > 0 && e.foe && foeOf(e.foe)) return e.foe; e.foeT = .35; const p = P().pos, here = nav.regionAt(e.pos.x, e.pos.z); let b = null, bs = 1e9; for (const q of list) {
       if (!foeOf(q) || e.pool === 'hunter' && q.kind === 'scout' && q.alt > 1) continue; const d = hyp(q.pos.x - e.pos.x, q.pos.z - e.pos.z); if (d > 34 || e.soft && (d > e.soft.range || q.ride?.hold)) continue; const los = nav.los(e.pos.x, nav.lift(e.pos.x, e.pos.z) + 1.3, e.pos.z, q.pos.x, Math.max(.7, q.pos.y + (q.aimY || 1.2)), q.pos.z); if (!los && (d > 20 && !q.alerted || nav.regionAt(q.pos.x, q.pos.z) !== here)) continue;
       const s = d + (los ? 0 : 8) + hyp(q.pos.x - p.x, q.pos.z - p.z) * .35 - (q.hold ? 16 : q.take ? 7 : 0) - (q === e.foe ? 3 : 0) - (q.duel === e ? 2 : 0) + (q.kind === 'scout' ? 5 : 0) + (q.by ? 6 : 0); if (s < bs) { bs = s; b = q; }
@@ -139,7 +139,7 @@ export function createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) {
   }
 
   // ------------------------------------------------ the others notice
-  function callOut(q, a) { if (q.hold || q.take || q.duel || q.enter || q.stunT > 0) return; if (a.army) { let n = 0, m = 0; for (const o of list) if (o.alive && !o.turned && o.pool !== 'scout') { m++; if (o.duel) n++; } if (n >= Math.max(1, m * .25)) { q.duelCd = 3; return; } } free(q); q.duel = a; q.duelT = rr(5, 9); q.aimT = -rr(.1, .4); q.chkT = 0; q.restT = .3; q.dirK = R() < .5 ? 1 : -1; if (!q.alerted) { q.alerted = true; q.st = 'open'; dir.known || dir.spotted(a.pos.x, a.pos.z); } }
+  function callOut(q, a) { if (G.kin || q.hold || q.take || q.duel || q.enter || q.stunT > 0) return; if (a.army) { let n = 0, m = 0; for (const o of list) if (o.alive && !o.turned && o.pool !== 'scout') { m++; if (o.duel) n++; } if (n >= Math.max(1, m * .25)) { q.duelCd = 3; return; } } free(q); q.duel = a; q.duelT = rr(5, 9); q.aimT = -rr(.1, .4); q.chkT = 0; q.restT = .3; q.dirK = R() < .5 ? 1 : -1; if (!q.alerted) { q.alerted = true; q.st = 'open'; dir.known || dir.spotted(a.pos.x, a.pos.z); } }
   function endDuel(q, cd) { q.duel = null; q.duelCd = cd; if (!q.alive) return; free(q); if (q.kind === 'sentinel') { q.st = 'open'; q.thinkT = rr(.4, .9); q.aimT = -.4; } }
   function rules(dt) { // twice a second: who fights whom, and which Hunter goes for somebody
     if ((ruleT -= dt) > 0) return; ruleT = .5; const allies = list.filter(e => e.alive && e.turned && !e.enter && e.pool !== 'scout'), p = P().pos; for (const q of list) { if (q.duelCd > 0) q.duelCd -= .5; if (!q.duel) continue; q.duelT -= .5; if (!q.alive) q.duel = null; else if (!q.duel.alive || !q.duel.turned || q.duelT <= 0 || q.kind === 'sentinel' && hyp(q.pos.x - p.x, q.pos.z - p.z) < 4.5) endDuel(q, rr(3, 6)); }

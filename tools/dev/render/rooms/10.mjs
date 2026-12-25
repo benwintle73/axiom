@@ -1,0 +1,10 @@
+import { layout } from '../../../../src/level/winter/layout.js'; export { layout };
+const A = { hallWall: [.52, .47, .38], hallRoof: [.20, .22, .26], column: [.54, .49, .41], roomWall: [.46, .42, .33], roomRoof: [.42, .38, .30], train: [.30, .30, .26], kiosk: [.22, .28, .20], names: [.46, .44, .40], boreWall: [.62, .64, .66], boreRoof: [.62, .64, .66],
+  stairWall: [.46, .43, .36], stairRoof: [.36, .34, .30], frontWall: [.22, .13, .10], gardenWall: [.24, .15, .12], yardWall: [.22, .13, .10], car6: [.30, .32, .24], truck10: [.24, .10, .08], cell: [.36, .38, .36], cellRoof: [.42, .42, .38], cell2: [.36, .38, .36], bed: [.56, .56, .52], motorRoof: [.30, .29, .27], plantRoof: [.28, .27, .25], generator: [.14, .22, .16], boiler: [.26, .24, .22], tank: [.28, .14, .10], parapet: [.80, .84, .88], piano: [.10, .06, .04], table10: [.56, .54, .50] };
+const green = y => y < 1.25 ? [.13, .26, .20] : [.56, .54, .46], TILE = [.10, .24, .17];
+export function albedo(b, y, z, x) {
+  if (b === 'g') { if (x > 212) return [.28, .26, .23]; if (x > 120) return [.27, .20, .13]; if (z < -361.4) return x < 44.2 && z > -388 ? [.26, .25, .23] : [.36, .36, .33]; if (z < -106) return [.80, .84, .88]; if (z < -80) return z < -91.6 ? [.27, .16, .09] : [.40, .39, .36]; return x > 44.9 && z < -44 ? [.40, .34, .28] : [.33, .30, .25]; }
+  if (b.kind === 'hotelWall' || b.kind === 'hotelUp') return z < -106.1 ? [.24, .14, .11] : z > -91.6 ? y < 13.7 ? [.56, .56, .50] : [.44, .41, .33] : y < 13.2 ? [.20, .12, .07] : [.36, .30, .20];
+  if (b.kind === 'hotelRoof') return z > -91.6 ? [.44, .42, .36] : [.42, .37, .28]; if (b.kind === 'wingWall') return z > -361.6 ? [.24, .14, .11] : green(y - 32); if (b.kind === 'hallWall10') return x < 44 ? y < 29.4 ? [.24, .28, .25] : [.40, .38, .34] : green(y - 32);
+  if (b.kind === 'wardWall') return z > -361.85 ? [.24, .14, .11] : green(y - (x > 212 ? 49 : 45)); if (b.kind === 'wardRoof' || (b.kind === 'hallRoof' && z < -300)) return [.56, .54, .48]; if ((b.kind === 'hallWall' && y < 2.6) || (b.kind === 'column' && z < -30 && y < 1.6)) return TILE; return A[b.kind] || [.28, .22, .16];
+}

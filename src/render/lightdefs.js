@@ -24,13 +24,13 @@ export function groupsOf(layout) { return layout?.groups || [{ zones: ['lobby', 
 // where a searchlight points at time t (seconds). `sweep` = [x half width, z half width, x speed, z speed] around the anchor's target
 export function sweepAt(l, t, o) { const s = l.sweep, x = l.t[0] + Math.sin(t * s[2] + s[0]) * s[0] - l.p[0], y = l.t[1] - l.p[1], z = l.t[2] + Math.sin(t * s[3] + 1.3) * s[1] - l.p[2], n = Math.hypot(x, y, z); o[0] = x / n; o[1] = y / n; o[2] = z / n; return o; }
 export function buildLights(layout) {
-  const out = [], groups = groupsOf(layout), TT = layout.id === 0 ? { ...T, ...T0 } : layout.id >= 7 && layout.id <= 12 ? { ...T, ...T3, opal: T0.opal, snow: T0.snow, exit: T0.exit } : metroOf(layout) ? { ...T, ...T3 } : T; if (layout.lights.length > NL) console.warn('render: too many lights', layout.lights.length);
+  const out = [], groups = groupsOf(layout), TT = layout.id === 0 ? { ...T, ...T0 } : layout.id >= 7 ? { ...T, ...T3, opal: T0.opal, snow: T0.snow, exit: T0.exit } : metroOf(layout) ? { ...T, ...T3 } : T; if (layout.lights.length > NL) console.warn('render: too many lights', layout.lights.length);
   for (const l of layout.lights.slice(0, NL)) {
     const d = { ...(TT[l.type] || T.wall) }; for (const k of ['I', 'o', 'i', 'r', 'sh', 'vol']) if (l[k] !== undefined) d[k] = l[k]; /* any anchor may tune its type */ const c = hexLin(l.color), p = l.p, t = l.t || [p[0] + 1, p[1], p[2]], zone = l.zone || layout.zones[0].id;
     // a little white in every lamp so painted surfaces keep their own hue under coloured light
     const m = Math.max(...c), w = l.type === 'screen' || l.type === 'glow' ? .02 : l.type === 'fire' ? .04 : .10, col = c.map(v => (v / m) * (1 - w) + w);
     let v = [t[0] - p[0], t[1] - p[1], t[2] - p[2]]; const n = Math.hypot(...v) || 1; v = v.map(x => x / n);
-    out.push({ id: l.id, type: l.type, zone, group: Math.max(0, groups.findIndex(g => g.zones.includes(zone))), key: !!l.key, flicker: l.flicker || (l.type === 'fire' ? 'fire' : ''), sweep: l.sweep, p: [...p], t: [...t], dir: v, color: col, I: d.I, cosO: Math.cos(d.o * D), cosI: Math.cos(d.i * D), half: d.o * D, range: d.r, rad: d.rad, near: d.near || .2, vol: d.vol ?? 1, flat: l.flat, size: l.size ?? (l.type === 'fire' ? 1.6 : 0), cut: l.cut, own: !!l.at, at: l.at || [p[0], p[1] - 1, p[2]], axis: l.axis || 'x', len: l.len || 1.15, sh: d.sh, pw: l.pw, dk: l.dk, ord: l.ord, twin: l.twin });
+    out.push({ id: l.id, type: l.type, zone, group: Math.max(0, groups.findIndex(g => g.zones.includes(zone))), key: !!l.key, flicker: l.flicker || (l.type === 'fire' ? 'fire' : ''), sweep: l.sweep, p: [...p], t: [...t], dir: v, color: col, I: d.I, cosO: Math.cos(d.o * D), cosI: Math.cos(d.i * D), half: d.o * D, range: d.r, rad: d.rad, near: d.near || .2, vol: d.vol ?? 1, flat: l.flat, bare: l.bare, size: l.size ?? (l.type === 'fire' ? 1.6 : 0), cut: l.cut, own: !!l.at, at: l.at || [p[0], p[1] - 1, p[2]], axis: l.axis || 'x', len: l.len || 1.15, sh: d.sh, pw: l.pw, dk: l.dk, ord: l.ord, twin: l.twin });
   }
   return out;
 }
@@ -56,8 +56,11 @@ export function atten(l, x, y, z) {
 export function gridsOf(layout) {
   const b = layout.bounds, x0 = Math.floor(b.x0) - 1, z0 = Math.floor(b.z0) - 3, nx = Math.ceil(b.x1) + 1 - x0 + 1, nz = Math.ceil(b.z1) + 1 - z0 + 1;
   const gx = 2 * Math.floor((b.x0 - 4) / 2), gz = 2 * Math.floor((b.z0 - 6) / 2);
-  return { GI: { o: [x0, .5, z0], s: [1, 1.4, 1], n: [nx, layout.probesUp || 8, Math.min(nz, layout.id > 9 ? 512 : 256)] }, GRID: { o: [gx, gz], cell: 2, w: Math.ceil((b.x1 + 4 - gx) / 2), h: Math.ceil((b.z1 + 4 - gz) / 2), k: 2 }, cabs: Object.values(layout.rides || {}).flatMap(r => [[r.x, r.z], [r.x + (r.dx || 0), r.z + (r.dz || 0)]]) };
+  return { GI: { o: [x0, .5, z0], s: [1, 1.4, 1], n: [nx, layout.probesUp || 8, Math.min(nz, layout.id > 9 ? 512 : 256)] }, GRID: { o: [gx, gz], cell: 2, w: Math.ceil((b.x1 + 4 - gx) / 2), h: Math.ceil((b.z1 + 4 - gz) / 2), k: layout.lampRows || 2 }, cabs: Object.values(layout.rides || {}).flatMap(r => [[r.x, r.z], [r.x + (r.dx || 0), r.z + (r.dz || 0)]]), lift: layout.lift };
 }
+// Places at very different heights share one flat probe volume: lift = [[x0, x1, z0, z1, height at z0, height at z1], …], the first that fits; the volume starts there
+export const liftAt = (L, x, z) => { for (const q of L.lift || []) if (x >= q[0] && x < q[1] && z >= q[2] && z < q[3]) return q[4] + (q[5] - q[4]) * (z - q[2]) / (q[3] - q[2]); return 0; };
+const f1 = v => Number.isInteger(v) ? v + '.' : String(v); export const liftGLSL = lift => lift ? `float swLift(vec3 p){ ${lift.map(q => `if (p.x >= ${f1(q[0])} && p.x < ${f1(q[1])} && p.z >= ${f1(q[2])} && p.z < ${f1(q[3])}) return ${q[4] === q[5] ? f1(q[4]) : `mix(${f1(q[4])}, ${f1(q[5])}, (p.z - ${f1(q[2])}) / ${f1(+(q[3] - q[2]).toFixed(4))})`};`).join(' ')} return 0.; }\n` : '';
 // direction towards the burning end of the city, and how wide it is (radians). Probes store how much of it they see.
 export const KEY = { az: 0, el: .2, wide: .75, high: .2 };
 export const keyDir = (K = KEY) => { const c = Math.cos(K.el); return [Math.sin(K.az) * c, Math.sin(K.el), -Math.cos(K.az) * c]; }; // azimuth from north (-Z), east positive

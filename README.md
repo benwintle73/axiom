@@ -16,6 +16,7 @@ It is being made one chapter at a time. Playable now:
 - **Chapter 7: Ghost Signal.** Alone, in the snow, following a voice on an old radio.
 - **Chapter 8: The Garden.** A valley with no snow in it, and a very kind welcome.
 - **Chapter 9: Evolution.** A house on a frozen ridge, a door that should not be there, and a long way down.
+- **Chapter 10: Winter.** The coldest night of the year, three places to keep warm, and not enough to burn.
 
 AXIOM studies how you fight and sends machines built to beat it.
 

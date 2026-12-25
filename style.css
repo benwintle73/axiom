@@ -79,6 +79,8 @@ body.binds section#pause{display:none}body.paused.binds section#binds{display:fl
 #touch .hack{color:#ffd58a;opacity:.55}#touch .hack.full{opacity:1}
 .pin{position:absolute;left:50%;top:22%;transform:translateX(-50%);display:none;text-align:center;color:#ff6b52}.pin.on{display:block}.pin b{font:700 clamp(24px,3vw,38px) "Barlow Condensed",sans-serif;text-shadow:0 2px 6px #000}.pin .bar{width:220px;height:6px;background:#0008;margin:6px auto}.pin .bar i{display:block;height:100%;background:#ff4b33}
 #chapters{display:flex;gap:10px;justify-content:flex-start;flex-wrap:wrap;max-width:900px}#chapters button{font-size:18px;padding:8px 18px;min-height:44px;background:#ffffff14;color:#dfe9ee}#chapters button.on{background:#ffffff33;color:#fff}
+/* a phone on its side has room for one row: swipe it. The ends fade where there is more */
+@media(max-height:500px){#chapters{flex-wrap:nowrap;flex-shrink:0;min-height:44px;max-width:100%;min-width:0;overflow-x:auto;scrollbar-width:none;scroll-padding-inline:44px;overscroll-behavior-x:contain;touch-action:pan-x;mask-image:linear-gradient(90deg,#0000,#000 calc(1px + var(--l,0px)),#000 calc(100% - var(--r,36px)),#0000)}#chapters::-webkit-scrollbar{display:none}#chapters button{flex:none}}
 .story[data-shot=live]::before{opacity:0}.story.two .say{bottom:9%}
 
 /* ---- chapter 2: the same screen over pale fog ---- */

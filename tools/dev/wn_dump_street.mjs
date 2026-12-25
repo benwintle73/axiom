@@ -1,0 +1,5 @@
+// node tools/dev/wn_dump_street.mjs out.json : as wn_dump.mjs, for the street half: heights from the hotel's front to the hospital's yard, and the street's own points
+import fs from 'fs'; import * as Q from '../../src/level/winter/layout.js'; import * as HH from '../../src/level/winter/height.js'; const L = Q.layout, pick = {}; for (const [k, v] of [...Object.entries(Q), ...Object.entries(HH)]) if (k !== 'layout' && typeof v !== 'function') try { JSON.stringify(v); pick[k] = v; } catch { /* not data */ }
+const x0 = 14, z0 = -361.5, st = .5, nx = 145, nz = 512;
+fs.writeFileSync(process.argv[2], JSON.stringify({ ...pick, hillX: Array.from({ length: 150 }, (_, i) => +HH.HILL.x(-190 - i).toFixed(3)), boxes: L.boxes, doors: L.doors, lights: L.lights, windows: [], land: {}, grid: { x0, z0, nx, nz, st, h: Array.from({ length: nx * nz }, (_, i) => +L.land.at(x0 + i % nx * st, Math.min(-106, Math.max(-361.3, z0 + (i / nx | 0) * st))).toFixed(3)) } }));
+console.log(L.boxes.length, 'boxes', L.lights.length, 'lights', Object.keys(pick).join(' '));
