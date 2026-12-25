@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { catalog } from './catalog.js'; import { Writer, KIND as K } from './wire.js';
 // Turns the state of the running game into one small message per frame. Unreal draws from that; rules, controls, sound and the display on top stay here.
 const ORDER = { sparks: 'aP aV aT aC', puffs: 'aP aV aT aC aK', tracers: 'aA aB aC', flashes: 'aP aT', discs: 'aP aN aT aC', glows: 'aP aT aC', vp: 'aP aV aT aC aK', arcs: 'aA aB aC' }, POOLS = Object.keys(ORDER);
+const ZERO = new Float32Array(16); // the menu has no hands in it
 export class Mirror {
   constructor(G) {
     this.G = G; this.w = new Writer(); this.seq = 0; this.cat = catalog(G); this.fx = G.weapons.fx; const c = this.cat; let id = 0; this.keys = [];
@@ -13,7 +14,7 @@ export class Mirror {
   reset() { // a new connection knows nothing
     this.fresh = true; this.seq = 0; this.hadFlash = this.hadPulse = true; this.lampK = []; this.airK = ''; this.pics = {}; for (const e of [...this.cat.movers, ...this.cat.skins]) { e.last = null; e.was = undefined; e.tint = ''; } for (const e of this.cat.insts) e.last = null; for (const q of this.pools) { q.new.clear(); const T = q.p.a.aT, now = this.fx.U.uT.value; for (let i = 0; i < q.p.n; i++) if (!T || T.array[i * 4] + T.array[i * 4 + 1] > now) q.new.add(i); }
   }
-  shown(e) { if (e.at === 'level') return e.o.visible; for (let p = e.o; p; p = p.parent) if (!p.visible) return false; return true; }
+  shown(e) { if (e.at === 'view' && !this.G.started) return false; if (e.at === 'level') return e.o.visible; for (let p = e.o; p; p = p.parent) if (!p.visible) return false; return true; }
   mat(e) { const w = this.w; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) w.f(e[c * 4 + r]); }
   frame(dt) {
     const { G, w, cat } = this, B4 = G.lighting.U.uBlast.value, C = G.camera, VC = G.viewCamera, L = G.lighting, set = L.set, fx = this.fx; w.start(this.seq++); C.updateMatrixWorld(); VC.updateMatrixWorld(); G.scene.updateMatrixWorld(); G.viewScene.updateMatrixWorld(); for (const l of set.L) l.ready = true; set.update(dt, L.U.uTime.value = (L.U.uTime.value + dt) % 3600); L.zones.update(dt, false); L.sky.update(dt);
@@ -28,7 +29,7 @@ export class Mirror {
       for (let i = 0; i < n; i++) { const o = i * 16; let q0, q1, q2, q3, x, yy, z; if (B.gone[i]) { x = yy = z = q0 = q1 = q2 = q3 = 0; } else { this.m.fromArray(a, o); this.q.setFromRotationMatrix(this.m); if (this.q.w < 0) this.q.set(-this.q.x, -this.q.y, -this.q.z, -this.q.w); x = Math.round(a[o + 12] * 2000); yy = Math.round(a[o + 13] * 2000); z = Math.round(a[o + 14] * 2000); q0 = Math.round(this.q.x * 32767); q1 = Math.round(this.q.y * 32767); q2 = Math.round(this.q.z * 32767); q3 = Math.round(this.q.w * 32767); }
         const k = i * 7, V = [x, yy, z, q0, q1, q2, q3]; let d = all; if (!d) for (let j = 0; j < 7; j++) if (Math.abs(V[j] - L0[k + j]) > (j < 3 ? 0 : 3)) { d = true; break; } if (!d) continue; for (let j = 0; j < 7; j++) L0[k + j] = V[j]; w.u8(i); for (const v of V) w.s16(v); c++; }
       if (!c && e.r[0] === r.x && e.r[1] === y && e.r[2] === r.z) { w.p = at; continue; } e.r = [r.x, y, r.z]; e.was = true; w.d.setUint8(cn, c); w.n++; } w.n ? w.close() : w.drop();
-    { w.open(K.hands); w.count(); for (const e of cat.hands) { const o = e.o, S = o.skeleton; for (let i = 0; i < S.bones.length; i++) { this.m.multiplyMatrices(S.bones[i].matrixWorld, S.boneInverses[i]).premultiply(this.inv).multiply(o.bindMatrix); this.mat(this.m.elements); } w.n++; } w.close(); }
+    { w.open(K.hands); w.count(); for (const e of cat.hands) { const o = e.o, S = o.skeleton; for (let i = 0; i < S.bones.length; i++) { this.m.multiplyMatrices(S.bones[i].matrixWorld, S.boneInverses[i]).premultiply(this.inv).multiply(o.bindMatrix); this.mat(G.started ? this.m.elements : ZERO); } w.n++; } w.close(); }
     w.open(K.insts); w.count(); for (const e of cat.insts) { const o = e.o, n = o.instanceMatrix.count, A = o.instanceMatrix.array; if (!e.last) e.last = new Float32Array(n * 16).fill(NaN); let vis = true; for (let p = o; p; p = p.parent) if (!p.visible) vis = false; for (let i = 0; i < n; i++) { const on = vis && i < o.count; let d = false; for (let j = 0; j < 16; j++) { const v = on ? A[i * 16 + j] : 0; if (v !== e.last[i * 16 + j]) { d = true; e.last[i * 16 + j] = v; } } if (d) { w.u16(e.id); w.u16(i); this.mat(e.last.subarray(i * 16, i * 16 + 16)); w.n++; } } } w.n ? w.close() : w.drop();
     w.open(K.pool); w.count(); for (const q of this.pools) { for (const i of q.new) { w.u8(q.i); w.u16(i); w.u8(q.a.length * 4); for (const a of q.a) for (let j = 0; j < 4; j++) w.f(a.array[i * 4 + j]); w.n++; } q.new.clear(); } w.n ? w.close() : w.drop();
     w.open(K.lamps); w.count(); set.L.forEach((l, i) => { const k = l.k, d = l.dir, key = `${k.toFixed(3)}|${l.sweep ? d.map(v => v.toFixed(4)) : ''}`; if (key === this.lampK[i]) return; this.lampK[i] = key; w.u8(i); w.f(k); w.f(d[0]); w.f(d[1]); w.f(d[2]); w.n++; }); w.n ? w.close() : w.drop();
