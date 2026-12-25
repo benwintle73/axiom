@@ -50,7 +50,7 @@ export class View {
   }
   update(dt, S) { // S: {ads 0..1 eased, reload:{kind,t,...}|null, firing}
     const G = this.G, P = G.player, t = G.time.t, g = this.gun, d = g.def, root = this.root, ads = S.ads, hipK = 1 - ads; this.adsE = ads; this.breath += dt * (1 + this.sprint * .8);
-    const on = P.grounded ? 1 : 0, sf = clamp(P.speed / 4.1, 0, 1.5) * on; this.sprint = damp(this.sprint, P.sprinting && !S.reload && !S.busy ? 1 : 0, P.sprinting ? 9 : 15, dt); this.crouch = damp(this.crouch, P.crouch, 12, dt); this.air = damp(this.air, on ? 0 : 1, 9, dt); this.bobA = damp(this.bobA, sf, 9, dt); this.dead = damp(this.dead, P.alive ? 0 : 1, 5, dt);
+    const on = P.grounded ? 1 : 0, sf = P.slideT > 0 ? 0 : clamp(P.speed / 4.1, 0, 1.5) * on; this.sprint = damp(this.sprint, P.sprinting && !S.reload && !S.busy ? 1 : 0, P.sprinting ? 9 : 15, dt); this.crouch = damp(this.crouch, P.crouch, 12, dt); this.air = damp(this.air, on ? 0 : 1, 9, dt); this.bobA = damp(this.bobA, sf, 9, dt); this.dead = damp(this.dead, P.alive ? 0 : 1, 5, dt);
     if (--this.wallT <= 0) { this.wallT = 3; const h = G.physics.raycast(G.camera.position, P.forward, 1.1, this.out); this.wallD = h ? h.dist : 9; } this.wall = damp(this.wall, clamp((.82 - this.wallD) / .42) * (1 - ads * .75), 10, dt); // muzzle would be in the wall: tuck the gun
     // springs
     const lx = clamp(P.lookRate.x, -7, 7), ly = clamp(P.lookRate.y, -7, 7), sk = lerp(1, .16, ads), sw = this.sway.to; sw[0] = ly * .020 * sk; sw[1] = lx * .024 * sk; sw[2] = lx * .026 * sk; sw[3] = -lx * .0042 * sk; sw[4] = ly * .0040 * sk; sw[5] = 0; this.sway.update(dt);
@@ -61,7 +61,7 @@ export class View {
     const b1 = Math.sin(this.breath * 1.35), b2 = Math.sin(this.breath * .83 + 1.3), bs = lerp(1, .10, ads) * (1 - clamp(this.bobA) * .6);
     const p = root.position, h = d.hip, se = g.a.sight, px = lerp(h.p[0], -se.x, ads), py = lerp(h.p[1], -se.y, ads), pz = lerp(h.p[2], -d.eye - se.z, ads), arc = Math.sin(ads * Math.PI); // ADS: sight point exactly on the view axis, `eye` metres ahead
     let ox = 0, oy = 0, oz = 0, rx = h.r[0] * hipK, ry = h.r[1] * hipK, rz = h.r[2] * hipK - arc * .045; oy -= arc * .006; const add = (w, x, y, z, a, b, c) => { ox += x * w; oy += y * w; oz += z * w; rx += a * w; ry += b * w; rz += c * w; };
-    add(smooth(sp), -.050, -.028, .040, -.20, .74, .20); add(this.crouch * hipK, -.012, .010, .008, 0, 0, .075); add(smooth(this.wall), -.012, -.050, .115, .42, .18, -.12); add(this.air * hipK, 0, .008, .004, -.035, 0, .02);
+    add(smooth(sp), -.050, -.028, .040, -.20, .74, .20); add(this.crouch * hipK, -.012, .010, .008, 0, 0, .075); add((P.slid || 0) * hipK, -.018, -.022, .030, .05, .10, .20); add(smooth(this.wall), -.012, -.050, .115, .42, .18, -.12); add(this.air * hipK, 0, .008, .004, -.035, 0, .02);
     const e = 1 - this.equip; add(e * e * (3 - 2 * e), .02, -.30, .06, -.95, .28, .35); add(smooth(this.dead), -.05, -.34, .04, -.7, .3, .9);
     // reload tracks
     const R = S.reload; if (this.showT < SHOW.dur) { this.showT += dt; if (R || S.trigger || ads > .01 || S.busy || P.sprinting) this.showW = damp(this.showW, 0, 14, dt); track(SHOW.gun, this.showT, this.g, 6); add(this.showW, ...this.g); } this.m.fill(0); let hand = null;

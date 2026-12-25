@@ -1,7 +1,7 @@
 // PS5, PS4 and Xbox controllers through the browser's Gamepad API, on computers, iPads and phones.
 // Buttons become the same keys the desktop uses. Menus can be driven with the pad too.
 import { LABELS, PAUSE, load, glyph, remap, reset } from './padmap.js';
-const HELP = g => [['Left stick', 'Move'], ['Right stick', 'Look'], [g('fire'), 'Fire'], [g('aim'), 'Aim'], [g('dodge'), 'Dodge'], [g('grenade'), 'Pulse grenade'], [g('reload'), 'Reload, hold to use'], [g('swap'), 'Switch weapon'], [g('sprint'), 'Sprint'], [g('crouch'), 'Crouch'], [g('jump'), 'Jump'], [g('clicker'), 'Clicker (chapter 2)'], [g('pause'), 'Pause']];
+const HELP = g => [['Left stick', 'Move'], ['Right stick', 'Look'], [g('fire'), 'Fire'], [g('aim'), 'Aim'], [g('dodge'), 'Dodge'], [g('grenade'), 'Pulse grenade'], [g('reload'), 'Reload, hold to use'], [g('swap'), 'Switch weapon'], [g('sprint'), 'Sprint'], [g('crouch'), 'Crouch. While sprinting: slide'], [g('jump'), 'Jump'], [g('clicker'), 'Clicker (chapter 2)'], [g('pause'), 'Pause']];
 const DEAD = .13, TURN = 3.3, TILT = 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), has = c => document.body.classList.contains(c);
 // Firefox can list PlayStation pads in their raw order (mapping is empty). Put those into the standard order.
 function read(p) {
@@ -27,7 +27,7 @@ export class Pad {
     const by = (p, far) => { const q = G.player.pos, k = 1 - Math.hypot(p.x - q.x, p.z - q.z) / far; return k > 0 ? k * k * (3 - 2 * k) : 0; };
     G.events.on('enemy:step', e => { if (!e.heavy) return; const k = by(e.pos, 30); if (k > .03) this.rumble(110, .12 + .75 * k, .15 * k); });
     G.events.on('reaper:slam', e => { const k = by(e.pos, 20); if (k > 0) this.rumble(320, k, .5 * k); }); G.events.on('reaper:charge', e => { const k = by(e.enemy.pos, 60); if (k > 0) this.rumble((e.t || 1.2) * 1000, 0, .15 + .3 * k); }); G.events.on('reaper:fire', e => this.rumble(260, .5 + .5 * by(e.pos, 50), .6));
-    G.events.on('hunter:land', e => { const k = by(e.pos, 9); if (k > .1) this.rumble(90, .5 * k, .2); }); G.events.on('player:dodge', () => this.rumble(70, 0, .35)); G.events.on('sky:blast', e => setTimeout(() => this.rumble(420, .28 * (e.intensity ?? .5), .06), (e.delay || 0) * 1000)); G.events.on('player:death', () => { this.rumble(500, 1, .6); this.sprint = false; });
+    G.events.on('hunter:land', e => { const k = by(e.pos, 9); if (k > .1) this.rumble(90, .5 * k, .2); }); G.events.on('player:slide', () => this.rumble(420, .12, .3)); G.events.on('player:dodge', () => this.rumble(70, 0, .35)); G.events.on('sky:blast', e => setTimeout(() => this.rumble(420, .28 * (e.intensity ?? .5), .06), (e.delay || 0) * 1000)); G.events.on('player:death', () => { this.rumble(500, 1, .6); this.sprint = false; });
     G.events.on('mission:complete', () => { this.free(); if (this.on) { G.input.locked = false; setTimeout(() => this.focus(document.querySelector('#next:not([hidden])') || document.querySelector('#again')), 60); } });
   }
   pad() { let best = null; for (const p of navigator.getGamepads?.() || []) if (p?.connected && p.buttons.length > 9 && (!best || p.timestamp > best.timestamp)) best = p; return best; }

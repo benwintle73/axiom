@@ -143,6 +143,7 @@ class AudioEngine {
     // pulse grenade
     on('emp:throw', () => this.play('emp_throw', { ...H, send: .05 })); on('emp:none', () => this.play('emp_none', { bus: 'ui', send: 0, vary: 0 })); on('emp:bounce', p => this.play('emp_bounce', { pos: p.pos, ref: 3, max: 40, vary: .05, send: .2 }));
     on('emp:burst', p => { this.play('emp_burst', { pos: p.pos, bus: 'world', ref: 8, max: 90, occ: false, send: .3 }); let n = 0; for (const e of G.enemies.list) if (e.alive && e.stunT > 0 && n++ < 3) this.play('stun', { pos: this.above(e, 1.1), bus: 'enemies', key: e, ref: 4, max: 40, vary: .06, delay: .08 + n * .05, send: .15 }); this.duckGun = Math.max(this.duckGun, .8); this.stir(.1, .8); });
+    on('player:slide', p => this.play('slide', { bus: 'world', group: 'step', vary: .05, send: .1, gain: p.surface === 'metal' ? .85 : 1, rate: p.surface === 'metal' ? 1.1 : 1 }));
     on('player:dodge', p => this.play('dodge', { bus: 'world', group: 'step', pan: clamp((p.side || 0) * .5, -.5, .5), vary: .03, send: .08 }));
     on('hesitate', p => this.hesitation(p.dur || .55));
     on('player:damage', p => { const f = p.from; if (f) for (const e of G.enemies.list) if (e.alive && this.kind(e) === 'hunter' && Math.hypot(e.pos.x - G.player.pos.x, e.pos.z - G.player.pos.z) < 3.4) { this.play('hn_bite', { ...E3(e, f, .8), ref: 4, max: 20, occ: false }); break; } this.play('hurt', { bus: 'ui', group: 'body', gain: clamp(.6 + (p.amount || 10) / 40, .6, 1.2), send: 0 }); this.duckGun = Math.max(this.duckGun, .7); this.stir(.25); });

@@ -59,6 +59,10 @@ def jump(i): r = rng('ax jump', i); n = N(.3); y = cloth(n, r, 0, .2, 1.) + clac
 def dodge(i):
     """a shoulder thrown sideways: cloth, a scuff, air past the ear, the breath you did not mean to take"""
     r = rng('ax dodge', i); n = N(.5); t = T(n); y = cloth(n, r, 0, .24, 1.6) + scrape(n, 700, 6000, r, .02, .15, 60) * .9 + body(n, r, 92, .035, .01) * 1.1 + body(n, r, 84, .035, .25) * .9 + bp(noise(n, r), 350, 2600, 1) * np.exp(-((t - .11) / .05) ** 2) * 1.1 + bp(noise(n, r), 900, 2300, 1) * np.exp(-((t - .30) / .045) ** 2) * .5; return fin(y, .9, .05, i)
+def slide(i):
+    """down on one hip: the knee and the hand, then a long scrape of cloth and boot over grit that slows and lets go"""
+    r = rng('ax slide', i); n = N(1.15); t = T(n); fall = np.clip(1 - t / 1.0, 0, 1) ** .8 * np.clip(t / .05, 0, 1); rough = .75 + .25 * bp(noise(n, r), 6, 26) / .4
+    y = body(n, r, 74, .06, .02) * 1.5 + body(n, r, 96, .035, .10) * .8 + bp(noise(n, r), 260, 1900, 1) * fall * rough * .95 + bp(noise(n, r), 1800, 6500, 1) * fall ** 1.5 * .32 + scrape(n, 700, 5200, r, .04, .85, 70) * .55 + grains(n, 90, r, .05, .75, (1500, 7500), .002, .2) + cloth(n, r, 0, .5, .9); return fin(y, .9, .12, i)
 def rustle(i): r = rng('ax rustle', i); n = N(.3); return fin(cloth(n, r, 0, .28, 1.) + clack(n, r.uniform(1700, 2800), r, r.uniform(.05, .15), .008, 5) * .08, .6, .03, i)
 def bodyfall(i):
     r = rng('ax fall', i); n = N(1.); y = np.zeros(n)
