@@ -5,7 +5,7 @@ import city_lib as K
 from ue_car_a import *
 from ue_car_lib import _rbox
 LO = K.LO; LOG = []
-class Soft(Skin): name = 'car_a_softer' if LO else 'car_a_soft'; KC = (.030, .0); KR = .12 if LO else .09; KN = .12  # the same body with rounder folds, which few triangles can still follow
+class Soft(Skin): name = 'car_a_softer' if LO else 'car_a_soft'; KC = (.030, .0); KR = .12 if LO else .09; KN = .12; TAIL = Skin.TAIL if not LO else [(0, -1.98), (.12, -2.08), (.22, -2.17), (.34, -2.225), (.46, -2.238), (.60, -2.234), (.75, -2.228), (.9, -2.224), (1.01, -2.222), (1.2, -2.222)]  # the same body with rounder folds, which few triangles can still follow
 def give(M, mat, g, tint='#ffffff', uv=None, ao=-1, T=1.6):
     """our shaded mesh into the game's"""
     c = np.sqrt(np.clip(K.srgb(tint) if isinstance(tint, str) else np.array(tint, float), 0, 1)); g = uv_box(g, T) if uv is None else g; q = M.parts.setdefault(mat, []); P, N, U = g.V[g.T], g.N[g.T], (g.U[g.T] if uv is None else uv(g.V)[g.T])
@@ -30,11 +30,22 @@ def car_web(s, name='car0'):
             else: mt, ti = TO[m]; give(M, mt, g, ti, ao=1. if mt == 'dglass' else -1)
     def two(mat, g, tint='#ffffff', uv=None, ao=-1): give(M, mat, g, tint, uv, ao); give(M, mat, g.copy().mirror(), tint, uv, ao)
     N_ = lambda y, e, u, d: along(s, y, e, np.atleast_1d(u), d); tt, tb, lt, lb = c['tt'], c['tb'], c['lt'], c['lb']; bar = lambda P, w, h_: tube(P, 1, 4, sq=(w * 1.3, h_ * 1.3)); T_o = lambda k: lambda u: tt(u) - .017 - (tt(u) - tb(u) - .034) * k; y1 = lambda u: lb(u) + .0125 + .060 * sstep(1.05, 1.235, u); a1, a2 = float(c['bx'](.84)) + .070, float(c['bx'](.84)) + .020
+    fv = [g for m, g, _ in (q for p in C.parts.values() for q in p['geo']) if LO and m == 'paint']; fv = join(fv) if fv else None
+    def drape(P, d):  # on the phone the skin is coarse: the line is laid on its triangles, not on the true body
+        n = nrm(s, P); A, B_, D_ = (fv.V[fv.T[:, i]] for i in range(3)); e1, e2 = B_ - A, D_ - A; out = []
+        for p, m in zip(P, n):
+            for sg in (1, -1):
+                o = p + m * .05; h = np.cross(-m, e2); a = (e1 * h).sum(1); a = np.where(np.abs(a) < 1e-12, 1e-12, a); q = (o - A) * (1, 1, 1) ; u = (q * h).sum(1) / a; r = np.cross(q, e1); v = (r @ -m) / a; t = (e2 * r).sum(1) / a; ok = (u > -.01) & (v > -.01) & (u + v < 1.01) & (t > 0) & (t < .1)
+                break
+            out.append(o - m * (t[ok].min() if ok.any() else .05) + m * d)
+        return np.array(out), n
     def rib(P, w, d=.0015):  # a flat line lying on the skin
-        n = nrm(s, P); t = unit(np.gradient(P, axis=0)); q = np.cross(n, t) * w / 2; k = len(P); return Geo(np.concatenate([P + q + n * d, P - q + n * d]), np.array([f for i in range(k - 1) for f in ((i, k + i, k + i + 1), (i, k + i + 1, i + 1))])[:, ::-1], np.concatenate([n, n]))
+        if LO and fv is not None and d >= 0 and d != 0.: P, n = drape(P, .003); d = 0.
+        else: n = nrm(s, P)
+        t = unit(np.gradient(P, axis=0)); q = np.cross(n, t) * w / 2; k = len(P); return Geo(np.concatenate([P + q + n * d, P - q + n * d]), np.array([f for i in range(k - 1) for f in ((i, k + i, k + i + 1), (i, k + i + 1, i + 1))])[:, ::-1], np.concatenate([n, n]))
     if LO: return light(s, M, C, Q, base, two, N_, rib, y1, T_o, a1, a2)
     # wheels
-    na = 24; W = .235; h = W / 2; prof = [(.246, -h * .8), (.300, -h), (.336, -h * .84), (.345, -h * .6), (.345, h * .6), (.336, h * .84), (.322, h * .96), (.300, h), (.250, h * .80)]; gt = lathe_x(prof, na, 45); ri = rim(False)[0]; disc = lathe_x([(.030, -.045), (.080, -.045), (.098, -.0605), (.171, -.0605)][::-1], 18, 25)
+    na = 24; W = .235; h = W / 2; prof = [(.246, -h * .8), (.336, -h * .86), (.345, -h * .6), (.345, h * .6), (.334, h * .87), (.300, h), (.250, h * .80)]; gt = lathe_x(prof, na, 45); ri = rim(False)[0]; disc = lathe_x([(.030, -.045), (.080, -.045), (.098, -.0605), (.171, -.0605)][::-1], 16, 25)
     for i, a in enumerate(s.AX):
         for sg in (1, -1):
             pv = np.array([sg * .8255, s.R, a]); R = Rx(i * .5) if sg > 0 else Ry(PI); give(M, 'rubber', gt.copy().move(R=R).move(pv), '#8c8a86')

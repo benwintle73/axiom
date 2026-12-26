@@ -53,7 +53,7 @@ def screens():
 def scans():
     def gray(src, dst, mean, tint, con=1.):
         a = np.asarray(Image.open(f'{S}/{src}').convert('L'), float) / 255; a = a / a.mean(); a = 1 + (a - 1) * con; s = np.clip(a[..., None] * mean * np.array(tint), 0, 1); Image.fromarray((s * 255).astype('u1')).save(f'{O}/{dst}', quality=90)
-    cp = lambda s, d, q=90: Image.open(f'{S}/{s}').convert('RGB').save(f'{O}/{d}', quality=q); gray('brown_leather_Diffuse.jpg', 'leather_c.jpg', .40, (1.02, 1., .96), .6); cp('brown_leather_nor_gl.jpg', 'leather_n.jpg', 93); cp('brown_leather_Rough.jpg', 'leather_r.jpg'); gray('dirty_carpet_Diffuse.jpg', 'carpet_c.jpg', .13, (1, 1, 1.02), .8); cp('dirty_carpet_nor_gl.jpg', 'carpet_n.jpg'); cp('fabric_pattern_07_nor_gl.jpg', 'cloth_n.jpg'); gray('dirty_carpet_Diffuse.jpg', 'cloth_c.jpg', .56, (1.02, 1., .96), .18)
+    cp = lambda s, d, q=90: Image.open(f'{S}/{s}').convert('RGB').save(f'{O}/{d}', quality=q); gray('brown_leather_Diffuse.jpg', 'leather_c.jpg', .47, (1.02, 1., .96), .6); cp('brown_leather_nor_gl.jpg', 'leather_n.jpg', 93); cp('brown_leather_Rough.jpg', 'leather_r.jpg'); gray('dirty_carpet_Diffuse.jpg', 'carpet_c.jpg', .13, (1, 1, 1.02), .8); cp('dirty_carpet_nor_gl.jpg', 'carpet_n.jpg'); cp('fabric_pattern_07_nor_gl.jpg', 'cloth_n.jpg'); gray('dirty_carpet_Diffuse.jpg', 'cloth_c.jpg', .74, (1.02, 1., .96), .18)
 def grime():
     """one square metre, tiling. Red: at which amount of film each speck shows. Green: runs that rain washed clean. Blue: at which wear each chip or scratch shows"""
     W = 2048; r = np.random.default_rng(21); im = Image.new('L', (W, W), 255); d = ImageDraw.Draw(im)

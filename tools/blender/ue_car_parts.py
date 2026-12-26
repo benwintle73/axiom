@@ -101,7 +101,7 @@ def projector(s, C, P, n, w, h):
     """one low-beam module: frame, reflector cup, thick lens"""
     from shapely.geometry import Polygon
     R = frame(n); c = P; o = rrect(w, h, .014); C.both('body', 'chrome', plate(Polygon(o, [rrect(w - .008, h - .008, .011)]), .014, .0015, 1).move(c, R)); k = np.array(rrect(w - .008, h - .008, .011, 5)); C.both('body', 'lamp_clear', grid(np.array([np.c_[k * f, np.full(len(k), z)] for f, z in ((1, .0), (.96, .007), (.80, .0135), (.5, .0175), (.02, .019))]), cv=True, ang=60).move(c, R))
-    C.both('body', 'chrome', grid(np.array([np.c_[k[:, 0] * f, k[:, 1] * f2, np.full(len(k), z)] for f, f2, z in ((1, 1, .004), (.86, .80, -.012), (.66, .52, -.028), (.58, .40, -.032))]), cv=True, ang=60).flip().move(c, R)); C.both('body', 'lamp_in', plate(rrect(w * .58, h * .44, .003), .002, 0).move(c - R[:, 2] * .0335, R)); C.both('body', 'lamp_led', join([plate(rrect(w * .13, h * .20, .001), .002, 0).move(c - R[:, 2] * .0325 + R[:, 0] * i * w, R) for i in (-.18, 0, .18)]))
+    C.both('body', 'chrome', grid(np.array([np.c_[k[:, 0] * f, k[:, 1] * f2, np.full(len(k), z)] for f, f2, z in ((1, 1, .004), (.90, .86, -.006), (.74, .66, -.016), (.60, .46, -.020))]), cv=True, ang=60).flip().move(c, R)); C.both('body', 'chrome', plate(rrect(w * .62, h * .50, .003), .002, 0).move(c - R[:, 2] * .0215, R)); C.both('body', 'lamp_white', join([plate(rrect(w * .155, h * .30, .002), .003, .001, 1).move(c - R[:, 2] * .0200 + R[:, 0] * i * w, R) for i in (-.19, 0, .19)]))
 def lamps(s, C, lens, lt, lb, tt, tb, bx):
     # front: a deep black house, two square projectors, a running light that hooks up at the outer end, amber above it
     v, t = lens['lamp']; bucket(s, v, t, .085, 'lamp_in', C, 'body'); ym = lambda u: (lt(u) + lb(u)) / 2 + .008
@@ -217,6 +217,8 @@ def dash(s, C):
     def loft(pts, mat, lim=None, ang=55):
         q = bez(pts, len(pts) * 5); P = np.array([[(x, y, z + bow(x)) for y, z in q] for x in (X if lim is None else np.linspace(*lim, 24))]); C.add('body', mat, grid(P, flip=False, ang=ang))
     loft([(.845, 1.15), (.868, 1.02), (.886, .88), (.884, .74), (.876, .675), (.855, .660), (.838, .672), (.832, .700)], 'interior_soft'); loft([(.833, .698), (.812, .706), (.800, .706)], 'interior_plastic'); loft([(.801, .7055), (.796, .690), (.780, .683), (.760, .688), (.752, .700)], 'interior_trim'); loft([(.752, .699), (.742, .700), (.730, .688), (.68, .678), (.60, .705), (.50, .78), (.40, .86), (.24, .95)], 'interior_plastic')
+    from shapely.geometry import Polygon; pr = np.concatenate([bez(q, 14) for q in ([(.845, 1.15), (.868, 1.02), (.886, .88), (.884, .74), (.876, .675), (.855, .660), (.838, .672), (.832, .700)], [(.801, .7055), (.796, .690), (.780, .683), (.760, .688), (.752, .700)], [(.752, .699), (.742, .700), (.730, .688), (.68, .678), (.60, .705), (.50, .78), (.40, .86), (.24, .95)])] + [np.array([(.24, 1.15)])])
+    pg = Polygon(np.c_[-pr[:, 1], pr[:, 0]]); end = plate(pg, .006, .002, 1); C.both('body', 'interior_plastic', end.move((.7525, 0, bow(.755)), Ry(PI / 2)))
     st = bez([(.876, .675), (.872, .672)], 2); [C.add('body', 'interior_stitch', seam([(x, .8835, .705 + dz + bow(x)) for x in X], (0, 1, 0))) for dz in (0, .012)]
     # air slots: one long blade line across the car
     for y in (.806, .813, .820): C.add('body', 'interior_trim', tube([(x, y, .701 + bow(x)) for x in np.linspace(-.70, .70, 30)], 1, 6, sq=(.0010, .006)))

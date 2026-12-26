@@ -202,7 +202,7 @@ def even(V, T, F, tol, step, bend=.30, least=.10, fold=False):
         X_ = []; bd = cKDTree(np.concatenate([w + (np.roll(w, -1, 0) - w) * q for w in W for q in np.linspace(0, 1, 9)[:-1]])); vk = np.concatenate(W)
         for g, k, end in F.folds():
             gv = g(V); far = np.abs(gv) > 3 * k
-            for lv in (-.55 * k, 0., .55 * k):
+            for lv in np.array((-1.1, -.55, 0., .55, 1.1) if fold else (-.55, 0., .55)) * k:
                 I = iso(V, T, gv, lv); I = I[I[:, 2] * end > 1.0] if end else I
                 if len(I) < 8: continue
                 ax = 0 if np.ptp(I[:, 0]) > np.ptp(I[:, 2]) else 2; cells = np.round(I[:, ax] / (step * .62)); keep_ = [np.where(cells == c)[0][np.argmin(np.abs(I[cells == c, ax] - c * step * .62))] for c in np.unique(cells)]; X_.append(I[keep_])
@@ -211,6 +211,7 @@ def even(V, T, F, tol, step, bend=.30, least=.10, fold=False):
             for i, p in enumerate(X_):
                 if not ok or np.linalg.norm(X_[ok] - p, axis=1).min() > min(.020, step * .2): ok.append(i)
             q = f(X_[ok]); d['vertices'] = np.concatenate([d['vertices'], q])
+    if fold: bend = max(bend, .75)  # the rows already follow the fold; more points would only break their order
     r = tr.triangulate(d, f'pq12YYa{area:.7f}')
     for _ in range(2):
         q = r['vertices']; P = np.concatenate([B, lift(q[nb:])]) if len(q) > nb else B; N = unit(grad(F, P)); t = r['triangles']; an = np.arccos(np.clip(np.min([(N[t[:, i]] * N[t[:, (i + 1) % 3]]).sum(1) for i in range(3)], 0), -1, 1)); want = area * np.clip((bend / np.maximum(an, 1e-3)) ** 2, least, 1)
