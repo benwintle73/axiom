@@ -44,6 +44,8 @@ low('generator', 0, -92, 1.3, 2.2, 1.7, 0, { surface: 'metal', id: 'gen' }); for
 
 const ceil = (x, z) => z > 2 ? 3.4 : z > -36 ? 3 : z > -57.9 ? 3.2 : z > -80 ? 3 : 4;
 export const layout = {
+  // two mice in the kitchens, under a wall of appliances that are no longer asleep
+  alive: { wind: [.5, .3], ownWind: true, rats: [{ at: [6.2, -49.4], n: 1, k: .36, r: .5, hole: [7.75, -46.6] }, { at: [-5.6, -39.4], n: 1, k: .36, r: .5, hole: [-7.8, -40.6] }] },
   id: 0, folk: G => import('../../people/cold.js').then(m => m.createColdFolk(G)), name: "St Columb's Hospital, 2027", boxes, doors, covers: coversOf(boxes), ceil, body: { h: .7, speed: .78 },
   bounds: { x0: -9.2, x1: 9.2, z0: -104.2, z1: 22.2 }, start: { p: [3.4, 0, 6.6], yaw: -60 }, navSeeds: [[0, 8], [0, -20], [0, -40], [0, -84]],
   windows: { south: SOUTH, west: WEST, hall: HALL },

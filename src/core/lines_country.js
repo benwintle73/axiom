@@ -4,6 +4,7 @@ export const COUNTRY = {
   // the meadow
   m_out: ['KADE', 'Okoro. I\'m out the other side.', 2.8], m_ask: ['OKORO', 'What does it look like?', 2], m_look: ['KADE', '... It looks like spring.', 1.9], m_deer: ['KADE', 'Elk. I haven\'t seen an elk since I was a boy.', 3.8], m_grass: ['KADE', 'The grass is high. If I stay down in it, they won\'t see me.', 4], m_radio: ['OKORO', 'You\'re breaking up. When you have the map, come home. Kade? Come ho...', 5.4],
   m_arch: ['KADE', 'An Architect. It builds. It\'s never hurt anybody. It isn\'t looking at me at all.', 5.7], m_fence: ['KADE', 'A light fence. Those two pylons hold it up. Break one and it drops.', 5.1], m_mend: ['KADE', 'And there goes the Architect to mend it. Through, before it\'s done.', 4.2],
+  m_mirror: ['KADE', 'There\'s a mirror, up on that hill. Somebody\'s showing me the way round. On the left.', 5.5],
   a_welcome: ['AXIOM', 'Good morning, Doctor Kade. You are the first visitor. Please keep to the paths, if you find any.', 7.4], a_like: ['AXIOM', 'Do you like it?', 1.5],
   // the wood
   w_in: ['KADE', 'Trees. These weren\'t here ten years ago. These weren\'t here one year ago.', 5.1], w_hunt: ['KADE', 'Hunters. Two walking, two asleep. Elk run from a noise. So will they, to see what the elk ran from.', 8.4], w_bus: ['KADE', 'Forty seats. It let the ivy have them.', 3.4],

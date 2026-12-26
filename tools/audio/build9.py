@@ -3,7 +3,7 @@ usage: python build9.py [sheet ...]     (no args = all; -e = new bit rates only)
 import sys, os, json; import build as B, re
 from build import v, one; from score9 import *; from voices9 import *; from machines import sc_fly
 B.OUT = os.environ.get('AUDIO_OUT') or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/audio/c9')); B.TMP = B.TMP + '_c9'; os.makedirs(B.OUT, exist_ok=True); os.makedirs(B.TMP, exist_ok=True)
-SHARE = ['feedback', 'guns', 'handling', 'impacts', 'moves', 'ui', 'pulse', 'sentinel', 'hunter', 'scout']; ALSO = {'c7/': ['snow7'], 'c2/': ['water']}
+SHARE = ['feedback', 'guns', 'handling', 'impacts', 'moves', 'ui', 'pulse', 'sentinel', 'hunter', 'scout']; ALSO = {'c7/': ['snow7', 'north7'], 'c2/': ['water']}
 TONE = dict(near=-18.5, close=-20.5, call=-16.5, door=-19, speaker=-19, a38=-19.5, a53=-19, a54=-19, a99=-20, chest=-19.5, old=-19, open=-19, wire=-20.5, dream=-20); SOFT = {'x_doubt': -20.5, 'x_noth': -20.5, 'v_sleep': -20, 'z_noth': -20.5, 'z_thank': -20.5, 't_hole3': -20, 'x_two': -19.5}
 loud9 = lambda k: SOFT.get(k, TONE[C9.HOW[k]]); W = lambda ks: {'v_' + k: (loud9(k), (lambda k: lambda: [held9(voice9(k), loud9(k))])(k)) for k in ks}; e = lambda f, n, *a: (lambda: [f(*a, i) for i in range(n)]); k_ = lambda f, *k: (lambda: [f(*k)]); loops = lambda q: {k + '~': (t, one(f)) for k, f, t in q}
 # in the order in which they are heard

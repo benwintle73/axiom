@@ -3,7 +3,7 @@ usage: python build11.py [sheet ...]     (no args = all; -e = new bit rates only
 import sys, os, json; import build as B
 from build import v, one; from machines import sc_fly; from score11 import *; from voices11 import *
 B.OUT = os.environ.get('AUDIO_OUT') or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/audio/c11')); B.TMP = B.TMP + '_c11'; os.makedirs(B.OUT, exist_ok=True); os.makedirs(B.TMP, exist_ok=True)
-SHARE = ['feedback', 'guns', 'handling', 'impacts', 'moves', 'ui', 'pulse', 'sentinel', 'hunter', 'scout']; ALSO = {}
+SHARE = ['feedback', 'guns', 'handling', 'impacts', 'moves', 'ui', 'pulse', 'sentinel', 'hunter', 'scout']; ALSO = {'c7/': ['north7']}
 TONE = dict(near=-18.5, close=-20.5, open=-19, room=-19.5, hand=-20, far=-19, speaker=-19, hall=-19, tin=-19.5, dream=-20, unit=-20, lord=-15); SOFT = {'n_oyasumi': -22, 't_ready': -20.5, 'f_all': -20, 'c_ask2': -20}
 loud11 = lambda k: SOFT.get(k, TONE[C11.HOW[k]]); W = lambda ks: {'v_' + k: (loud11(k), (lambda k: lambda: [held9(voice11(k), loud11(k))])(k)) for k in ks}; e = lambda f, n, *a: (lambda: [f(*a, i) for i in range(n)]); k_ = lambda f, *k: (lambda: [f(*k)]); loops = lambda q: {k + '~': (t, one(f)) for k, f, t in q}
 S1 = lambda *q: {k: (t, one(f)) for k, f, t in q}; at = lambda s: [k for k in C11.ALL if k[0] in s]

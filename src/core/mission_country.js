@@ -40,13 +40,13 @@ export class CountryMission extends Mission {
     const F = this.flags, O = this.L.objectives; if (z < 33.5 && !F.out) { F.out = 1; G.events.emit('country:out', {}); this.talk('m_out', 'm_ask', 'm_look'); this.later(3.4, () => { this.obj('Cross the valley, north', O.fence.p, 4); }); this.later(12, () => this.once('m_grass')); }
     if (F.out && (F.oT = (F.oT || 0) + dt) > 24) { this.once('m_radio'); if (F.oT > 34) this.once('a_welcome'); }
     if (z < 14 && !F.sc) { F.sc = 1; this.spawn('m1'); } if (!F.deer && G.herds?.near?.(G.player.pos, 22)) { F.deer = 1; this.once('m_deer'); } if (!F.ar && z < 24) { const m = this.masons().find(e => hyp(e.pos.x - x, e.pos.z - z) < 20); if (m) { F.ar = 1; this.once('m_arch'); } }
-    if (z < -17 && !F.f) { F.f = 1; this.once('m_fence'); this.marks = []; this.pylons(); } if (F.f && !F.dn) { if (this.L.builds.fence.k < .2) { F.dn = 1; this.obj('Get through before it is mended', O.fence.p, 3); this.later(.8, () => this.spawn('fenceUp')); this.later(9, () => { F.dn = 0; if (this.stage === 0 && this.L.builds.fence.k > .5) this.pylons(); }); } }
+    if (z < -17 && !F.f) { F.f = 1; this.once('m_fence'); this.marks = []; this.pylons(); if (G.alive) G.alive.called = true; this.later(7.5, () => { if (this.stage === 0 && !this.G.enemies.country?.alarm && this.L.builds.fence.k > .5) this.once('m_mirror'); }); } if (F.f && !F.dn) { if (this.L.builds.fence.k < .2) { F.dn = 1; this.obj('Get through before it is mended', O.fence.p, 3); this.later(.8, () => this.spawn('fenceUp')); this.later(9, () => { F.dn = 0; if (this.stage === 0 && this.L.builds.fence.k > .5) this.pylons(); }); } }
     if (z < -38.6) this.carry(1);
   }
   pylons() { const b = this.L.builds; this.target = null; this.marks = [b.pylonW, b.pylonE].map(p => ({ p: [p.x, 0, p.z], label: 'Pylon' })); this.G.events.emit('mission:objective', { text: 'Drop the light fence, or find a way round it', p: null, r: 0 }); }
   // ---- 1: the wood
   wood(G) { this.obj('Go north through the wood', this.L.objectives.river.p, 3); this.once('w_in', .8); this.spawn('w0'); this.spawn('w1'); this.later(9, () => this.once('w_hunt')); this.later(20, () => this.once('a_like')); }
-  woodTick(dt, z, x) { const F = this.flags; if (z < -60 && !F.b && hyp(x - 3.4, z + 67) < 12) { F.b = 1; this.once('w_bus'); } if (z < -68 && !F.c) { F.c = 1; this.spawn('w2'); this.later(1, () => this.once('a_river')); } if (z < -89.4) this.carry(2); }
+  woodTick(dt, z, x) { const F = this.flags; if (z < -60 && !F.b && hyp(x - 3.4, z + 67) < 12) { F.b = 1; this.once('w_bus'); } if (z < -68 && !F.c) { F.c = 1; this.G.herds?.scare({ x: -20, z: -80 }, 18); this.still(4.4, () => { this.spawn('w2'); this.later(2.6, () => this.once('a_river')); }, { pos: { x: 2, y: 1, z: -96 } }); } if (z < -89.4) this.carry(2); }
   // ---- 2: the river
   river(G) { this.obj('Find a way over the river', this.L.objectives.river.p, 3); this.spawn('y0'); this.spawn('y1'); this.spawn('y2'); this.flags.arch = 0; this.flags.work = null; if (this.L.builds.bridge.k >= 1) this.bridged(true); }
   riverTick(dt, z, x, G) {
@@ -61,7 +61,7 @@ export class CountryMission extends Mission {
   bridged(quick) { const F = this.flags; if (F.ok) return; F.ok = 1; F.work = null; this.holding = false; if (!quick) this.line('y_done'); this.obj('Cross the river', this.L.objectives.over.p, 2.4); }
   // ---- 3: the plain, under the Titan
   plain(G) {
-    this.titan.go([[66, -116], [38, -117], ...this.L.titan.path], { still: 3 }); this.spawn('p0'); this.spawn('p1'); this.stillN = this.moveN = 0; if (this.told.t_see) this.later(3, () => this.line('t_under')); else this.later(2.4, () => { this.told.t_see = 1; this.talk('t_see', 't_plain', 't_under'); }); this.obj('Wait for it. Then walk under it', null); this.target = null; this.flags.wait = 1;
+    const walk = () => this.titan.go([[66, -116], [38, -117], ...this.L.titan.path], { still: 3 }); if (this.told.t_see || this.tries) walk(); else { this.titan.off(); this.still(4.2, walk, { pos: { x: 52, y: 1, z: -116 }, at: 2.2 }); } this.spawn('p0'); this.spawn('p1'); this.stillN = this.moveN = 0; if (this.told.t_see) this.later(3, () => this.line('t_under')); else this.later(6.6, () => { this.told.t_see = 1; this.talk('t_see', 't_plain', 't_under'); }); this.obj('Wait for it. Then walk under it', null); this.target = null; this.flags.wait = 1;
     this.titan.onStop = () => { if (this.stage === 3) this.titan.go([[66, -116], [38, -117], ...this.L.titan.path], { still: 3 }); else this.titan.off(); };
   }
   plainTick(dt, z, x, G) {

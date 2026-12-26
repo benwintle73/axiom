@@ -11,7 +11,7 @@ export class GardenMission extends Mission {
   CP = [[[113.6, .3, 2.6], 60], [[1.9, 0, 31.4], 4], [[-3.2, 0, -37.4], -18], [[69.4, 0, -27.5], -90], [[70.7, 0, -31], -47], [[78.6, 0, -26.9], -90], [[3.6, 0, -27], 14], [[.5, 0, 3.4], 180], [[5, 0, 83.4], 200], [[3, 0, 88], 20]];
   constructor(G, L) {
     super(G, L); this.marks = []; this.told = {}; this.asked = []; this.saw = {}; this.tell = null; this.pts = [0, 0]; this.moves = []; this.ask = new Ask(G); this.art = () => G.level.art.A; const E = G.events;
-    E.on('old:say', ({ k, pos, enemy }) => { if (this.stage === 8 && !this.talking) this.line(k, [pos.x, pos.y + 1.5, pos.z]); }); E.on('player:death', () => this.ask.close(true)); E.on('enemy:hit', () => { if (this.stage === 8) this.flags.shot = 1; });
+    E.on('old:say', ({ k, pos, enemy }) => { if (this.stage === 8 && !this.talking) this.line(k, [pos.x, pos.y + 1.5, pos.z]); }); E.on('player:death', () => this.ask.close(true)); E.on('war:guns', () => { if (this.stage === 2 && this.st > 14 && !this.busy && !(this.talking > G.time.t) && G.player.pos.x < 50) this.once('s_war', 1.6); }); E.on('enemy:hit', () => { if (this.stage === 8) this.flags.shot = 1; });
   }
   // ---- words
   // the one you follow is where the marker is; without them it is where they would have gone
@@ -81,6 +81,7 @@ export class GardenMission extends Mission {
     const O = this.L.objectives, G = this.G, P = G.player, F = this.flags, see = (p, h, r, c) => { const x = p[0] - P.pos.x, z = p[2] - P.pos.z, d = hyp(x, z); return d < r && -Math.sin(P.yaw) * x - Math.cos(P.yaw) * z > d * c && Math.abs(P.pitch - Math.atan2(h - 1.64, d)) < .5; }; if (this.busy || this.talking) return;
     for (const [k, p, h, r, c] of [['clock', [0, 0, -69], 9.5, 21, .93], ['pegs', [27.6, 0, -33.6], 1.3, 5, .6], ['crib', [-27, 0, -40], 1.1, 5, .75], ['gate', [-3.05, 0, 23], 1.15, 3.2, .8]]) if (!this.saw[k] && see(p, h, r, c)) { F[k] = (F[k] || 0) + dt; if (F[k] > (k === 'clock' ? .9 : .5)) { this.saw[k] = 1; this.talk('w_' + k); if (Object.keys(this.saw).length === 4) this.later(8.5, () => this.once('w_all')); return; } }
     if (this.saw.gate && !this.told.w_out && this.stage < 3) { const v = G.folk.cast.vane; if (v?.here && !v.lead && hyp(v.x - P.pos.x, v.z - P.pos.z) < 3) return void this.talk('w_out', 'w_out2', 'w_out3', 'w_out4'); }
+    if (!this.told.w_bird && F.free > 8 && G.alive?.small?.birds.some(b => b.f.tame && b.st === 'sit' && hyp(b.x - P.pos.x, b.z - P.pos.z) < 1.1)) { F.bird = (F.bird || 0) + dt; if (F.bird > .7) return void this.talk('w_bird'); }
     // they speak if you come close
     for (const [k, who] of [['p_1', 'WOMAN'], ['p_3', 'MAN'], ['p_4', 'CHILD']]) if (!this.told[k] && F.free > 6) { const a = G.folk.voiceNear(who, 2.2); if (a && a.sp < 1.6) { this.one = a; this.talk(k); return; } } const g = G.folk.cast.gordon; if (!this.told.p_2 && g?.here && hyp(g.x - P.pos.x, g.z - P.pos.z) < 2.8) return void this.talk('p_2');
     if (!this.told.m_1 || !this.told.m_2) for (const a of PLAIN) if (hyp(a.x - P.pos.x, a.z - P.pos.z) < 2.6 && F.plain !== a) { F.plain = a; this.aside = [a.x, 1.6, a.z]; return void this.talk(this.told.m_1 ? 'm_2' : 'm_1'); }
@@ -129,7 +130,7 @@ export class GardenMission extends Mission {
   }
   choose(tell) {
     this.tell = tell; const G = this.G; let t; const free = () => { this.stuck = false; this.G.player.frozen = false; this.emit('mic', { on: false }); }, on = w => this.later(w, () => { this.flags.go = 1; this.obj('Go back to the streetcar', [0, 0, -17], 3); });
-    if (tell) { t = this.talk('b_name', .6, 'b_tell', .8, 'b_go'); this.later(t, () => { G.folk.scene('told'); free(); const u = this.talk(3, 'b_bread', .4, 'b_yes', 2.4, 'b_one', 1.4, 'b_right', 1.6, 'b_hon'); on(u); }); }
+    if (tell) { t = this.talk('b_name', .6, 'b_tell', .8, 'b_go'); this.later(t, () => { G.folk.scene('told'); G.alive?.small?.shake({ x: 0, z: -32 }, 30); free(); const u = this.talk(3, 'b_bread', .4, 'b_yes', 2.4, 'b_one', 1.4, 'b_right', 1.6, 'b_hon'); on(u); }); }
     else { t = this.talk('b_not'); this.later(t, () => { G.folk.scene('left'); free(); const u = this.talk(1.4, 'b_not2', 1.6, 'b_other', .8, 'b_no', 1.4, 'b_not3', 1.6, 'b_kept'); on(u); }); }
   }
   // ---- 7: the cloakroom
@@ -147,7 +148,7 @@ export class GardenMission extends Mission {
   goal() { const O = this.L.objectives, i = this.pts[0] ? 1 : 0; if (!(this.pts[0] && this.pts[1])) return this.obj(this.pts[0] || this.pts[1] ? 'Clear the other side' : 'Clear the points', O.points[i].p, 1.7); this.obj(this.told.x_key ? 'Turn the key' : 'Get to the signal box', this.told.x_key ? O.lock.p : O.box.p, 1.4); }
   passTick(dt, z, x) {
     const F = this.flags, G = this.G, A = this.art(), O = this.L.objectives, n = this.pts[0] + this.pts[1], old = G.enemies.old; if (F.off) { if (F.back && z < 101) { this.carry(9); } return; }
-    if (!n) { if (z > 96.5 && !F.a) { F.a = 1; this.talk('x_paint'); } if (z > 102 && !F.b) { F.b = 1; old.wake('s0'); this.later(1.6, () => this.once('x_who')); this.later(4, () => { this.spawn('s1'); this.later(5, () => !this.told.x_line && this.say3('x_line')); }); } if (F.b && !F.c && (z > 120 || this.count('s0', 's1') + this.queue.length === 0 && this.st > 12)) { F.c = 1; this.spawn('s3'); this.goal(); this.later(2, () => this.say3(!this.told.x_line && 'x_line', 'x_ask', 'x_told')); } if (z > 126 && !F.d) { F.d = 1; old.wake('s2'); } }
+    if (!n) { if (z > 96.5 && !F.a) { F.a = 1; this.talk('x_paint'); G.events.emit('still', { t: 4.5, step: false }); } if (z > 102 && !F.b) { F.b = 1; old.wake('s0'); this.later(1.6, () => this.once('x_who')); this.later(4, () => { this.spawn('s1'); this.later(5, () => !this.told.x_line && this.say3('x_line')); }); } if (F.b && !F.c && (z > 120 || this.count('s0', 's1') + this.queue.length === 0 && this.st > 12)) { F.c = 1; this.spawn('s3'); this.goal(); this.later(2, () => this.say3(!this.told.x_line && 'x_line', 'x_ask', 'x_told')); } if (z > 126 && !F.d) { F.d = 1; old.wake('s2'); } }
     for (let i = 0; i < 2; i++) if (!this.pts[i]) { const l = A.levers[i]; if (this.use(dt, O.points[i].p, 1.6, 'Hold E to free the points', 2.4)) { this.pts[i] = 1; F.pull = [i, 0]; this.emit('lever', { n: i, pos: [POINTS[i].x, .9, POINTS[i].z] }); if (n === 0) { this.once('x_free', .6); this.spawn('s4'); old.wake('s2'); this.later(5, () => this.say3('x_nine')); } else { this.spawn('s5'); this.later(1, () => this.say3('x_box', 'x_same')); } this.goal(); G.events.emit('mission:checkpoint', {}); } else if (this.near(O.points[i].p, 1.6) && this.useT > 0) l.rotation.z = .5 + Math.sin(this.useT * 34) * .035; }
     if (F.pull) { const p = F.pull; p[1] = Math.min(1, p[1] + dt * 2.6); A.levers[p[0]].rotation.z = .5 - 1.12 * ss(p[1]); if (p[1] === 1) F.pull = null; }
     if (n === 2) {

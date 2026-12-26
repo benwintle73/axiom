@@ -69,7 +69,7 @@ export class EvolutionMission extends Mission {
       if (z < 40 && !F.lamp) { F.lamp = 1; this.battery(); }
     } else { P.vel.x *= 1; if (Math.hypot(P.vel.x, P.vel.z) > .4 && (F.wt = (F.wt || 0) - dt) <= 0) { F.wt = .62; this.emit('wade', { pos: [P.pos.x, .4, P.pos.z], v: P.speed }); } if ((z < 27 || x < 56) && !F.lamp) { F.lamp = 1; this.battery(); }
       if (F.lamp > 2 && this.use(dt, [GRATING.x, 0, GRATING.z - .4], 1.7, 'Hold E to climb out', .9)) { this.obj('', null); this.cut(() => { G.level.evo.bag?.(false); this.hands(true); this.put([21.8, 0, 8.8], 90); this.later(1, () => this.talk('r_board')); this.later(1.5, () => { this.swing('shopE', 1, .8); this.obj(GOALS.room, [13, 0, 9.2], 1.2); }); F.up = 1; }, 1, 1); } }
-    if (F.lamp === 2 && this.use(dt, [P.pos.x, 0, P.pos.z], 2, GOALS.sock, 1.4)) { F.lamp = 3; this.dead = false; this.emit('battery', { k: 'on' }); this.later(.6, () => this.talk('r_sock')); }
+    if (F.lamp === 2 && this.use(dt, [P.pos.x, 0, P.pos.z], 2, GOALS.sock, 1.4)) { F.lamp = 3; this.dead = false; this.emit('battery', { k: 'on' }); this.later(.6, () => this.talk('r_sock')); if (F.way === 2) { this.later(1.4, () => this.emit('still', { pos: { x: 41, y: .6, z: 21.8 }, t: 4.5, step: false })); this.later(7.2, () => this.once('r_rats')); } }
     if (z < 21.2 && Math.abs(x) < 13.6 && z > -14) { this.CP[1] = this.S.bell ? [[0, 0, 20.4], 0] : [[13, 0, 9.2], 90]; this.carry(1); }
   }
   battery() { const F = this.flags; F.lamp = 1.5; this.emit('battery', { k: 'die' }); this.later(.5, () => { this.dead = true; }); this.later(1.2, () => this.once('r_lamp')); this.later(3.2, () => { F.lamp = 2; this.emit('battery', { k: 'swap' }); }); }

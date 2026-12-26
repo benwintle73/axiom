@@ -54,14 +54,17 @@ export class RoadMission extends Mission {
   leavingTick(dt, z, x, G) {
     const F = this.flags, O = this.L.objectives, R = G.road; if (this.st > 9) this.once('l_flat'); if (!R.yard && !F.out) { F.out = 1; R.want = 17; } if (z > -19.5) this.once('l_pip'); if (z > -14.5) this.once('l_teo', .6);
     if (!F.shells && z > -10.4 && z < -6) { F.shells = 1; this.shells(); this.talk('l_ilse', 'l_kade', 'l_sing'); this.later(5, () => this.obj('Wake the Sentinel in the clamp', O.clamp.p, 0)); } if (z > -2.4 && !F.cl) { F.cl = 1; this.talk('l_tin', 'l_clamp'); this.obj('Hold F to turn it', [.85, 0, 2], 0); G.hack.long = 99999; G.hack.charge = 1; }
-    if (F.tin && z > 10) G.level.weather.want = 1; if (F.tin && !F.wen && z > 25.6) { F.wen = 1; this.target = null; this.obj('', null); const t = this.talk('l_wen', 'l_rain', 'l_see', 'l_no'); this.later(t - 5.2, () => { for (const s of [1, -1]) this.machine('hunter', 'pace', { side: s, z: 60, dz: 5, hold: true, squad: 'first' }); }); this.later(t + .4, () => this.carry(1)); }
+    if (F.tin && !F.farm && z > 6.6 && z < 9.6) { F.farm = 1; G.level.life.farm(); }
+    if (F.tin && z > 10) G.level.weather.want = 1; if (F.farm) { const L = G.level.life; if (L.lit > .5 && L.farmZ > z - 122) this.once('l_farm'); if (L.lit < .1 && this.told.l_farm) this.once('l_farm2', .9); }
+    if (F.tin && !F.wen && !F.elk && z > 25.6 && (!F.farm || G.level.life.farmZ > z + 24)) { F.elk = 1; F.elkT = 0; this.target = null; this.obj('', null); G.level.life.elk(); this.once('l_elk', 1.3); this.once('l_elk2', 5.4); }
+    if (F.elk && !F.wen && (F.elkT += dt) > 8.4) { F.wen = 1; this.target = null; this.obj('', null); const t = this.talk('l_wen', 'l_rain', 'l_see', 'l_no'); this.later(t - 5.2, () => { for (const s of [1, -1]) this.machine('hunter', 'pace', { side: s, z: 60, dz: 5, hold: true, squad: 'first' }); }); this.later(t + .4, () => this.carry(1)); }
   }
   // ---- 1: they run beside the train
   riders(G) { G.level.weather.want = 1; this.obj('Keep them off the train', null); for (const e of G.enemies.list) if (e.ride) e.ride.hold = false; if (!this.told.r_run) this.talk('r_run', 'r_jump'); this.told.r_run = 1; if (!this.count()) this.later(1.5, () => this.pack(2)); this.flags.w = 1; this.flags.t = 0; }
   ridersTick(dt, z, x, G) {
     const F = this.flags; F.t += dt; if (this.timers.some(q => q.spawn)) return; const n = this.count(); if (F.t < 5 || n) return; F.t = 0; F.w++; if (F.w === 2) { this.pack(3); this.later(6, () => this.once('a_run')); }
     else if (F.w === 3) { this.line('r_bridge'); this.over = G.level.pass('over', 15 + G.road.v * 3.6, 8); this.over.userData.done = false; const at = [[-.6, -24.4], [.9, 8.6]]; this.later(3.4, () => { at.forEach((p, i) => this.machine('sentinel', 'fall', { at: p, yaw: i ? 0 : Math.PI })); }); this.later(5.2, () => this.once('r_drop')); }
-    else if (F.w === 4) { this.once('r_ammo'); this.obj('Shells from Ilse, or hold on here', this.L.objectives.ilse.p, 2); this.later(9, () => { this.obj('Keep them off the train', null); this.pack(4); this.later(3, () => { for (const s of [1, -1]) this.spawnFly(s); }); }); F.t = -10; }
+    else if (F.w === 4) { this.once('r_ammo'); G.level.life.field(); this.once('r_field', 5.6); this.obj('Shells from Ilse, or hold on here', this.L.objectives.ilse.p, 2); this.later(9, () => { this.obj('Keep them off the train', null); this.pack(4); this.later(3, () => { for (const s of [1, -1]) this.spawnFly(s); }); }); F.t = -10; }
     else if (F.w === 5) { this.once('r_song'); if (G.folk) G.folk.song = 1; this.obj('', null); this.later(7, () => this.carry(2)); F.t = -99; }
   }
   spawnFly(s) { const p = this.G.player.pos; this.G.enemies.spawn(this.shape({ kind: 'scout', pos: [s * 8, 0, p.z - 22], yaw: 0, squad: 'fly', mode: 'alert' })); }
@@ -80,7 +83,7 @@ export class RoadMission extends Mission {
   }
   darkTick(dt, z, x, G) {
     const F = this.flags, T = this.titan, R = G.road; if (F.lamp === 1 && this.use(dt, [1.3, 0, 2.7], 1.7, 'Hold E to put out the lamp', 1.1)) { F.lamp = 2; R.keep.delete('clampW'); G.events.emit('road:lamp', { p: [1.55, 2.6, 2.75] }); this.once('d_one'); this.obj('Put out the lamp at the very back', [.9, 0, 36.0], 1.8); this.later(2, () => { T.send(-.4, 10, 3.4); this.once('d_over', 5); }); this.later(16, () => T.send(-.4, 27, 1.6)); }
-    if (F.lamp === 2 && this.use(dt, [1.0, 0, 36.0], 1.8, 'Hold E to put out the lamp', 1.1)) { F.lamp = 3; R.keep.delete('eEnd'); G.events.emit('road:lamp', { p: [1.0, 2.5, 35.95] }); this.line('d_two'); this.obj('Stay still', null); this.target = null; T.send(7, 52, 6); this.later(3.4, () => this.once('d_child')); this.later(6.4, () => this.once('d_child2')); this.later(8.6, () => { T.deaf = true; this.line('d_go'); }); this.later(11, () => { const p = G.player; p.safeT = G.time.t + 4; G.events.emit('road:bolt', { x: 20, z: 60, k: 1.5 }); T.strikeAt(0, 25.2, () => { G.events.emit('road:hitch', {}); this.later(.9, () => this.carry(4)); }); }); }
+    if (F.lamp === 2 && this.use(dt, [1.0, 0, 36.0], 1.8, 'Hold E to put out the lamp', 1.1)) { F.lamp = 3; R.keep.delete('eEnd'); G.events.emit('road:lamp', { p: [1.0, 2.5, 35.95] }); this.line('d_two'); this.obj('Stay still', null); this.target = null; this.later(5.4, () => G.events.emit('still', { t: 5.2, step: false })); T.send(7, 52, 6); this.later(3.4, () => this.once('d_child')); this.later(6.4, () => this.once('d_child2')); this.later(8.6, () => { T.deaf = true; this.line('d_go'); }); this.later(11, () => { const p = G.player; p.safeT = G.time.t + 4; G.events.emit('road:bolt', { x: 20, z: 60, k: 1.5 }); T.strikeAt(0, 25.2, () => { G.events.emit('road:hitch', {}); this.later(.9, () => this.carry(4)); }); }); }
   }
   // ---- 4: the last trailer
   last(G) {

@@ -7,12 +7,12 @@ import { createSky, makeNoise } from './sky.js';
 import { createFixtures } from './fixtures.js';
 import { createReflection } from './reflect.js';
 import { createPost } from './post.js';
-import { createZones } from './zones.js';
+import { createZones } from './zones.js'; import { dress } from './looks.js';
 import { hazeDawn, dawnUniforms, createDawnSky, createBeacons, createLamps, HOMES } from './dawn.js';
 import { createWater, LOW_WATER } from './water.js';
 import { Governor, TIERS } from './quality.js';
 // Frame: zone looks -> dynamic shadow tiles -> floor mirror (polished floors indoors) -> world (HDR, MSAA) -> fog light + AO -> viewmodel -> bloom -> grade. See docs/ENGINE_RENDER.md.
-export async function createLighting(G) {
+export async function createLighting(G) { dress(G.chapter);
   const { renderer: R, scene, viewScene, layout } = G, grids = gridsOf(layout); R.toneMapping = THREE.NoToneMapping; R.shadowMap.enabled = false; R.info.autoReset = false; R.setPixelRatio(1); R.setClearColor(0x000000, 0);
   const U = createUniforms(); grids.soft = !G.mobile; const dawn = dawnOf(layout), haze = dawn && hazeDawn(keyDir(dawn.key)); if (dawn) dawnUniforms(U); const M = metroOf(layout) ? await import('./metro.js') : null; if (M) M.metroUniforms(U); const Y = dayOf(layout) ? await import('./day.js') : null; if (Y) Y.dayUniforms(U, layout); const X = stormOf(layout) ? await import('./storm.js') : null; if (X) X.stormUniforms(U); const W = snowOf(layout) ? await import('./snow.js') : null; if (W) W.snowUniforms(U); const V8 = gardenOf(layout) ? await import('./garden.js') : null; if (V8) V8.gardenUniforms(U); const E = W ? W.snowEdits(layout) : V8 ? V8.gardenEdits(layout) : M?.edits || Y?.edits || X?.edits; const adopt = haze ? installHook(U, grids, haze, layout) : installHook(U, grids, null, null, E); U.uNoise.value = makeNoise(); scene.fog = new THREE.FogExp2(0x4a4652, .006); scene.background = null; viewScene.background = null; { const k = keyDir(keyOf(layout)), h = Math.hypot(k[0], k[2]); U.uKeyD.value.fromArray(k); U.uHzK.value.x = k[0] / h; U.uHzK.value.y = k[2] / h; }
   // everything the level built is static world; the floor is the only thing that can mirror or hold water

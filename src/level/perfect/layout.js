@@ -54,6 +54,7 @@ export const layout = { unarmed: true,
   zoneAt: (x, z) => x > 80 ? 'seventh' : z > 28 ? 'ferrers' : 'elms', envLit: ['ferrers', 'seventh'], env: { elms: [9, 2.2, -6], ferrers: [0, 1.8, 34], seventh: [124.6, 1.6, -3] }, roofs: ROOMS, roomAt, eyes: () => 1,
   regions: ['eve', 'night', 'home', 'wall', 'bar', 'dusk', 'street', 'red', 'call'].map(S), lit: ['ferrers', 'seventh'], power: { ferrers: 'eve', seventh: 'home' }, wet: {},
   snow: { zone: 'elms', hours: perfectHours, town: null, edge: 200, rooms: ['ferrers', 'seventh'], inner: 'float swIn(vec3 p){ return max(step(28., p.z), step(80., p.x)); }' }, menuCam: [6, 2.2, -40, 165], lights: L,
+  alive: { wind: [.4, .3], ownWind: true, pigeons: [{ at: [-10.6, -29.5], r: 1.6, n: 9, calm: true, bold: .6, over: [-30, 30, 10] }, { at: [10.8, 5.2], r: 1.5, n: 7, calm: true, bold: .6, over: [30, 30, -20] }] }, // the same birds as in chapter 1, a day earlier, with nothing the matter
   objectives: { cross: { p: [8.6, 0, CROSS - CURB - 1.4], r: 1.9 }, over: { p: [8.6, 0, CROSS + CURB + 1.4], r: 1.9 }, door: { p: [-3.4, 0, 27.2], r: 1.8 }, lift: { p: [0, 0, 43.1], r: 1 }, bench: { p: [120.7, 0, -3.4], r: 1.5 }, photo: { p: [120.7, 0, -5.4], r: 1.3 }, clock: { p: [120.7, 0, -2.2], r: 1.3 }, chair: { p: [126.2, 0, -3.4], r: 1.6 }, bar: { p: [129.2, 0, -3.4], r: 1.9 }, sink: { p: [121.8, 0, .3], r: 1.4 }, bed: { p: [127.6, 0, -4.4], r: 1.6 }, signal: { p: [-3.2, 0, 33.4], r: 2 } },
   speakers: { cab: [0, 2.7, 43.1], wall: [SCREEN.x, SCREEN.y, SCREEN.z], shop: [15.4, 1.6, -36] }, squads: {}, caches: [],
 };

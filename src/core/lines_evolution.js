@@ -11,7 +11,7 @@ export const EVOLUTION = {
   // if it is not
   r_noted: ['KADE', 'I\'d like it noted that I did think about the bell.', 3.9], r_bag: ['KADE', 'Coat in the bag, bag on the head. Nobody\'s looking.', 4.3],
   // both ways: the light goes
-  r_lamp: ['KADE', 'There goes the flashlight.', 2], r_sock: ['KADE', 'Left sock. I\'ve kept a spare in there since I was eight.', 4.4], r_board: ['KADE', 'Floorboards. Who puts floorboards under a glacier?', 3.4],
+  r_rats: ['KADE', 'Rats. All of them going out. I\'m the only thing going in.', 3.9], r_lamp: ['KADE', 'There goes the flashlight.', 2], r_sock: ['KADE', 'Left sock. I\'ve kept a spare in there since I was eight.', 4.4], r_board: ['KADE', 'Floorboards. Who puts floorboards under a glacier?', 3.4],
   // 2038
   w_room: ['KADE', 'I know this room. I was in it when they switched the thing on. It\'s carried it here, boards and all.', 7.3], w_cake: ['KADE', 'There was cake. I had a corner piece.', 3.2], w_card: ['KADE', '"Will you look after us?" A girl with braids read that out. First thing anyone ever asked it.', 7.1],
   e1_may: ['AXIOM, 2038', 'Good morning. I have thought of a small improvement. May I begin?', 5.7], e1_wait: ['AXIOM, 2038', 'I will wait.', 1.9], e1_yes: ['AXIOM, 2038', 'Thank you. It should be ready by Thursday.', 4.2],

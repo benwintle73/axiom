@@ -7,7 +7,7 @@ const DEEP = 1.0, STAND = .52, CLOTH = .13, LOOK = 0, DUCK = [1, 8], WALK = [8, 
 const unzip = async b => { const h = new Uint8Array(b, 0, 2); return h[0] === 0x1f && h[1] === 0x8b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; };
 // ---- the flip books. Light is painted on: a lamp behind and above, the cold street in front
 const TONE = { woman: [.92, .80, .78], man: [.72, .78, .88], old: [.86, .84, .78], child: [.55, .78, 1.05] };
-async function people(G) {
+export async function people(G) {
   const raw = await unzip(await (await fetch(G.assetBase + 'models/homes.bin')).arrayBuffer()), u8 = new Uint8Array(raw), hl = new DataView(raw).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(u8.subarray(4, 4 + hl))), b0 = 4 + hl, out = {};
   const back = (o, n, k, sum) => { const L = n * k; for (let c = 0; c < k; c++) { let x = 0; for (let i = 0; i < n; i++) { const q = b0 + o + c * n + i, z = u8[q] | u8[q + L] << 8; x = (x + ((z >>> 1) ^ -(z & 1))) << 16 >> 16; sum[i * k + c] += x; } } return sum; };
   for (const p of head.people) {

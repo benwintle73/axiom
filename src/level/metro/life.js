@@ -21,11 +21,14 @@ export function createLife(G, { Z, root, K, M, X, rec }) {
   E.on('craft:made', ({ id }) => { if (tools[id]) tools[id].t = 0; }); E.on('post:build', ({ pad, quiet }) => { const d = pads[pad.id]; if (d) { d.broke = null; d.up = quiet ? 1 : 0; d.h = 0; } }); E.on('post:break', ({ pad }) => { const d = pads[pad.id]; if (d) d.broke = pad.kind === 'bar' ? 'bar' : 'post'; }); E.on('post:hit', ({ pad }) => { const d = pads[pad.id]; if (d) d.hit = 1; });
   E.on('mission:stage', ({ stage: i }) => { if (i < 3) { setHome(0); count = names = 9; at = 3 + 17 / 60; goal = null; run = false; } else { homeTo = 1; if (G.mission.jump) home = 1; count = Math.max(i > 3 ? 27 : 14, i > 3 ? count : 0); names = i > 3 ? count : Math.min(names, count); if (!run) { run = true; goal = 18.7; if (G.mission.jump) at = goal; } } for (const k in pads) pads[k].broke = null; });
   const near = (x, z, r) => { const k = G.camera.position; return (k.x - x) ** 2 + (k.z - z) ** 2 < r * r; };
+  // nine people behind blankets, one candle: they put it out when somebody comes, and light it again when it has been quiet for a while
+  const BOX = { x: -5, y: 2, z: -61.4 }, C = U.mtCand.value; let hush = 0, noise = 0; E.on('weapon:fire', () => { noise = 1; });
+  function candle(dt, t, cam) { const d = Math.hypot(cam.x - BOX.x, cam.z - BOX.z); let fear = d < 8.5 && (G.power?.v.hall || 0) < .5 || noise > 0 && d < 45; noise = 0; if (!fear) for (const e of G.enemies?.list || []) if (e.alive && Math.hypot(e.pos.x - BOX.x, e.pos.z - BOX.z) < 11) fear = true; if (fear) { if (hush <= 0 && C.x > .5 && d < 30) E.emit('home:shut', { pos: BOX, who: 'old' }); hush = 6; } else hush -= dt; C.x += ((hush > 0 ? 0 : 1) - C.x) * Math.min(1, dt * (hush > 0 ? 16 : 1.6)); C.y = 1.5 + 1.6 * Math.sin(t * .19) + .5 * Math.sin(t * .47); }
   function update(dt) {
     if (!P && G.posts) link(); const v = G.power?.v || zero, t = G.time?.t ?? performance.now() / 1000, cam = G.camera.position; U.mtPw.value.set(v.hall || 0, v.A || 0, v.B || 0, v.C || 0);
     home += Math.sign(homeTo - home) * Math.min(Math.abs(homeTo - home), dt / 3.5); U.mtHome.value = ss(home);
     for (const y of [cache, drop]) y.n = 0; for (const k of G.craft?.caches || []) if (!k.got && near(k.x, k.z, 34)) cache.put(k.x, 0, k.z, k.i * 2.4); cache.end(); for (const d of G.craft?.drops || []) if (d.t > .5 && near(d.x, d.z, 30)) { const k = cl((d.t - .5) / .3); drop.put(d.x, .02 + .25 * Math.sin(k * Math.PI), d.z, d.x * 5, 0, 0, .4 + .6 * k); } drop.end();
-    if (cam.z > -3) return;
+    if (cam.z > -3) return; if (home < 1) candle(dt, t, cam);
     // clock: stopped at the minute the power went. With the hall it runs up to the hour and goes on
     if (run) { if (goal !== null) { const d = goal - at; at += Math.max(dt * .15, d * (1 - Math.exp(-dt * 1.3))); if (d < .004) { at = goal; goal = null; } } else at += dt / 3600; } U.mtClock.value = at;
     if (kade > 0 && (kade -= dt) <= 0) count = Math.max(count, 27); if (names < count) names = Math.min(count, names + dt * (count > 30 ? 5 : names < 14 ? 3 : 2.2)); U.mtNames.value = names;

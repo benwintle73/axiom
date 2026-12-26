@@ -63,16 +63,17 @@ export async function buildVerge(G, zone, M, F, P) { // F: flora materials, P: m
   // ---- what comes down the road once
   const passing = [], bin = {};
   const model = n => { const g = new THREE.Group(); for (const part of n) { const [name, x, y0, z, yaw = 0, o = {}] = part, K = new Merger((c, m) => c); K.put(P[name], mat4(x, y0, z, yaw), 'p', o); K.build(M, () => g); } g.traverse(o => { if (o.isMesh) o.userData.swStatic = false; }); return g; };
+  const gone = (a, z) => { for (const g of passing) { const c = g.userData.clear; if (c && a.fx > c[0] && a.fx < c[1] && z - g.position.z > c[2] && z - g.position.z < c[3]) return true; } return false; }; // nothing grows where a house stands
   const api = {
     root, land: segs.flatMap(s => s.lands), road: segs.flatMap(s => [s.road, s.ls]), trees, tex, rockM,
     // parts: [[model, x, y, z, yaw, merge options]…]; ahead: metres in front of the train's middle. It leaves by itself behind the tail. Returns the group: position.z is where it is now
-    pass(name, parts, ahead = 230, len = 0) { const key = name; let g = bin[key]; if (!g) { g = bin[key] = model(parts); g.name = 'pass_' + name; root.add(g); g.updateMatrixWorld(true); } g.position.z = -ahead; g.visible = true; g.userData.len = len; if (!passing.includes(g)) passing.push(g); return g; },
+    pass(name, parts, ahead = 230, len = 0) { const key = name; let g = bin[key]; if (!g) { g = bin[key] = model(parts); g.name = 'pass_' + name; if (name === 'farm' || name === 'field') g.position.x = -400; root.add(g); g.updateMatrixWorld(true); } g.position.z = -ahead; g.visible = true; g.userData.len = len; if (!passing.includes(g)) passing.push(g); return g; },
     clear() { for (const g of passing) { g.visible = false; } passing.length = 0; }, passing,
     ready(parts) { for (const [n, p] of Object.entries(parts)) { const g = this.pass(n, p); g.visible = false; } passing.length = 0; }, // built while loading, so that nothing is made on the road
     update(dt) {
       const s = R.s, u = ((s % L) + L) % L, n = Math.floor(s / L); segs.forEach((q, k) => { const z = (k - 1) * L + u - L / 2; q.g.position.z = z; q.off.value = (k - n) * L; q.herbs.visible = !(R.yard && z > -340); });
       lineG.position.z = ((s % 48) + 48) % 48; lineG.visible = !R.yard; const yz = s - 268;
-      for (const a of all) { let z = (a.z0 + s) % LT; z -= LT / 2; const hide = R.yard && a.fx < 30 && a.fx > -14 && z > yz && z < s + 130, b = Math.max(0, Math.abs(z) - 50), x = R.bend * b * b; a.m.elements[14] = z; a.z = z + a.cz; a.x = a.x0 + x; a.on = !hide; a.rr ??= a.r; a.r = hide ? -1e6 : a.rr; }
+      for (const a of all) { let z = (a.z0 + s) % LT; z -= LT / 2; const hide = R.yard && a.fx < 30 && a.fx > -14 && z > yz && z < s + 130 || gone(a, z), b = Math.max(0, Math.abs(z) - 50), x = R.bend * b * b; a.m.elements[14] = z; a.z = z + a.cz; a.x = a.x0 + x; a.on = !hide; a.rr ??= a.r; a.r = hide ? -1e6 : a.rr; }
       trees.update(true); for (let i = passing.length; i--;) { const g = passing[i]; g.position.z += R.v * dt; if (g.position.z - g.userData.len > 175) { g.visible = false; passing.splice(i, 1); } }
     },
   };

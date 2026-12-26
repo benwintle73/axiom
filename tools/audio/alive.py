@@ -64,6 +64,8 @@ if __name__ == '__main__' and sys.argv[1] == 'build':
             at += r.uniform(.18, .5)
         w = np.stack([conv(y, space('avenue', 50 + i))[:n].mean(1), conv(y, space('plaza', 51 + i))[:n].mean(1)], 1); return finish(norm(clip(norm(lp(st(y) * .5 + w * .9, 1500, 1) if False else st(lp(y, 1500, 1)) * .5 + w * .9, 1.2))), .8) * .92
     def powerfar(i): r = rng('powerfar', i); n = N(3.); y = body(n, r, 47, .2) * 2.2 + lp(noise(n, r), 300, 2) * env(n, .01, .3) * 3 + sat(sweep(n, 120, 34, .8) * env(n, .01, .8), 2) * .5; w = conv(y, space('avenue', 56 + i))[:n]; return finish(norm(st(y) * .5 + w * .9), 1.) * .9
+    def above(i): # a shell on the street, heard from the tunnel under it: the blow comes through the ground, then the tiles tick and grit runs down
+        r = rng('above', i); n = N(4.); y = body(n, r, 36, .24) * 3 + body(n, r, 58, .10, .02) * 1.4 + lp(noise(n, r), 170, 2) * env(n, .012, .4) * 4 + sat(sweep(n, 70, 26, .9) * env(n, .015, .5), 2) * .7; g = grains(n, 44, r, .35, 1.5, (1400, 6200), .002, .02); w = conv(lp(y, 420, 1) + g * .5, space('metro', 97 + i))[:n]; return finish(norm(st(lp(y, 300, 2)) * .7 + w * 1.2 + st(g) * .16), 1.) * .92
     def lampdie(i): # a tube that cannot hold its arc: mains hum, stutter, tick of the starter
         r = rng('lampdie', i); n = N(1.3); t = T(n); g = np.zeros(n); at = 0
         while at < 1.1: d = r.uniform(.015, .09); g[N(at):N(at + d)] = r.uniform(.5, 1); at += d + r.uniform(.02, .16)
@@ -72,4 +74,4 @@ if __name__ == '__main__' and sys.argv[1] == 'build':
         return out(y, i, .85, .14, 'hall')
     B.OUT = os.path.abspath(OUT); os.makedirs(B.OUT, exist_ok=True); B.SHEETS.clear(); v = lambda f, k: (lambda: [f(i) for i in range(k)])
     B.SHEETS['life'] = (1, 72, 36, {**{'lf_' + k: (-20, (lambda k: lambda: [said(k)])(k)) for k in SAID}, 'lf_curtain': (-24, v(curtain, 3)), 'lf_switch': (-28, v(switch, 2)), 'lf_heave': (-18, v(heave, 3)), 'lf_slip': (-15, v(slip, 3)), 'lf_scan': (-27, v(scan, 2)), 'lf_farstep': (-19, v(farstep, 2)), 'lf_rats': (-27, v(rats, 3)), 'lf_pigeons': (-20, v(pigeons, 2)), 'lf_rattle': (-23, v(rattle, 3)), 'lf_flap': (-25, v(flap, 3)), 'lf_creak': (-28, v(creak, 3)), 'lf_lamp': (-26, v(lampdie, 3))})
-    B.SHEETS['lifewide'] = (2, 48, 24, {'lf_gunfar': (-25, v(gunfar, 4)), 'lf_powerfar': (-22, v(powerfar, 2))}); B.build(sys.argv[2:] or list(B.SHEETS))
+    B.SHEETS['lifewide'] = (2, 48, 24, {'lf_gunfar': (-25, v(gunfar, 4)), 'lf_powerfar': (-22, v(powerfar, 2)), 'lf_above': (-21, v(above, 3))}); B.build(sys.argv[2:] or list(B.SHEETS))

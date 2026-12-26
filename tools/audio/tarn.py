@@ -144,3 +144,22 @@ def shut7(i=0): r = rng('shut7'); n = N(1.9); return fin7(body(n, r, 66, .09) * 
 def sniff7(i=0): r = rng('sniff7'); n = N(2.6); t = T(n); y = sum(bp(noise(n, r), 700, 3200, 1) * np.exp(-((t - a) / .16) ** 2) * g for a, g in ((.35, .7), (1.05, 1.))) + servo(n, r, 210, .1, 1.5, .4, .4) * .16; return fin7(y, .08, fade=.4)
 def note7(i): r = rng('note7', i); n = N(2.8); y = sum(chime(n, m, a, .34, -.02) * g for a, m, g in (((0, 67, 1), (.24, 75, .7)), ((0, 67, .8), (.2, 74, .8)), ((0, 74, .8), (.3, 72, .6)), ((0, 60, .7), (.34, 67, .8)))[i]); return fin7(y, .1, fade=.6)      # it is pleased, it wonders, it is sorry, it says yes
 def tail7(gun, kind, i=0): src = (carbine if gun == 'c' else shotgun)(i); L = dict(moor=2.6, house=1.1, vault=2.2, hut=.8)[kind] * (1.1 if gun == 's' else 1); n = N(L); y = pad(conv(pad(src, n), room7(kind, 7 + i)), n); y = hp(shelf(y, 170, -2, False), 70) * np.minimum(1, T(n) / .010)[:, None]; return finish(norm(comp(y, -20, 2, .004, .2), .8), L * .4)
+
+# ---------------------------------------------------------------- what else is alive up there
+def raven_say(i): return fin7(lp(bird4('raven', i), 4200, 1), .10, 'moor', fade=.3)
+def raven_up(i):
+    """one or two big birds go up off a machine: a claw on metal, wings you can count, slower and further away, and a word about it"""
+    r = rng('raven_up', i); n = N(3.4); y = np.zeros(n); y += modal(n, [1480, 2350, 3900], [.02, .014, .008], [1, .6, .4], r, .02, .001) * .25
+    for b in range(2):
+        at = .05 + b * r.uniform(.18, .32); per = r.uniform(.215, .235); g = (1, .6)[b]
+        for k in range(12):
+            m = N(.15); q = N(at + k * per); u = np.arange(m) / m; w = (bp(noise(m, r), 160, 1500, 1) * np.sin(np.pi * u) ** 1.6 * 1.4 + bp(noise(m, r), 1400, 4200, 1) * np.exp(-((u - .62) / .16) ** 2) * .55); (q + m < n) and y.__setitem__(slice(q, q + m), y[q:q + m] + w * g * np.exp(-k * per / 1.1)); per *= 1.012
+    c = lp(bird4('raven', i), 3800, 1); a = N((.55, 1.05, .8)[i % 3]); m = min(len(c), n - a); y[a:a + m] += c[:m] * .42 / (np.abs(c).max() + 1e-9) * np.abs(y).max(); return fin7(y, .12, 'moor', fade=.5)
+def mouse7(i=0):
+    r = rng('mouse7'); n = N(1.5); y = np.zeros(n); at = .02
+    while at < 1.1: y += modal(n, [r.uniform(2600, 5200), 7100], [.004, .003], [1, .5], r, at, .0004) * (1 - at) * r.uniform(.3, 1); at += r.uniform(.022, .05) + (.12 if .30 < at < .36 else 0)
+    return fin7(y, .16, 'house')
+def rag7(i):
+    r = rng('rag7', i); n = N(1.8); y = np.zeros(n); at = .05
+    while at < 1.4: m = N(r.uniform(.03, .07)); q = N(at); y[q:q + m] += bp(noise(m, r), 700, 4200, 1) * np.hanning(m) * r.uniform(.3, 1); at += r.uniform(.05, .13)
+    return fin7(y, .05, 'moor', fade=.3)

@@ -3,7 +3,7 @@ usage: python build10.py [sheet ...]     (no args = all; -e = new bit rates only
 import sys, os, json; import build as B
 from build import v, one; from machines import sc_fly; from score10 import *; from voices10 import *
 B.OUT = os.environ.get('AUDIO_OUT') or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/audio/c10')); B.TMP = B.TMP + '_c10'; os.makedirs(B.OUT, exist_ok=True); os.makedirs(B.TMP, exist_ok=True)
-SHARE = ['feedback', 'guns', 'handling', 'impacts', 'moves', 'ui', 'pulse', 'sentinel', 'hunter', 'scout']; ALSO = {'c7/': ['snow7'], 'c2/': ['water']}
+SHARE = ['feedback', 'guns', 'handling', 'impacts', 'moves', 'ui', 'pulse', 'sentinel', 'hunter', 'scout']; ALSO = {'c7/': ['snow7', 'north7'], 'c2/': ['water']}
 TONE = dict(near=-18.5, close=-20.5, snow=-19, room=-19, grate=-19, post=-19, hall=-18.5, wall=-19, hand=-20, tin=-19.5, dream=-20); SOFT = {'e_cant': -18.5, 't_not': -20.5, 'c_warm': -20, 'c_dead2': -20, 'b_take': -20}
 loud10 = lambda k: SOFT.get(k, TONE[C10.HOW[k]]); W = lambda ks: {'v_' + k: (loud10(k), (lambda k: lambda: [held9(voice10(k), loud10(k))])(k)) for k in ks}; e = lambda f, n, *a: (lambda: [f(*a, i) for i in range(n)]); k_ = lambda f, *k: (lambda: [f(*k)]); loops = lambda q: {k + '~': (t, one(f)) for k, f, t in q}
 S1 = lambda *q: {k: (t, one(f)) for k, f, t in q}; at = lambda s: [k for k in C10.L if k[0] in s]

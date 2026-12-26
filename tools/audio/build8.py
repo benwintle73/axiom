@@ -3,7 +3,7 @@ usage: python build8.py [sheet ...]     (no args = all; -e = new bit rates only)
 import sys, os, json; import build as B
 from build import v, one; from machines import sc_fly; from score8 import *; from voices8 import *
 B.OUT = os.environ.get('AUDIO_OUT') or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/audio/c8')); B.TMP = B.TMP + '_c8'; os.makedirs(B.OUT, exist_ok=True); os.makedirs(B.TMP, exist_ok=True)
-SHARE = ['feedback', 'guns', 'handling', 'impacts', 'moves', 'ui', 'pulse', 'sentinel', 'hunter', 'scout']; ALSO = {'c7/': ['snow7']}
+SHARE = ['feedback', 'guns', 'handling', 'impacts', 'moves', 'ui', 'pulse', 'sentinel', 'hunter', 'scout']; ALSO = {'c7/': ['snow7', 'north7']}
 TONE = dict(near=-18.5, room=-19.5, speaker=-19, tram=-20, old=-19, open=-19, stage=-18, letter=-19); SOFT = {'m_1': -22, 'm_2': -22, 'c_tick': -21}
 W = lambda ks: {'v_' + k: (SOFT.get(k, TONE[C8.HOW[k]]), (lambda k: lambda: [voice8(k)])(k)) for k in ks}; pick = lambda s: [k for k in C8.L if k[0] in s]; e = lambda f, n, *a: (lambda: [f(*a, i) for i in range(n)]); k_ = lambda f, k: (lambda: [f(k)]); loops = lambda q: {k + '~': (t, one(f)) for k, f, t in q}
 K = pick('ka'); QA = [k for k in C8.L if k[:2] in ('a_', 'q_', 'f_', 'u_') or k in ('k_many', 'k_not', 'k_tonight')]; EARLY = [k for k in C8.L if k[0] in 'otvkwpms' and k not in QA]; LATE = [k for k in C8.L if k[0] in 'gbcxz']

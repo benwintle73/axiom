@@ -45,6 +45,8 @@ export const signal = {
   life(A, dt) {
     if (A.story || A.hush < .5) return; const R = A.room, st = A.G.mission?.stage ?? 0, amb = { bus: 'ambience', vary: .08, occ: false, send: .2 }; if (R.moor > .6 && st < 6 && A.every('shed', dt, 26, 60)) A.play('shed7', { ...amb, pos: A.around(12, 30, 2), ref: 9, max: 60, gain: .5 });
     if (R.house > .6 && st !== 8 && A.every('board', dt, 13, 34)) A.play('groan3', { ...amb, pos: A.around(4, 10, 2.6), ref: 3, max: 24, gain: .13, lp: 1400, send: .5 }); if (R.vault > .6 && A.every('glass', dt, 6, 16)) A.play('sk_tick', { ...amb, pos: A.around(8, 18, 1.4), ref: 4, max: 30, gain: .16, rate: 1.3, hrtf: true, send: .6 });
+    { const B = R.moor > .6 && A.G.alive?.small?.birds, e = A.G.player.pos; if (B && (A.G.snow?.white || 0) < .5 && A.every('raven', dt, 22, 50)) { let n = null, nd = 38; for (const b of B) { const d = hyp(b.x - e.x, b.z - e.z); if (b.f.raven && b.st === 'sit' && !b.go && d < nd) { nd = d; n = b; } } if (n) A.play('raven_say', { ...amb, pos: { x: n.x, y: n.y + .4, z: n.z }, group: 'raven', ref: 8, max: 90, hrtf: true, send: .25 }); }
+      const w = A.G.snow?.wind || 0; if (R.moor > .6 && w > .15 && A.every('rag', dt, 1.1 / (.3 + w), 3 / (.3 + w))) { let q = null, qd = 7; for (const p of A.G.layout.poles || []) { const d = hyp(p[0] - e.x, p[1] - e.z); if (d < qd) { qd = d; q = p; } } if (q) A.play('rag7', { ...amb, pos: { x: q[0] + .3, y: (A.G.layout.land?.at(q[0], q[1]) || 0) + 2, z: q[1] + .2 }, group: 'rag', ref: 1.8, max: 12, gain: .4 + w, send: .04 }); } }
     const D = A.G.elk; if (D?.list && A.every('graze', dt, 1.4, 4)) for (const d of D.list) if (hyp(d.x - A.G.player.pos.x, d.z - A.G.player.pos.z) < 14) { A.play('elk_graze', { ...amb, pos: { x: d.x, y: .6, z: d.z }, group: 'graze', ref: 2.6, max: 20, hrtf: true }); break; }
   },
   // ---------------------------------------------------------------- danger and the score
@@ -70,6 +72,7 @@ export const signal = {
     on('enemy:death', p => { const e = p.enemy; if (e) A.play('sk_fall', foe(e, { group: 'heavy', ref: 7, max: 60 })); });
     // the one that is not about you
     on('titan:step', p => { const d = p.d ?? 40, g = smooth(130, 25, d), q = at(p.pos, 1); A.play('tt_step', big(q, { ref: 20, send: .14 })); if (g < .9) A.play('tt_far', big(q, { ref: 40, gain: 1 - g })); A.stir(.02, .15); }); on('titan:lift', p => A.play('tt_lift', big(at(p.pos, 2), { ref: 12, max: 90 })));
+    on('rats:run', p => p.mouse && A.play('mouse7', { ...W, pos: at(p.pos, .02), group: 'raven', ref: 1.6, max: 12, hrtf: true, occ: false, send: .1 }));
     on('elk:step', p => A.play('step_snow', { ...W, pos: at(p.pos, .1), group: 'hoof', ref: 5, max: 40, rate: .84, vary: .1, gain: .7 * (p.k || 1), hrtf: true, occ: false, send: .05 }));
     // doors and hands
     on('door:leaf', p => { if (p.slam) { A.play('shut7', near(p.pos, { ref: 6 })); return; } A.play('leaf7', near(p.pos, { ref: 4, vary: .05 })); });

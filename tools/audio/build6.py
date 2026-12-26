@@ -3,7 +3,7 @@ usage: python build6.py [sheet ...]     (no args = all; -e = new bit rates only)
 import sys, os, json; import build as B
 from build import v, one; from score6 import *; from voices6 import *
 B.OUT = os.environ.get('AUDIO_OUT') or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/audio/c6')); B.TMP = B.TMP + '_c6'; os.makedirs(B.OUT, exist_ok=True); os.makedirs(B.TMP, exist_ok=True)
-SHARE = ['feedback', 'guns', 'handling', 'sentinel', 'impacts', 'moves', 'ui', 'scout', 'hunter', 'pulse', 'reaper', 'machines']; ALSO = {'c2/': ['clicker', 'machines2'], 'c5/': ['train5']}
+SHARE = ['feedback', 'guns', 'handling', 'sentinel', 'impacts', 'moves', 'ui', 'scout', 'hunter', 'pulse', 'reaper', 'machines']; ALSO = {'c2/': ['clicker', 'machines2', 'water'], 'c5/': ['train5']}
 ORDER = ['feedback', 'guns', 'cine6', 'talk6', 'handling', 'moves', 'beds6', 'loops6', 'm_hill6', 'ways6', 'sentinel', 'impacts', 'ui', 'ir6', 'tails6', 'hunter', 'pulse', 'clicker', 'machines2', 'm_yard6', 'm_creep6', 'floor6', 'stings6', 'scout', 'm_line6', 'm_fight6', 'ax6', 'm_muzak6', 'm_walk6', 'train5', 'reaper', 'machines', 'gol6', 'gol6b', 'm_gol1', 'm_gol2', 'm_gol3', 'end6', 'm_run6', 'm_ridge6a', 'm_ridge6b']
 SAY = dict(kade=-18, axiom=-18.5, okoro=-18, echo=-21, lena=-17.5, idris=-17.5, wen=-18, pip=-18, teo=-18, oyelaran=-18, tin=-18.5, gate=-19, door=-19)
 SAYK = {**{k: -19.5 for k in 'd_in d_one d_v1 d_v2 d_v3 d_up c_all tag1 tag2 b_hum s_wrong s_win w_walk w_why w_alone'.split()}, **{k: -20.5 for k in 'd_hear d_two tag3 w_listen w_cannot w_no n_sorry n_old s_set z_did z_on2 m_one'.split()}}

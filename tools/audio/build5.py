@@ -3,7 +3,7 @@ usage: python build5.py [sheet ...]     (no args = all; -e = new bit rates only)
 import sys, os, json; import build as B
 from build import v, one; from score5 import *; from voices5 import *
 B.OUT = os.environ.get('AUDIO_OUT') or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets/audio/c5')); B.TMP = B.TMP + '_c5'; os.makedirs(B.OUT, exist_ok=True); os.makedirs(B.TMP, exist_ok=True)
-SHARE = ['feedback', 'guns', 'handling', 'sentinel', 'impacts', 'moves', 'ui', 'scout', 'hunter', 'pulse', 'reaper', 'machines']; ALSO = {'c2/': ['clicker', 'button', 'machines2'], 'c4/': ['titan4']}
+SHARE = ['feedback', 'guns', 'handling', 'sentinel', 'impacts', 'moves', 'ui', 'scout', 'hunter', 'pulse', 'reaper', 'machines']; ALSO = {'c2/': ['clicker', 'button', 'machines2'], 'c4/': ['titan4', 'herd4']}
 ORDER = ['feedback', 'guns', 'cine5', 'talk5', 'handling', 'moves', 'beds5', 'loops5', 'train5', 'm_leave', 'sentinel', 'impacts', 'ui', 'ir5', 'tails5', 'storm5', 'hunter', 'pulse', 'clicker', 'button', 'machines2', 'm_run5', 'truck5', 'stings5', 'scout', 'm_toll5', 'ax5', 'titan4', 'm_dark5m', 'reaper', 'machines', 'm_haul5', 'sing5', 'm_red5a', 'm_red5b']
 SAY = dict(kade=-18, axiom=-18.5, okoro=-18, echo=-21, ilse=-18, wen=-17.5, pip=-18, teo=-18); SAYK = dict(o_1=-19, o_2=-19, o_3=-19, o_4=-19, d_hush=-20, d_off=-20, d_lamp=-20, d_rule=-21, d_beside=-22, d_one=-21, d_over=-22, d_two=-21, d_go=-20, d_child2=-22, h_cut3=-20)
 W = lambda ks: {'v_' + k: (SAYK.get(k, SAY.get(C5.WHO[k], -18)), (lambda k: lambda: [voice5(k)])(k)) for k in ks}; AX = [k for k in C5.L if C5.WHO[k] == 'axiom']; T1 = [k for k in C5.L if k not in AX]
