@@ -1,4 +1,5 @@
 #include "Mirror.h"
+#include "FloodDraw.h"
 #include "Glass.h"
 #include "Camera/CameraComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -61,7 +62,7 @@ void AMirrorPawn::BeginPlay() {
   if (auto* Sp = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"))) if (auto* m = Mat(TEXT("M_Pulse"))) for (int i = 0; i < 2; i++) { auto* c = NewObject<UStaticMeshComponent>(this); c->SetupAttachment(RootComponent); c->SetUsingAbsoluteLocation(true); c->SetStaticMesh(Sp); auto* d = UMaterialInstanceDynamic::Create(m, this); c->SetMaterial(0, d); c->SetCastShadow(false); c->SetCollisionEnabled(ECollisionEnabled::NoCollision); c->SetVisibility(false); c->RegisterComponent(); Shell.Add(c); ShellMid.Add(d); }
   auto* SS = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM); auto A = SS->CreateInternetAddr(); int32 Port = 7777; FParse::Value(FCommandLine::Get(), TEXT("MirrorPort="), Port); A->SetLoopbackAddress(); A->SetPort(Port); Listen = SS->CreateSocket(NAME_Stream, TEXT("mirror"), A->GetProtocolType()); Listen->SetReuseAddr(!PLATFORM_WINDOWS); /* on Windows this would let another program share the port */ Listen->SetNonBlocking(true); const bool Ok = Listen->Bind(*A) && Listen->Listen(1); UE_LOG(LogTemp, Display, TEXT("MIRROR LISTEN %d"), Ok ? 1 : 0);
 }
-void AMirrorPawn::EndPlay(const EEndPlayReason::Type R) { auto* SS = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM); if (Peer) { Peer->Close(); SS->DestroySocket(Peer); Peer = nullptr; } if (Listen) { Listen->Close(); SS->DestroySocket(Listen); Listen = nullptr; } Super::EndPlay(R); }
+void AMirrorPawn::EndPlay(const EEndPlayReason::Type R) { auto* SS = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM); if (Peer) { Peer->Close(); SS->DestroySocket(Peer); Peer = nullptr; } if (Listen) { Listen->Close(); SS->DestroySocket(Listen); Listen = nullptr; } delete Flood; Flood = nullptr; Super::EndPlay(R); }
 
 UStaticMesh* AMirrorPawn::Find(const FString& K) { if (auto** f = Meshes.Find(K)) return *f; auto* m = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Street/Dyn/%s.%s"), *K, *K), nullptr, LOAD_Quiet | LOAD_NoWarn); Meshes.Add(K, m); if (m) Keep.Add(m); return m; }
 UStaticMeshComponent* AMirrorPawn::Spawn(const FString& K, bool View) {
@@ -70,7 +71,7 @@ UStaticMeshComponent* AMirrorPawn::Spawn(const FString& K, bool View) {
 }
 void AMirrorPawn::Clear() {
   for (auto& i : Items) { if (i.Mesh) i.Mesh->DestroyComponent(); if (i.Inst) i.Inst->DestroyComponent(); } for (auto& b : Bodies) for (auto& p : b->Part) for (auto* c : p) if (c) c->DestroyComponent();
-  for (auto& l : Lamp) if (l.C) { l.C->SetIntensity(l.I0); } Items.Reset(); Bodies.Reset(); Lamp.Reset(); Keep.Reset(); Meshes.Reset(); for (auto& p : Pool) { p.V.Reset(); p.Floats = 0; } Quads.Reset(); QuadKind.Reset(); Have = false;
+  for (auto& l : Lamp) if (l.C) { l.C->SetIntensity(l.I0); } Items.Reset(); Bodies.Reset(); Lamp.Reset(); Keep.Reset(); Meshes.Reset(); for (auto& p : Pool) { p.V.Reset(); p.Floats = 0; } Quads.Reset(); QuadKind.Reset(); Have = false; if (Flood) Flood->Clear();
 }
 void AMirrorPawn::Names(const FString& Json) {
   TSharedPtr<FJsonObject> J; if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), J) || !J) { UE_LOG(LogTemp, Error, TEXT("MIRROR bad names")); return; }
@@ -121,6 +122,7 @@ bool AMirrorPawn::Message(const uint8* B, int32 Len) {
     case 13: { const uint8 g = R.U1(); const FString Want = g ? TEXT("v_bk_screen") : TEXT("v_vk_screen"); TArray64<uint8> Png; Png.Append(R.P, N - 1); if (UTexture2D* T = FImageUtils::ImportBufferAsTexture2D(Png)) { T->SRGB = true; for (auto& I : Items) if (I.Mesh && I.Key == Want) { if (!I.Mid) I.Mid = I.Mesh->CreateDynamicMaterialInstance(0); if (I.Mid) I.Mid->SetTextureParameterValue(TEXT("Base"), T); } } } break;
     case 14: for (int i = 0; i < 2; i++) { float v[6]; R.Fs(v, 6); if (!Shell.IsValidIndex(i)) continue; const bool On = v[3] > 0; Shell[i]->SetVisibility(On); if (!On) continue; Shell[i]->SetWorldLocation(W(V3(v[0], v[1], v[2]))); Shell[i]->SetWorldScale3D(FVector(v[3] * 2)); ShellMid[i]->SetScalarParameterValue(TEXT("K"), v[4]); ShellMid[i]->SetScalarParameterValue(TEXT("Seed"), v[5]); } break;
     case 16: if (GEngine) { const FString Cmd = FString(FUTF8ToTCHAR((const ANSICHAR*)R.P, N)).Left(N); UE_LOG(LogTemp, Display, TEXT("MIRROR CON %s"), *Cmd); float V; if (FParse::Value(*Cmd, TEXT("fill="), V)) Fill->SetIntensity(V); else GEngine->Exec(GetWorld(), *Cmd); } break; // only from the machine itself: see server.mjs
+    case 20: case 21: case 22: case 23: if (!Flood) Flood = new FFloodDraw(this); if (!Flood->Take(K, R.P, N)) return false; break;
     default: UE_LOG(LogTemp, Warning, TEXT("MIRROR block %d"), K);
     }
     if (R.Bad) return false;
@@ -183,5 +185,5 @@ void AMirrorPawn::Tick(float Dt) {
       const FTransform T0 = Matrix(HandM[h].GetData(), true); const bool Neg = T0.GetDeterminant() < 0; const FVector Sc = Neg ? FVector(1, -1, 1) : FVector::OneVector; if (!c->GetRelativeScale3D().Equals(Sc)) c->SetRelativeScale3D(Sc);
       for (int32 b = 0; b < B.Num(); b++) { FString N = Ref.GetBoneName(b).ToString(); int32 J = -1; if (N.RemoveFromStart(TEXT("j"))) J = FCString::Atoi(*N); if (J < 0 || J > 16) { B[b] = FTransform::Identity; continue; } float m[12]; FMemory::Memcpy(m, HandM[h].GetData() + J * 12, 48); if (Neg) for (int k = 0; k < 4; k++) m[k] = -m[k]; /* the mirrored side: eye y is the game's x, undone again by the component's scale */ B[b] = Matrix(m, true); }
       c->MarkRefreshTransformDirty(); } }
-  Effects();
+  Effects(); if (Flood) Flood->Draw(C);
 }
