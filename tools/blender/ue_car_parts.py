@@ -28,12 +28,13 @@ def tyre(R=.345, W=.235, rim=.2413, hi=True):
     for c, w in gr: P += [(crown(c - w), (c - w) * h), (crown(c) - dep, (c - w * .62) * h), (crown(c) - dep, (c + w * .62) * h), (crown(c + w), (c + w) * h)]
     P.append((crown(.62), .62 * h)); g.append(ring(P, 88, ang=30))
     n = 68; a = []; d = []
-    for i in range(n): p = T_ / n; o = i * p + (.10 * p if i % 3 == 0 else 0); a += [o, o + .70 * p, o + .745 * p, o + .945 * p]; d += [0, 0, 1, 1]
-    a, d = np.array(a), np.array(d, float); xs = [(.62, 1.), (.70, 1.), (.80, .95), (.862, .55)]; rs = [crown(.62), crown(.70) - .0006, (R + prof[-1][0]) / 2 + .0012, prof[-1][0]]
-    for sg in (-1, 1):
-        X = np.array([x for x, _ in xs]) * h * sg; Q = np.zeros((4, len(a), 3)); U = np.zeros((4, len(a) + 1, 2))
-        for i in range(4): r = rs[i] - d * dep * .9 * xs[i][1] * (0 if i == 0 else 1) - (d * .001 if i == 0 else 0); aa = a + sg * .02 * i; Q[i] = np.c_[np.full(len(a), X[i]), r * np.cos(aa), r * np.sin(aa)]
-        q = smooth_N(*weld(Q.reshape(-1, 3), quads(4, len(a), cv=True, flip=sg > 0)), ang=32); g.append(tyre_uv(q, W, R))
+    for i in range(n): p = T_ / n; o = i * p + (.10 * p if i % 3 == 0 else 0); a += [o, o + .80 * p, o + .815 * p, o + .965 * p]; d += [0, 0, 1, 1]
+    a, d = np.array(a), np.array(d, float); xs = [(.62, 0), (.632, 1.), (.72, 1.), (.79, .92), (.83, .62), (.86, 0)]; rs = [crown(.62), crown(.632), R - .0044, R - .0062, R - .0080, prof[-1][0]]
+    g.append(ring([(prof[-1][0], -.86 * h), (R - .0070, -.80 * h), (R - .0042, -.71 * h), (crown(.62), -.62 * h)], na))  # nobody sees the inner shoulder
+    for sg in (1,):
+        X = np.array([x for x, _ in xs]) * h * sg; Q = np.zeros((len(xs), len(a), 3))
+        for i in range(len(xs)): r = rs[i] - d * dep * .9 * xs[i][1] * (sg > 0); aa = a + sg * .14 * (xs[i][0] - .62); Q[i] = np.c_[np.full(len(a), X[i]), r * np.cos(aa), r * np.sin(aa)]
+        q = smooth_N(*weld(Q.reshape(-1, 3), quads(len(xs), len(a), cv=True, flip=sg > 0)), ang=32); g.append(tyre_uv(q, W, R))
     return join(g)
 def tyre_uv(g, W, R):
     """round the wheel, and across the section: 0 inner bead, .5 middle of the tread, 1 outer bead"""
@@ -53,7 +54,7 @@ def rim(hi=True, dens=1.):
     t = lambda P: rr(P) * np.abs(F.fold(P)); gap = Edge(F, lambda P: .2165 - rr(P), lambda P: rr(P) - .084, lambda P: (p / 2 - .15) * rr(P) - .004 - mid(P) + .16 * np.maximum(rr(P) - .15, 0), rad=.016); slot = Edge(F, lambda P: .2165 - rr(P), lambda P: rr(P) - .110, lambda P: .0105 + .035 * (rr(P) - .11) - t(P), rad=.008); nut = Edge(F, lambda P: .0135 - np.hypot(*(lambda q: (rr(P) * np.cos(q) - .0572, rr(P) * np.sin(q)))(F.fold(P))), rad=.004); hub = Edge(F, lambda P: .031 - rr(P))
     r = np.linspace(.0, .2335, 78 if hi else 40)[1:]; a = np.linspace(0, T_, 400 if hi else 200, endpoint=False); q = np.stack([np.zeros((len(r), len(a))), r[:, None] * np.cos(a), r[:, None] * np.sin(a)], 2).reshape(-1, 3); q[:, 0] -= F(q); T = quads(len(r), len(a), cv=True)
     e = All(Not(gap), Not(slot), Not(nut), Not(hub)) if hi else Not(gap)
-    for v, t_ in biggest(*cut(q, T, e, F, .0025)): v, t_ = fewer(v, t_, F, (1800 if hi else 200) * dens, 3e-4 if hi else 3.5e-3, .05 if hi else .2); C.append(roll(v, t_, F, e, .0025, 2 if hi else 1, .030))
+    for v, t_ in biggest(*cut(q, T, e, F, .0025)): v, t_ = fewer(v, t_, F, (1600 if hi else 200) * dens, 3e-4 if hi else 3.5e-3, .05 if hi else .2); C.append(roll(v, t_, F, e, .0025, 2 if hi else 1, .030))
     # lip, barrel, back of the face
     if hi: prof = [(.2335, .004), (.2375, .0055), (.2400, .0085), (.2460, .0100), (.2505, .0090), (.2525, .0060), (.2520, .0010), (.2470, -.0030), (.2420, -.0040)]
     else: prof = [(.2335, .004), (.2420, .0095), (.2520, .0060), (.2420, -.0040)]
@@ -65,7 +66,7 @@ def rim(hi=True, dens=1.):
         return join(C), cap, join(nuts)
     return join(C), None, None
 def brake(front=True, hi=True):
-    r = .172 if front else .160; n = 72 if hi else 20; D = [lathe_x([(.098, -.062), (.100, -.0605), (r - .002, -.0605), (r, -.062), (r, -.068), (r - .002, -.0695), (.098, -.0695)][::-1], n, 25)]; bell = lathe_x([(.030, -.040), (.070, -.040), (.076, -.044), (.080, -.060), (.100, -.0625)][::-1], 48 if hi else 16); out = {}
+    r = .172 if front else .160; n = 60 if hi else 20; D = [lathe_x([(.098, -.062), (.100, -.0605), (r - .002, -.0605), (r, -.062), (r, -.068), (r - .002, -.0695), (.098, -.0695)][::-1], n, 25)]; bell = lathe_x([(.030, -.040), (.070, -.040), (.076, -.044), (.080, -.060), (.100, -.0625)][::-1], 48 if hi else 16); out = {}
     if hi:
         D.append(lathe_x([(.098, -.078), (r, -.078), (r, -.086), (.098, -.086)][::-1], n, 25)); D += [_rbox(.0085, r - .102, .0035, .0005, 0).copy().move((-.0737, (r + .098) / 2, 0)).move(R=Rx(i * T_ / 40)) for i in range(40)]
     a0, a1 = 2.0, 3.15; o = [(np.cos(t) * (r + .014) + .0, np.sin(t) * (r + .014)) for t in np.linspace(a0, a1, 14)] + [(np.cos(t) * .108, np.sin(t) * .108) for t in np.linspace(a1 - .04, a0 + .04, 10)]
@@ -96,26 +97,47 @@ def bucket(s, v, t, depth, mat, C, name, two=True):
     (C.both if two else C.add)(name, mat, join(G))
 def along(s, y, e, u, d): Q = Round(s, y, e); P = Q(u); return P - nrm(s, P) * np.reshape(d, (-1, 1)) if np.ndim(d) else P - nrm(s, P) * d
 def ribbon(P, up, w, h): return tube(P, 1, 8, sq=(w, h))
+def projector(s, C, P, n, w, h):
+    """one low-beam module: frame, reflector cup, thick lens"""
+    from shapely.geometry import Polygon
+    R = frame(n); c = P; o = rrect(w, h, .014); C.both('body', 'chrome', plate(Polygon(o, [rrect(w - .008, h - .008, .011)]), .014, .0015, 1).move(c, R)); k = np.array(rrect(w - .008, h - .008, .011, 5)); C.both('body', 'lamp_clear', grid(np.array([np.c_[k * f, np.full(len(k), z)] for f, z in ((1, .0), (.96, .007), (.80, .0135), (.5, .0175), (.02, .019))]), cv=True, ang=60).move(c, R))
+    C.both('body', 'chrome', grid(np.array([np.c_[k[:, 0] * f, k[:, 1] * f2, np.full(len(k), z)] for f, f2, z in ((1, 1, .004), (.86, .80, -.012), (.66, .52, -.028), (.58, .40, -.032))]), cv=True, ang=60).flip().move(c, R)); C.both('body', 'lamp_in', plate(rrect(w * .58, h * .44, .003), .002, 0).move(c - R[:, 2] * .0335, R)); C.both('body', 'lamp_led', join([plate(rrect(w * .13, h * .20, .001), .002, 0).move(c - R[:, 2] * .0325 + R[:, 0] * i * w, R) for i in (-.18, 0, .18)]))
 def lamps(s, C, lens, lt, lb, tt, tb, bx):
-    v, t = lens['lamp']; bucket(s, v, t, .060, 'lamp_in', C, 'body'); u = np.linspace(.475, 1.275, 44)
-    C.both('body', 'lamp_white', tube(along(s, lambda u: lt(u) - .0105, 1, u, .012), .0034, 8)); C.both('body', 'chrome', tube(along(s, lambda u: lt(u) - .0175, 1, u, .016), 1, 8, sq=(.0012, .010)))
-    ym = lambda u: (lt(u) + lb(u)) / 2 - .006
-    for i, uu in enumerate((.545, .655, .765, .875)):
-        P = along(s, ym, 1, [uu, uu + .004], .030); n = nrm(s, P[:1])[0] * (.55, 0, 1); R = frame(n); c = P[0]; w, h = .092 - .006 * i, .034 - .002 * i
-        o = rrect(w, h, .010); fr = plate(o, .010, .002); inner = rrect(w - .008, h - .008, .007)
-        from shapely.geometry import Polygon
-        fr = plate(Polygon(o, [inner]), .012, .0015, 1); C.both('body', 'chrome', fr.move(c, R)); L = rrect(w - .008, h - .008, .007); k = np.array(L); rings = [np.c_[k * f, np.full(len(k), z)] for f, z in ((1, .0), (.96, .006), (.80, .0105), (.5, .0135), (.02, .0145))]; C.both('body', 'lamp_clear', grid(np.array(rings), cv=True, ang=60).move(c, R)); cup = [np.c_[k[:, 0] * f, k[:, 1] * f2, np.full(len(k), z)] for f, f2, z in ((1, 1, .004), (.86, .80, -.008), (.66, .52, -.020), (.58, .40, -.022))]; C.both('body', 'chrome', grid(np.array(cup), cv=True, ang=60).flip().move(c, R)); C.both('body', 'lamp_in', plate(rrect(w * .58, h * .44, .003), .002, 0).move(c - R[:, 2] * .0235, R)); C.both('body', 'lamp_led', join([plate(rrect(w * .13, h * .20, .001), .002, 0).move(c - R[:, 2] * .0225 + R[:, 0] * o * w, R) for o in (-.18, 0, .18)]))
-    for i in range(12): P = along(s, ym, 1, [.955 + i * .021] * 2, .040); n = nrm(s, P[:1])[0]; C.both('body', 'chrome', _rbox(.0025, float(lt(.95 + i * .02) - lb(.95 + i * .02)) * .55, .030, .0008, 2).copy().move(P[0], frame(n)))
-    C.both('body', 'lamp_amber', tube(along(s, lambda u: lb(u) + .011, 1, np.linspace(.93, 1.25, 24), .014), .003, 6))
-    # tail: two glowing guides and blocks between
-    v, t = lens['tail']; bucket(s, v, t, .036, 'lamp_back', C, 'body'); v, t = lens['tailc']; bucket(s, v, t, .030, 'lamp_back', C, 'boot', False); v, t = lens['refl']; bucket(s, v, t, .004, 'lamp_block', C, 'body'); a, b = float(bx(.88)) + .03, 1.195; u = np.linspace(a, b, 34)
-    C.both('body', 'lamp_glow', tube(along(s, lambda u: tt(u) - .010, -1, u, .010), .0036, 8)); C.both('body', 'lamp_glow', tube(along(s, lambda u: tb(u) + .010, -1, u, .010), .0030, 8))
-    for i in range(15): uu = a + .02 + i * .030; P = along(s, lambda u: (tt(u) + tb(u)) / 2, -1, [uu] * 2, .022); n = nrm(s, P[:1])[0]; R = frame(n) @ Rz(.35); C.both('body', 'lamp_block', _rbox(.0165, max(.012, float(tt(uu) - tb(uu)) * .42), .014, .0015, 2).copy().move(P[0], R))
-    xs = np.linspace(-.60, .60, 41); y = np.full(41, .8885); P = end_pt(s, xs, y, -1); N = nrm(s, P); C.add('boot', 'lamp_glow', tube(P - N * .012, .0038, 8)); C.add('boot', 'lamp_block', tube(end_pt(s, xs, y - .014, -1) - N * .020, 1, 8, sq=(.002, .006)))
+    # front: a deep black house, two square projectors, a running light that hooks up at the outer end, amber above it
+    v, t = lens['lamp']; bucket(s, v, t, .085, 'lamp_in', C, 'body'); ym = lambda u: (lt(u) + lb(u)) / 2 + .008
+    for uu, w, h in ((.680, .118, .066), (.832, .112, .062)): P = along(s, ym, 1, [uu, uu + .004], .046); n = nrm(s, P[:1])[0] * (.45, 0, 1); projector(s, C, P[0], n, w, h)
+    y1 = lambda u: lb(u) + .0125 + .060 * sstep(1.05, 1.235, u); u = np.linspace(.60, 1.235, 40); C.both('body', 'lamp_white', tube(along(s, y1, 1, u, .014), 1, 8, sq=(.0040, .0040))); C.both('body', 'chrome', tube(along(s, lambda u: y1(u) - .0068, 1, u, .017), 1, 8, sq=(.0010, .012)))
+    C.both('body', 'lamp_amber', tube(along(s, lambda u: lt(u) - .016, 1, np.linspace(.945, 1.215, 20), .018), 1, 8, sq=(.0030, .0042))); C.both('body', 'chrome', tube(along(s, lambda u: lt(u) - .023, 1, np.linspace(.93, 1.225, 20), .024), 1, 8, sq=(.0010, .013)))
+    for i in range(7): uu = .955 + i * .030; P = along(s, lambda u: (lt(u) + lb(u)) / 2 + .004, 1, [uu] * 2, .050); n = nrm(s, P[:1])[0]; C.both('body', 'chrome', _rbox(.0025, float(lt(uu) - lb(uu)) * .42, .034, .0008, 2).copy().move(P[0], frame(n)))
+    # tail: a separate lamp each side, split by the boot line: a bright loop round two rows of blocks, clear reversing lamp inside
+    v, t = lens['tail']; bucket(s, v, t, .045, 'lamp_back', C, 'body'); v, t = lens['tailc']; bucket(s, v, t, .040, 'lamp_back', C, 'boot'); v, t = lens['refl']; bucket(s, v, t, .004, 'lamp_block', C, 'body'); a, b = float(bx(.84)) + .070, 1.185
+    lp = lambda y, u, d=.010, r=.0042: tube(along(s, y, -1, u, d), r, 8); u = np.linspace(a, b, 30); q = np.linspace(0, 1, 7); T_o = lambda k: lambda u: tt(u) - .017 - (tt(u) - tb(u) - .034) * k
+    C.both('body', 'lamp_glow', join([lp(T_o(0), u), lp(T_o(1), u), tube(np.array([along(s, T_o(k), -1, [b], .010)[0] for k in q]), .0042, 8)])); a2 = float(bx(.84)) + .020; u2 = np.linspace(.535, a2, 9); C.both('boot', 'lamp_glow', join([lp(T_o(0), u2), lp(T_o(1), u2), tube(np.array([along(s, T_o(k), -1, [.535], .010)[0] for k in q]), .0042, 8)]))
+    for row in (.32, .68):
+        for i in range(13): uu = a + .012 + i * .033; P = along(s, T_o(row), -1, [uu] * 2, .024); n = nrm(s, P[:1])[0]; C.both('body', 'lamp_block' if row < .5 or i < 7 else 'lamp_amber', _rbox(.028, .026, .012, .002, 2).copy().move(P[0], frame(n)))
+    for i in range(3): P = along(s, T_o(.5), -1, [.556 + i * .032] * 2, .022); n = nrm(s, P[:1])[0]; C.both('boot', 'lamp_led', _rbox(.028, .058, .012, .003, 2).copy().move(P[0], frame(n)))
 # ================================================================ outside bits
 def ellip(c, r, e=(.55, .55), n=(28, 20), warp=None):
     """rounded shell of radii r; small exponents are boxier"""
     f = lambda c_, p: np.sign(c_) * np.abs(c_) ** p; a = np.linspace(0, T_, n[0], endpoint=False); b = np.linspace(-PI / 2, PI / 2, n[1]); A, B = np.meshgrid(a, b, indexing='ij'); P = np.stack([f(np.cos(B), e[1]) * f(np.cos(A), e[0]), f(np.sin(B), e[1]), f(np.cos(B), e[1]) * f(np.sin(A), e[0])], 2) * r; P = warp(P) if warp else P; return grid(P + np.array(c), cu=True, ang=70)
+def door_frames(s, C, Q, take):
+    """the channel round each side pane: it belongs to the door, so an open door keeps the outline of its window"""
+    for n, d in (('gl_f', 'door_f%s'), ('gl_r', 'door_r%s')):
+        for v, t in take(Q[n], ((.3, .7, -1.7), (2, 1.5, 1.3)), .002):
+            v, t = thin_edges(v, t, 6e-4, .06)
+            for L in loops(t):
+                p = v[L]; _, o, m = Q[n](p); S = [(.004, .0058), (-.013, .0058), (-.014, .012), (-.012, .032), (.004, .036)]; C.both(d, 'trim', grid(np.array([p + o * a - m * b for a, b in S] + [p + o * .004 - m * .0058]), cv=True, ang=40))
+def jambs(s, C, Q, take):
+    """what an open door shows: the pressed edge of the opening, the post between the doors, kick panels"""
+    e = Any(Q['door_f'], Q['door_r'], rad=.004)
+    for v, t in take(e, ((.3, .1, -1.6), (2, 1.1, 1.2)), -.004):
+        v, t = thin_edges(v, t, 8e-4, .07)
+        for L in loops(t):
+            p = v[L]; _, o, m = e(p); S = [(.0, .020), (.0, .030), (-.004, .092), (-.018, .096), (-.018, .125)]; P = np.array([p + o * a - m * b for a, b in S]); up = (p[:, 1] > .80) & (np.abs(o[:, 2]) < .6); k = len(L); T = quads(len(S), k, cv=True); j = T % k; T = T[~(up[j].all(1))]; g = smooth_N(*compact(P.reshape(-1, 3), T), ang=35); C.both('body', 'paint', g)
+            w = np.array([p + o * .001 - m * .094, p - o * .012 - m * .088, p - o * .020 - m * .098, p - o * .014 - m * .106]); T = quads(4, k, cu=True, cv=True); T = T[~(up[T % k].all(1))]; C.both('body', 'rubber', smooth_N(*compact(w.reshape(-1, 3), T), ang=80))
+    y = np.r_[np.linspace(.27, .84, 7), np.linspace(.93, 1.262, 6)]; z = np.interp(y, [.2, .5, .8, .95, 1.3], [-.264, -.287, -.320, -.320, -.320]); p = side_pt(s, y, z); m = nrm(s, p); m[:, 2] = 0; m = unit(m); up = y > .9; W = lambda S, d: np.array([[p[i] + (0, 0, a) - m[i] * (b + (.010 if up[i] else 0)) for i in range(len(y))] for a, b in S])
+    C.both('body', 'paint', grid(W([(.012, .090), (.017, .040), (.015, .033), (-.015, .033), (-.017, .040), (-.012, .090)], 0), ang=40)); q = W([(.014, .088), (.030, .092), (.034, .108), (.026, .124), (-.026, .124), (-.034, .108), (-.030, .092), (-.014, .088)], 0); g = grid(q, ang=50); C.both('body', 'interior_soft', Geo(*compact(g.V, g.T, g.N)[:2], N=compact(g.V, g.T, g.N)[2]))
+    C.both('body', 'interior_plastic', rbox((.712, .52, .965), (.030, .66, .26), .008, 2)); C.both('body', 'interior_plastic', rbox((.700, .50, -1.17), (.035, .62, .20), .008, 2)); C.both('body', 'trim', b2((.70, .246, -1.10), (.800, .262, .88), .003))
 def mirrors(s, C):
     p = side_pt(s, .842, .735)[0]; c = p + (.150, .062, -.035); wp = lambda P: np.stack([P[..., 0], P[..., 1] * (1 - .22 * P[..., 0] / .105), P[..., 2] * (1 + .15 * P[..., 0] / .1) - .20 * np.abs(P[..., 0] + .0)], 2)
     g = ellip(c, (.108, .058, .062), (.62, .62), (40, 28), wp); keep = lambda g, m: Geo(*compact(g.V, g.T[m], g.N)[:2], N=compact(g.V, g.T[m], g.N)[2]); z = g.V[g.T].mean(1); back = z[:, 2] < c[2] - .058 - .20 * (z[:, 0] - c[0]); y = z[:, 1] < c[1] - .030
@@ -137,13 +159,16 @@ def ends(s, C, Q, take):
     for y in np.linspace(.222, .378, 8): x = np.linspace(-.62, .62, 25); P = end_pt(s, x, np.full(25, y), 1); C.add('body', 'trim', tube(P - np.c_[0 * x, 0 * x, 0 * x + .040], 1, 6, sq=(.010, .0016)))
     for x in np.linspace(-.58, .58, 30): P = end_pt(s, np.full(5, x), np.linspace(.215, .385, 5), 1); C.add('body', 'trim', tube(P - (0, 0, .046), .0018, 4, caps=False))
     x = np.linspace(-.66, .66, 21); P = end_pt(s, x, np.full(21, .30), 1); C.add('body', 'under', grid(np.array([P * (1, 0, 1) + (0, y, -.085) for y in (.19, .41)]), flip=False)); C.add('body', 'under', join([rbox((0, .30, 1.98), (1.0, .20, .03), .004)]))
-    v = Round(s, lambda u: np.full(np.shape(u), .36), 1)(np.array([.72, .96])); C.both('body', 'under', grid(np.array([[(p[0], y, p[2]) - np.array([.10, 0, .075]) * (.6, 0, 1) for p in Round(s, lambda u: np.full(np.shape(u), .36), 1)(np.linspace(.74, .95, 6))] for y in (.22, .49)])))
+    v, t = take(Q['band'], ((-1, .5, 1.5), (1, .9, 2.4)), 0.)[0]; v, t = fewer(v, t, s, 200, 4e-4, .06); bucket(s, v, t, .075, 'under', C, 'body', False)  # upper grille: a deep box with slats
+    for i, y in enumerate(np.linspace(.605, .684, 5)): x = np.linspace(-.41 - .55 * (y - .610), .41 + .55 * (y - .610), 25); P = end_pt(s, x, np.full(25, y), 1); C.add('body', 'gloss', tube(P - (0, 0, .024), 1, 8, sq=(.0125, .0032)))
+    for x in np.linspace(-.38, .38, 11): P = end_pt(s, np.full(2, x), np.array([.590, .698]), 1); C.add('body', 'trim', tube(P - (0, 0, .044), 1, 6, sq=(.0022, .010), caps=False))
+    v, t = take(Q['vent'], ((0, .2, 1.3), (1.2, .6, 2.4)), 0.)[0]; v, t = fewer(v, t, s, 90, 4e-4, .06); bucket(s, v, t, .034, 'trim', C, 'body'); P = along(s, lambda u: np.full(np.shape(u), .334), 1, [.868, .870], .030); R = frame(nrm(s, P[:1])[0] * (.6, 0, 1)); C.both('body', 'chrome', lathe([(.0340, .001), (.0345, .012), (.0365, .013), (.0370, 0)][::-1], 28).move(R=Rx(PI / 2)).move(P[0], R)); C.both('body', 'chrome', lathe([(.034, .008), (.024, .000), (.008, -.004), (.0001, -.004)][::-1], 24).move(R=Rx(PI / 2)).move(P[0], R)); C.both('body', 'lamp_clear', lathe([(.0342, .0100), (.022, .0135), (.0001, .0150)], 24).move(R=Rx(PI / 2)).move(P[0], R))
     # front plate on its bracket, rear one in its recess with two small lamps
-    P = end_pt(s, np.zeros(2), np.array([.440, .475]), 1); n = nrm(s, P[:1])[0]; number_plate(C, 'body', P[0] + n * .012, -np.arctan2(n[1], n[2]) * -1., False)
+    P = end_pt(s, np.zeros(2), np.array([.476, .500]), 1); n = nrm(s, P[:1])[0]; number_plate(C, 'body', P[0] + n * .012, -np.arctan2(n[1], n[2]) * -1., False)
     P = end_pt(s, np.zeros(2), np.array([.722, .707]), -1); N = nrm(s, P); base = P[0] - N[0] * .018; w = plate(rrect(.44, .20, .03, 6), .002, 0); tl = np.arctan2(N[0, 1], -N[0, 2]); R = Ry(PI) @ Rx(-tl); C.add('boot', 'trim', w.move(base, R)); number_plate(C, 'boot', base + N[0] * .010, tl, True); C.add('boot', 'trim', rbox(base + N[0] * .010 + (0, .083, 0), (.20, .012, .020), .003)); [C.add('boot', 'lamp_led', rbox(base + N[0] * .012 + (x, .0765, 0), (.03, .003, .010), .001)) for x in (-.06, .06)]
-    for e, xs, y in ((1, (.20, .52, .74), .425), (-1, (.22, .55, .76), .47)):
+    for e, xs, y in ((1, (.24, .56, .76), .470), (-1, (.22, .55, .76), .47)):
         for x in xs: p = end_pt(s, np.array([x, x]), np.array([y, y]), e); n = nrm(s, p[:1])[0]; R = frame(n); C.both('body', 'paint', lathe([(.0090, -.003), (.0090, .0004), (.0084, .0010), (.0001, .0012)], 20).move(R=Rx(PI / 2)).move(p[0], R)); C.both('body', 'gloss', lathe([(.0106, -.002), (.0106, .0002), (.0090, .0004)], 20).move(R=Rx(PI / 2)).move(p[0], R))
-    p = end_pt(s, np.zeros(2), np.array([.628, .628]), 1); n = nrm(s, p[:1])[0]; R = frame(n); C.add('body', 'lamp_clear', lathe([(.011, 0), (.010, .003), (.006, .005), (.0001, .0056)], 20).move(R=Rx(PI / 2)).move(p[0], R)); C.add('body', 'gloss', plate(rrect(.09, .026, .008), .003, .001).move(p[0] - n * .0012, R))
+    p = end_pt(s, np.zeros(2), np.array([.7195, .7195]), 1); n = nrm(s, p[:1])[0]; R = frame(n); C.add('body', 'lamp_clear', lathe([(.0085, 0), (.008, .002), (.005, .0035), (.0001, .004)], 20).move(R=Rx(PI / 2)).move(p[0], R)); C.add('body', 'gloss', plate(rrect(.05, .021, .007), .003, .001).move(p[0] - n * .0012, R))
     q = top_pt(s, np.zeros(6), np.linspace(-1.02, -1.20, 6) * 1.)  # the aerial on the roof
     fin = [];
     for i, (z, h, w) in enumerate(((-.86, .001, .003), (-.90, .012, .014), (-.95, .026, .019), (-1.0, .036, .018), (-1.03, .038, .012), (-1.04, .034, .003))): p = top_pt(s, np.zeros(2), z)[0]; fin.append([(w * np.cos(t) * (1 - .75 * np.sin(t)), p[1] - .002 + h * np.sin(t), z) for t in np.linspace(0, PI, 13)])
@@ -151,6 +176,8 @@ def ends(s, C, Q, take):
     for i in range(5): x = (i - 2) * .17; C.add('body', 'trim', plate([(-.02, .035), (.085, .020), (.085, .075), (-.02, .075)], .012, .002, 1).move((x, .222, -2.10), Ry(PI / 2)))
 def underside(s, C):
     f = float(s.fl(0.)); C.add('body', 'under', rbox((0, f - .002, 0), (1.30, .035, 1.72), .012)); [C.add('body', 'under', rbox((x, f - .021, 0), (.05, .012, 1.66), .004)) for x in np.linspace(-.55, .55, 7)]; [C.add('body', 'under', lathe([(.0001, -.010), (.008, -.010), (.009, -.004), (.009, .002)], 8, at=(sx * .60, f - .012, z))) for sx in (-1, 1) for z in np.linspace(-.8, .8, 9)]
+    for z in (1.06, -1.02): C.add('body', 'under', join([tube([(-.56, f - .012, z), (.56, f - .012, z)], 1, 6, sq=(.012, .004))] + [lathe([(.0001, -.009), (.007, -.009), (.012, -.004), (.012, .003)], 8, at=(x, f - .008, z + q)) for x in np.linspace(-.5, .5, 6) for q in (-.03, .03)]))
+    for x in (.66, -.66): [C.add('body', 'rubber', b2((x - .03, f - .024, z - .04), (x + .03, f + .004, z + .04), .004)) for z in (.78, -.80)]
     for a in s.AX: C.add('body', 'under', rbox((0, .265, a), (.84, .10, .34), .03, 4)); C.add('body', 'under', tube([(-.5, .23, a + .2), (0, .22, a + .24), (.5, .23, a + .2)], .013, 8))
 # ================================================================ cabin
 def seam(P, n, lift=.0012, dash=.0105, gap=.0055, r=.00085):
@@ -217,9 +244,9 @@ def lining(s, C, Q, take, doors=True):
     # inner sheet of pillars and roof edge
     e = All(Q['left'], Not(Grow(Q['dlo'], .004)), Not(Q['screen']), Not(Q['roofg']), Not(Q['backl']), E(lambda P: s.low(P) - .004))
     for v, t in take(e, ((0, .8, -2.0), (1.2, 1.5, 1.4)), .001, 2): v, t = fewer(v, t, s, 1500, 5e-4, .08); N = nrm(s, v); g = smooth_N(v - N * .026, t[:, ::-1], 60); G = [g] + [grid(np.array([v[L] - N[L] * .026, v[L] - N[L] * .006]), cv=True).flip() for L in loops(t)]; C.both('body', 'interior_head', join(G))
-    for v, t in take(Q['pil_b'], ((.3, .8, -1.7), (2, 1.5, 1.3)), .001): v, t = fewer(v, t, s, 160, 5e-4, .08); N = nrm(s, v); C.both('body', 'interior_head', offset(Geo(v - N * .03, t[:, ::-1], -N), 0))
     for x0, x1 in ((-.60, .60),):  # shelf behind the seats, cross members at the glass edges
         C.add('body', 'interior_carpet', rbox((0, .905, -1.50), (1.18, .02, .46), .006)); C.add('body', 'interior_carpet', rbox((0, .58, -1.42), (1.30, .66, .02), .004, 2, Rx(-.44)))
+    for v, t in take(Q['roofg'], ((-1, 1, -1.4), (1, 1.5, .7)), .001): v, t = fewer(v, t, s, 700, 8e-4, .10); N = nrm(s, v); C.add('body', 'interior_head', Geo(v - N * .030, t[:, ::-1], -N))
     p = top_pt(s, np.array([0., 0.]), .36)[0]; C.add('body', 'interior_plastic', rbox(p + (0, -.055, .045), (.09, .05, .10), .014, 4)); m = plate(rrect(.245, .062, .022, 7), .010, .004, 3).move(p + (0, -.105, .012), Ry(PI - .12) @ Rx(-.12)); C.add('body', 'gloss', m); [C.add('body', 'interior_head', rbox(p + (x, -.040, -.105), (.36, .016, .145), .007, 2, Rx(-.06))) for x in (-.29, .29)]
     X = np.linspace(-.58, .58, 25)
     for z, w in ((.34, .045), (-.99, .055)): P = np.array([top_pt(s, X, np.array([zz_inv(s, x, z + o) for x in X])) - (0, .020, 0) for o in np.linspace(-w, w, 5)]); C.add('body', 'interior_head', grid(P, flip=True)); C.add('body', 'interior_head', grid(P + (0, .012, 0), flip=False))

@@ -53,5 +53,27 @@ def screens():
 def scans():
     def gray(src, dst, mean, tint, con=1.):
         a = np.asarray(Image.open(f'{S}/{src}').convert('L'), float) / 255; a = a / a.mean(); a = 1 + (a - 1) * con; s = np.clip(a[..., None] * mean * np.array(tint), 0, 1); Image.fromarray((s * 255).astype('u1')).save(f'{O}/{dst}', quality=90)
-    cp = lambda s, d, q=90: Image.open(f'{S}/{s}').convert('RGB').save(f'{O}/{d}', quality=q); gray('brown_leather_Diffuse.jpg', 'leather_c.jpg', .235, (1.04, 1., .95), .8); cp('brown_leather_nor_gl.jpg', 'leather_n.jpg', 93); cp('brown_leather_Rough.jpg', 'leather_r.jpg'); gray('dirty_carpet_Diffuse.jpg', 'carpet_c.jpg', .13, (1, 1, 1.02), .8); cp('dirty_carpet_nor_gl.jpg', 'carpet_n.jpg'); cp('fabric_pattern_07_nor_gl.jpg', 'cloth_n.jpg'); gray('dirty_carpet_Diffuse.jpg', 'cloth_c.jpg', .56, (1.02, 1., .96), .18)
-if __name__ == '__main__': tyre(); plate('plate', 'BKR 4172'); screens(); scans(); print(sorted(os.listdir(O)))
+    cp = lambda s, d, q=90: Image.open(f'{S}/{s}').convert('RGB').save(f'{O}/{d}', quality=q); gray('brown_leather_Diffuse.jpg', 'leather_c.jpg', .40, (1.02, 1., .96), .6); cp('brown_leather_nor_gl.jpg', 'leather_n.jpg', 93); cp('brown_leather_Rough.jpg', 'leather_r.jpg'); gray('dirty_carpet_Diffuse.jpg', 'carpet_c.jpg', .13, (1, 1, 1.02), .8); cp('dirty_carpet_nor_gl.jpg', 'carpet_n.jpg'); cp('fabric_pattern_07_nor_gl.jpg', 'cloth_n.jpg'); gray('dirty_carpet_Diffuse.jpg', 'cloth_c.jpg', .56, (1.02, 1., .96), .18)
+def grime():
+    """one square metre, tiling. Red: at which amount of film each speck shows. Green: runs that rain washed clean. Blue: at which wear each chip or scratch shows"""
+    W = 2048; r = np.random.default_rng(21); im = Image.new('L', (W, W), 255); d = ImageDraw.Draw(im)
+    def wrap(f, x, y, m): [f(x + a * W, y + b * W) for a in (-1, 0, 1) for b in (-1, 0, 1) if -m < x + a * W < W + m and -m < y + b * W < W + m]
+    n = 70000; X, Y = r.random(n) * W, r.random(n) * W; T = np.sort(r.random(n) ** .8)[::-1] * 215 + 25; R = .45 + r.exponential(.55, n)
+    for x, y, t, q in zip(X, Y, T, R): wrap(lambda a, b: d.ellipse([a - q, b - q * 1.15, a + q, b + q * 1.15], fill=int(t)), x, y, 6)
+    red = gaussian_filter(np.asarray(im, float), .55, mode='wrap'); g = np.zeros((W, W)); yy = np.arange(W)
+    for _ in range(150):  # each run: a wandering line, narrow at the top, that ends in nothing
+        x0, y0, L, w, k = r.random() * W, r.random() * W, r.uniform(.12, .55) * W, r.uniform(1.2, 4.5), r.uniform(.3, 1); s = np.arange(int(L)); x = x0 + np.cumsum(gaussian_filter(r.normal(size=len(s)), 14)) * 1.1; f = k * np.minimum(1, s / 40) * np.clip((1 - s / L) * 2.5, 0, 1)
+        for o in range(-8, 9): np.maximum.at(g, ((y0 + s).astype(int) % W, (x.astype(int) + o) % W), f * np.exp(-((o + x.astype(int) - x) / w) ** 2))
+    b = Image.new('L', (W, W), 255); d = ImageDraw.Draw(b)
+    for _ in range(420):
+        x, y, q, t = r.random() * W, r.random() * W, .8 + r.exponential(1.0), int(r.uniform(.12, 1) * 235); a = np.linspace(0, 2 * np.pi, 8)[:-1]; k = q * r.uniform(.6, 1.3, 7); wrap(lambda u, v: d.polygon([(u + c, v + e) for c, e in zip(k * np.cos(a), k * np.sin(a))], fill=t), x, y, 12)
+    for _ in range(34):  # families of fine scratches
+        x, y, an, L, t = r.random() * W, r.random() * W, r.normal() * .22, r.uniform(80, 380), r.uniform(.42, .9)
+        for _ in range(r.integers(4, 22)): u, v, l = x + r.normal() * 46, y + r.normal() * 24, L * r.uniform(.2, 1); c = int(min(1, t + r.uniform(0, .25)) * 235); wrap(lambda p, q: d.line([(p, q), (p + l * np.cos(an), q + l * np.sin(an))], fill=c, width=1), u, v, 420)
+    Image.fromarray(np.stack([red, gaussian_filter(g, .8, mode='wrap') * 255, np.asarray(b, float)], 2).clip(0, 255).astype('u1')).save(O + '/grime_m.png')
+    # dots of the black window border: solid at the top, gone at the bottom. One tile is 20 mm of edge and 16 mm of glass
+    n = 128; y, x = np.mgrid[0:n, 0:n * 5 // 4] / n; a = np.zeros(y.shape)
+    for i, (c, q) in enumerate(((.10, .135), (.32, .105), (.54, .078), (.74, .054), (.91, .034))):
+        for k in range(-1, 7): a = np.maximum(a, np.clip((q - np.hypot(x - (k + .5 * (i % 2)) * .25, y - c)) * n / 1.5 + .5, 0, 1))
+    a = np.maximum(a, np.clip((.05 - y) * n, 0, 1)); q = np.zeros((*a.shape, 4)); q[..., 3] = a; Image.fromarray((q * 255).astype('u1')).save(O + '/frit_a.png')
+if __name__ == '__main__': grime(); tyre(); plate('plate', 'BKR 4172'); screens(); scans(); print(sorted(os.listdir(O)))
