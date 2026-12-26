@@ -70,8 +70,8 @@ void cyRoom( vec2 uv, vec4 k ){
   vec3 N = normalize( cyN ), T = normalize( cross( vec3( 0., 1., 0. ), N ) ), V = cyP - cameraPosition; float dist = length( V ); V /= dist;
   vec3 R = vec3( 4.2, 3.2, 4.6 ), d = vec3( dot( V, T ), V.y, max( - dot( V, N ), .02 ) ), p = vec3( f * R.xy, 0. );
   vec3 t3 = ( mix( vec3( 0. ), R, step( 0., d ) ) - p ) / ( d + sign( d ) * 1e-4 + 1e-6 ); float t = min( t3.x, min( t3.y, t3.z ) ); vec3 q = clamp( p + d * t, vec3( 0. ), R );
-  float fire = step( h1, k.r ), burnt = max( fire, step( h1, k.r * 1.8 ) ), lit = step( h2, k.g ), tile = cyP.y < 5.3 ? 6. + floor( h3 * 7. ) : floor( h3 * 6. ); if ( k.b * h4 * 2. > .75 ) tile = 13. + step( .5, h3 );
-  for ( int i = 0; i < 2; i ++ ) if ( cyP.y < 5.3 && distance( cyP.xz, cyShop[ i ].xy ) < cyShop[ i ].z ) { tile = cyShop[ i ].w; lit = 1.; fire = burnt = 0.; }
+  float fire = step( h1, k.r ), burnt = max( fire, step( h1, k.r * 1.8 ) ), lit = step( h2, k.g ), tile = cyP.y < 5.005 ? 6. + floor( h3 * 7. ) : floor( h3 * 6. ); if ( k.b * h4 * 2. > .75 ) tile = 13. + step( .5, h3 );
+  for ( int i = 0; i < 2; i ++ ) if ( cyP.y < 5.005 && distance( cyP.xz, cyShop[ i ].xy ) < cyShop[ i ].z ) { tile = cyShop[ i ].w; lit = 1.; fire = burnt = 0.; }
   tile = mix( tile, 15., burnt ); lit *= 1. - burnt; vec2 corner = vec2( mod( tile, 4. ), 3. - floor( tile * .25 ) ), gx = dFdx( uv ) * .25, gy = dFdy( uv ) * .25;
 #ifdef CY_DEEP // the pictures carry their depth: walk the ray into them, so that a chair stands in front of a wall
   if ( dist < 34. ) { float a = 0., b = 0.; for ( int i = 1; i <= 14; i ++ ) { b = t * float( i ) / 14.; vec3 x = p + d * b; float z = x.z / R.z, s = textureLod( cyDepth, cyAt( corner, x ), 0. ).r; if ( s < z - .012 && s > z - .16 ) { for ( int j = 0; j < 5; j ++ ) { float m = ( a + b ) * .5; vec3 y = p + d * m; if ( textureLod( cyDepth, cyAt( corner, y ), 0. ).r < y.z / R.z - .004 ) b = m; else a = m; } q = p + d * b; break; } a = b; } }

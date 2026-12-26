@@ -10,7 +10,7 @@ import { Scout, ScoutBody, ScoutWreck } from './scout.js';
 import { Hunter } from './hunter.js';
 import { QuadAnim, QuadWreck, QUAD_POINTS } from './quad.js';
 import { Reaper, CAPS as RCAPS } from './reaper.js';
-import { Charges } from './charges.js'; import { Adapt } from './adapt.js';
+import { Charges } from './charges.js'; import { createBusy } from './busy.js'; import { Adapt } from './adapt.js';
 const LOD_NEAR = 13, MAX_WRECKS = 8, hash = n => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
 const BASE = { sentinel: [12, Enemy, Animator, Ragdoll, PARTICLES], scout: [5, Scout, ScoutBody, ScoutWreck, 1], hunter: [7, Hunter, QuadAnim, QuadWreck, QUAD_POINTS], reaper: [1, Reaper, Animator, Ragdoll, PARTICLES] };
 // [from bone, to bone, radius from, radius to, part]. Model space
@@ -25,7 +25,7 @@ export async function createEnemies(G) {
     const rig = rigs[k], body = new (k === 'stalker' ? S3.StalkBody : Body)(rig, G.scene), anim = new A(rig, body); anim.plates = new Plates(rig, body, G.physics); const doll = new W(rig, anim), e = new C(dir, body, anim, doll); e.pool = k; e.prev = Array.from({ length: pts }, V); e.id = id++; pool.push(e);
     e.kitUp({ kit: { shield: 1, plate: 1, thrower: 1 } }); e.pos.set(-6 + (e.id % 9) * 1.4, 0, 30 - (e.id / 9 | 0) * 1.6); anim.reset(e.pos, 0); anim.update(e.inp, 1 / 60); body.commit(e.pos); body.show(i & 1); // parked in front of the start camera so that warm-up compiles every shader; hidden again on the first update
   } }
-  const charges = new Charges(G), adapt = new Adapt(G); let warm = true, calm = 0, seq = 0; for (const o of charges.mesh) o.visible = true; for (const e of pool) { if (e.beam) e.beam.cone.visible = e.beam.pool.visible = true; if (e.line) { e.line.o.visible = true; } }
+  G.busy = G.layout.busy ? createBusy(G) : null; const charges = new Charges(G), adapt = new Adapt(G); let warm = true, calm = 0, seq = 0; for (const o of charges.mesh) o.visible = true; for (const e of pool) { if (e.beam) e.beam.cone.visible = e.beam.pool.visible = true; if (e.line) { e.line.o.visible = true; } }
   const warmDone = () => { if (!warm) return; warm = false; charges.clear(); dir.x?.warmDone(); for (const e of pool) { if (e.free) e.body.show(-1); e.beam?.hide(); e.line?.hide?.(); e.bolt?.hide(); } };
   dir.list = list; const rm = e => { dir.x?.gone(e); const i = list.indexOf(e); if (i >= 0) list.splice(i, 1); e.free = true; e.alive = false; e.leaveCover(); dir.shoot.delete(e); e.body.show(-1); e.goal = null; e.cancelPath(); e.req.dead = e.req.live; e.beam?.hide(); e.line?.hide?.(); e.bolt?.hide(); if (dir.pack) { if (dir.pack.leaper === e) dir.pack.leaper = null; if (dir.pack.bait === e) dir.pack.bait = null; } };
   // The Hesitation. Every light goes back to the white it was built with, every trigger lets go; when it ends the red seeps back
@@ -39,7 +39,7 @@ export async function createEnemies(G) {
     adapt, list, dir, nav, rigs, rig: rigs.sentinel, pool, charges, perf: { ai: 0, anim: 0, doll: 0 },
     spawn(o) {
       warmDone(); const kind = o.kind || 'sentinel', which = kind === 'broken' ? 'sentinel' : o.look && KINDS[o.look] && kind === 'sentinel' ? o.look : KINDS[kind] ? kind : 'sentinel', own = pool.filter(q => q.pool === which); let e = own.find(q => q.free && !q.req.live) || own.find(q => q.free); if (!e) { e = list.filter(q => !q.alive && q.pool === which).sort((x, y) => y.bodyT - x.bodyT)[0] || list.find(q => q.pool === which); rm(e); }
-      const p = G.player.pos, mods = o.mods || {}; dir.player.x = p.x; dir.player.z = p.z; if (mods.spread !== undefined) { dir.spreadL = mods.spread; dir.mods = mods; } e.init({ ...o, kind, kit: (which === 'sentinel' || which === 'week' || which === 'old') && kind !== 'broken' ? o.kit || carry(mods) : {} }); e.calm = 0; e.wreckPos = null; X?.init(e, o); X3?.init(e, o); list.push(e); e.anim.update(e.inp, 1 / 60); e.doll.anchors(e.prev); put(e); e.body.show(1); this.sweep(o, mods); return e;
+      const p = G.player.pos, mods = o.mods || {}; dir.player.x = p.x; dir.player.z = p.z; if (mods.spread !== undefined) { dir.spreadL = mods.spread; dir.mods = mods; } e.init({ ...o, kind, kit: (which === 'sentinel' || which === 'week' || which === 'old') && kind !== 'broken' ? o.kit || (k => { if (o.jobs) k.shield = false; return k; })(carry(mods)) : {} }); e.calm = 0; e.wreckPos = null; X?.init(e, o); X3?.init(e, o); list.push(e); e.anim.update(e.inp, 1 / 60); e.doll.anchors(e.prev); put(e); e.body.show(1); this.sweep(o, mods); return e;
     },
     // AXIOM noticed that you hide indoors: a squad inside brings a lamp to look for you
     sweep(o, mods) { const z = o.pos.z ?? o.pos[2], x = o.pos.x ?? o.pos[0]; if (!mods.sweep || o.kind === 'scout' || o.kind === 'reaper' || extra.has(o.squad)) return; const Z = G.layout.zones.find(q => x >= q.x0 && x <= q.x1 && z >= q.z0 && z < q.z1); if (!Z?.indoor || Z.id === 'metro' || Z.id === 'platform' || Z.id === 'lobby') return; extra.add(o.squad); if (list.filter(e => e.alive).length < 7) this.spawn({ ...o, kind: 'scout', path: null, pos: [x, 0, z] }); },
@@ -62,7 +62,7 @@ export async function createEnemies(G) {
     },
     update(dt) {
       warmDone(); if (!(dt > 0)) return; const T = performance.now(), p = G.player; dir.update(dt); if (dir.pack && !dir.pack.leaper) dir.pack.t -= dt; if (dir.known || list.length) nav.see(p.pos.x, dir.player.eye, p.pos.z, 700); nav.update(420); let bodies = 0; calm = Math.max(0, calm - dt / .4);
-      for (let i = 0; i < list.length; i++) { const e = list[i]; if (e.alive) X3?.tick?.(e, dt) || e.tick(dt); else bodies++; } X?.update(dt); X3?.update(dt); charges.update(dt); const T1 = performance.now();
+      for (let i = 0; i < list.length; i++) { const e = list[i]; if (e.alive) X3?.tick?.(e, dt) || e.tick(dt); else bodies++; } X?.update(dt); X3?.update(dt); G.busy?.update(dt); charges.update(dt); const T1 = performance.now();
       G.camera.getWorldPosition(cam); frustum.setFromProjectionMatrix(pm.multiplyMatrices(G.camera.projectionMatrix, G.camera.matrixWorldInverse)); const zoom = G.camera.fov / 78, F = G.weapons?.fx;
       for (let i = list.length - 1; i >= 0; i--) {
         const e = list[i], d = cam.distanceTo(e.pos) * zoom, kh = e.kind === 'reaper' ? 2 : 1; if (e.off) { if ((e.sw ? X3 : X).falling(e, dt)) rm(e); continue; }

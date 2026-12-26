@@ -1,13 +1,13 @@
 // The avenue, the plaza and everything beyond them. Models: tools/blender/city_*.py.
 import * as THREE from 'three';
 import { Merger, loadModels, mat4, finish, rnd, isLight } from './build.js';
-import { createFacades } from './facades.js'; import { createBackdrop } from './backdrop.js';
+import { createFacades } from './facades.js'; import { createHomes } from './homes.js'; import { createBackdrop } from './backdrop.js';
 const FEW = new Set(['sign', 'lamp', 'blink', 'screen', 'cglass', 'glass', 'chrome', 'dglass', 'tile', 'cpaint']), SOME = new Set(['stone', 'leaf', 'concrete', 'rubber', 'decal', 'paint', 'metal']);
 const HP = Math.PI / 2, PI = Math.PI;
 export async function buildStreet(G, ctx) {
   const { zones, materials: M, textures: T, ground } = ctx, L = G.layout, lo = isLight(G), rand = rnd(2089), S = new Merger((c, m) => c.startsWith('back') ? c : FEW.has(m) ? (/plaza|Plz/.test(c) ? 'plazaFew' : 'aveFew') : /Prop/.test(c) && SOME.has(m) ? (c[0] === 'p' ? 'plazaProp' : 'aveProp') : m === 'wood' || m === 'fabric' || m === 'char' ? (/plaza/.test(c) ? 'plazaProp' : 'aveProp') : c), fires = [];
   const [B, V, P, X, K, at] = await Promise.all([...['city_facade', 'city_vehicles', 'city_props', 'city_big', 'city_back'].map(n => loadModels(G, n)), fetch(G.assetBase + 'textures/city_atlas.json').then(r => r.json())]);
-  const groupOf = c => zones[/plaza|Plz/.test(c) ? 'plaza' : 'avenue'], FC = createFacades({ S, B, rand, fires }), lot = FC.lot;
+  const groupOf = c => zones[/plaza|Plz/.test(c) ? 'plaza' : 'avenue'], homes = lo ? null : [], FC = createFacades({ S, B, rand, fires, homes }), lot = FC.lot;
   // ---- avenue, west side: from the lobby (z 28) north. A side street opens at z 3..-5, closed by a barrier
   const W = z => [-18, z], E = z => [18, z], WY = HP, EY = -HP;
   lot({ chunk: 'aveS', at: W(28), yaw: WY, n: 2, w: 4.5, floors: 7, style: 'f_arch', stone: '#f2e6d2', ground: ['g_shut', 'g_awnG'], win: [.05, .3, .15], top: 'p_green' });
@@ -19,21 +19,21 @@ export async function buildStreet(G, ctx) {
   lot({ chunk: 'aveN', at: E(-46), yaw: EY, n: 3, w: 14 / 3, floors: 7, style: 'f_bal', ground: ['g_shop', 'g_shop', 'g_door'], win: [.06, .24, .2], top: 'p_green' });
   lot({ chunk: 'aveM', at: E(-24), yaw: EY, n: 4, w: 4.5, floors: 6, style: 'f_arch', stone: '#f6ead8', ground: ['g_awnR', 'g_shop', 'g_door', 'g_awnR'], win: [.12, .2, .4], heat: (b, f) => b < 2 && f > 1 ? .7 : 0, torn: { '0,3': 0, '1,4': 1 }, top: 'mix' });
   lot({ chunk: 'aveM', at: E(-6), yaw: EY, n: 4, w: 4, floors: 9, style: 'f_glass', ground: ['g_shop', 'g_shop', 'g_door', 'g_flor'], win: [.05, .16, .45], top: 'p_stone' });
-  lot({ chunk: 'aveS', at: E(10), yaw: EY, n: 4, w: 4.5, floors: 7, style: 'f_fin', stone: '#efe9dd', ground: ['g_shut', 'g_awnG', 'g_door', 'g_shop'], win: [.08, .22, .25], heat: (b, f) => b === 2 && f > 2 ? .6 : 0, torn: { '2,5': 2, '2,6': 1 }, top: 'p_green' });
+  lot({ chunk: 'aveS', at: E(10), yaw: EY, homes: { '1,1': { kind: 'torch', who: 'man' } }, n: 4, w: 4.5, floors: 7, style: 'f_fin', stone: '#efe9dd', ground: ['g_shut', 'g_awnG', 'g_door', 'g_shop'], win: [.08, .22, .25], heat: (b, f) => b === 2 && f > 2 ? .6 : 0, torn: { '2,5': 2, '2,6': 1 }, top: 'p_green' });
   for (const s of [1, -1]) lot({ chunk: 'aveS', at: [s > 0 ? 18.4 : -11, 27.7], yaw: Math.PI, n: 2, w: 3.7, floors: 7, style: 'f_fin', ground: ['g_shut', 'g_door'], win: [.1, .1, .4], top: 'p_stone' });
   // ---- plaza
   const PW = z => [-21.9, z], PE = z => [21.9, z];
   lot({ chunk: 'plazaS', at: PW(-98), yaw: WY, n: 4, w: 4.5, floors: 6, style: 'f_arch', stone: '#f2e6d2', ground: ['g_shut', 'g_awnG', 'g_door', 'g_shop'], win: [.08, .24, .3], torn: { '0,0': 1, '0,1': 2 }, top: 'p_green' });
-  lot({ chunk: 'plazaN', at: PW(-116), yaw: WY, n: 4, w: 4, floors: 7, style: 'f_bal', ground: ['g_shop', 'g_flor', 'g_door', 'g_awnR'], win: [.08, .28, .2], top: 'p_green' });
+  lot({ chunk: 'plazaN', at: PW(-116), yaw: WY, homes: { '1,0': { room: 'study', cloth: 2, radio: true, kind: 'watch', who: 'woman' } }, n: 4, w: 4, floors: 7, style: 'f_bal', ground: ['g_shop', 'g_flor', 'g_door', 'g_awnR'], win: [.08, .28, .2], top: 'p_green' });
   lot({ chunk: 'plazaN', at: PW(-132), yaw: WY, n: 3, w: 14 / 3, floors: 8, style: 'f_glass', ground: ['g_shop', 'g_door', 'g_shop'], win: [.14, .12, .5], heat: (b, f) => f > 4 ? .5 : 0, top: 'p_stone' });
   lot({ chunk: 'plazaN', at: PE(-146), yaw: EY, n: 4, w: 4.5, floors: 6, style: 'f_fin', ground: ['g_shut', 'g_shop', 'g_door', 'g_awnR'], win: [.12, .2, .35], torn: { '1,3': 0, '1,4': 2, '2,4': 1 }, top: 'mix' });
-  lot({ chunk: 'plazaN', at: PE(-128), yaw: EY, n: 3, w: 4, floors: 8, style: 'f_bal', stone: '#efe9dd', ground: ['g_shop', 'g_bday', 'g_door'], win: [.05, .26, .2], top: 'p_green' });
-  lot({ chunk: 'plazaS', at: PE(-116), yaw: EY, n: 4, w: 4.5, floors: 7, style: 'f_arch', stone: '#f6ead8', ground: ['g_awnG', 'g_door', 'g_shop', 'g_shut'], win: [.07, .26, .25], top: 'p_green' });
+  lot({ chunk: 'plazaN', at: PE(-128), yaw: EY, homes: { '1,0': { room: 'bed', cloth: 1, kind: 'hide', who: 'child' } }, n: 3, w: 4, floors: 8, style: 'f_bal', stone: '#efe9dd', ground: ['g_shop', 'g_bday', 'g_door'], win: [.05, .26, .2], top: 'p_green' });
+  lot({ chunk: 'plazaS', at: PE(-116), yaw: EY, homes: { '1,0': { kind: 'torch', who: 'man' } }, n: 4, w: 4.5, floors: 7, style: 'f_arch', stone: '#f6ead8', ground: ['g_awnG', 'g_door', 'g_shop', 'g_shut'], win: [.07, .26, .25], top: 'p_green' });
   // ---- corner pavilions in front of the walls (frontBay), with a garden on the roof
-  const pav = (chunk, x, z0, n, w, yaw, ground, style, win, stone) => { const s = Math.sign(-x), len = n * w, zc = yaw > 0 ? z0 - len / 2 : z0 + len / 2; lot({ chunk, at: [x, z0], yaw, n, w, floors: 1, style, stone, ground, win, gwin: [.1, .6, .6], top: 'p_green' });
+  const pav = (chunk, x, z0, n, w, yaw, ground, style, win, stone, homes) => { const s = Math.sign(-x), len = n * w, zc = yaw > 0 ? z0 - len / 2 : z0 + len / 2; lot({ chunk, at: [x, z0], yaw, n, w, floors: 1, style, stone, homes, ground, win, gwin: [.1, .6, .6], top: 'p_green' });
     for (const e of [1, -1]) { const yw = e > 0 ? 0 : PI, x0 = e > 0 ? (s > 0 ? x - 2.8 : x) : (s > 0 ? x : x + 2.8); lot({ chunk, at: [x0, zc + e * len / 2], yaw: yw, n: 1, w: 2.8, floors: 1, style, stone, ground: ['g_shut'], win, top: 'p_stone', piers: false }); } };
-  pav('aveS', -15.2, 19, 2, 5, HP, ['g_bday', 'g_shop'], 'f_glass', [.02, .7, .2], '#ffffff'); pav('aveN', -15.2, -25, 2, 5, HP, ['g_awnG', 'g_flor'], 'f_bal', [.05, .4, .3], '#f4ecde');
-  pav('aveM', 15.2, -2, 3, 4, -HP, ['g_flor', 'g_awnR', 'g_shop'], 'f_glass', [.02, .6, .3], '#ffffff'); pav('aveN', 15.2, -40, 2, 4, -HP, ['g_shop', 'g_awnG'], 'f_arch', [.1, .4, .3], '#f4ecde');
+  pav('aveS', -15.2, 19, 2, 5, HP, ['g_bday', 'g_shop'], 'f_glass', [.02, .7, .2], '#ffffff', { '0,0': { kind: 'watch', who: 'woman', radio: true } }); pav('aveN', -15.2, -25, 2, 5, HP, ['g_awnG', 'g_flor'], 'f_bal', [.05, .4, .3], '#f4ecde', { '1,0': { room: 'kitchen', cloth: 1, kind: 'pace', who: 'man' } });
+  pav('aveM', 15.2, -2, 3, 4, -HP, ['g_flor', 'g_awnR', 'g_shop'], 'f_glass', [.02, .6, .3], '#ffffff', { '1,0': { room: 'bed', cloth: 2, kind: 'hide', who: 'child' } }); pav('aveN', 15.2, -40, 2, 4, -HP, ['g_shop', 'g_awnG'], 'f_arch', [.1, .4, .3], '#f4ecde', { '0,0': { room: 'study', cloth: 3, kind: 'watch', who: 'old' } });
   // ---- walls along the two side streets, and the barrier folded up across each
   for (const [s, zN, zS, st] of [[-1, -5, 3, ['f_glass', 'f_bal']], [1, -32, -24, ['f_bal', 'f_arch']]]) { const o = { chunk: 'aveM', n: 3, w: 4, floors: lo ? 4 : 6, win: [.16, .16, .35], top: 'p_stone' };
     lot({ ...o, at: [s < 0 ? -30 : 18, zN], yaw: 0, style: st[0], ground: ['g_shut', 'g_door', 'g_shop'] }); lot({ ...o, at: [s < 0 ? -18 : 30, zS], yaw: PI, style: st[1], ground: ['g_shop', 'g_door', 'g_shut'] }); S.put(P.sidegate, mat4(s * 18.2, 0, (zN + zS) / 2, -s * HP), 'aveM'); }
@@ -77,6 +77,6 @@ export async function buildStreet(G, ctx) {
   // ---- streets
   const floor = (x0, x1, z0, z1, mat, name, grp, solid = true) => { const nx = Math.max(1, Math.round((x1 - x0) / 11)), nz = Math.max(1, Math.round((z1 - z0) / 11)), g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz).rotateX(-HP).translate((x0 + x1) / 2, 0, (z0 + z1) / 2), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / 2.4, -p.getZ(i) / 2.4); const o = finish(new THREE.Mesh(g, mat), name, 'ground', 'ground'); o.castShadow = false; grp.add(o); if (solid) ground.push(o); return o; };
   floor(-11.5, 11.5, -48.2, 28.3, M.road, 'ground_road', zones.avenue); floor(-22, -11.5, -51, 28.3, M.pave, 'ground_paveW', zones.avenue); floor(11.5, 22, -51, 28.3, M.pave, 'ground_paveE', zones.avenue); floor(-22, 22, -151, -97.8, M.pave, 'ground_plaza', zones.plaza);
-  S.build(M, groupOf);
-  return back;
+  S.build(M, groupOf); const lived = homes && await createHomes(G, homes);
+  return lived ? { ...back, homes: lived, update(dt) { back?.update?.(dt); lived.update(dt); } } : back;
 }
