@@ -20,7 +20,8 @@ export function createAmmo(G, assets, fx, add) {
   }
   // nobody is ever left with nothing: when every gun has been empty for a while and none lies near, there is one more magazine at the bottom of the bag
   const left = () => (G.weapons?.slots || []).reduce((n, w) => n + (w.own ? w.mag + w.reserve : 0), 0); let dry = 0;
-  function last(dt) { if (!G.weapons?.armed || !G.player.alive || left() > 0 || items.some(i => (i.x - G.player.pos.x) ** 2 + (i.z - G.player.pos.z) ** 2 < 400)) { dry = 0; return; } if ((dry += dt) > 5) { dry = 0; const got = add(30, 4); if (got[0] || got[1]) E.emit('ammo:get', { r: got[0], s: got[1], p: { x: G.player.pos.x, z: G.player.pos.z } }); } }
+  function last(dt) { if (!G.weapons?.armed || !G.player.alive || left() > 0) { dry = 0; return; } const near = items.some(i => i.t < 99 && Math.abs(i.y - G.player.pos.y) < 1.4 && (i.x - G.player.pos.x) ** 2 + (i.z - G.player.pos.z) ** 2 < 400); if ((dry += dt) > (near ? 14 : 5)) { // what lies on another floor, or behind something, is no use to you
+    dry = 0; const got = add(30, 4); if (got[0] || got[1]) E.emit('ammo:get', { r: got[0], s: got[1], p: { x: G.player.pos.x, z: G.player.pos.z } }); } }
   E.on('enemy:death', p => { if (G.weapons?.armed !== undefined && p.enemy) drop(p.enemy, p.pos || p.enemy.pos); });
   E.on('boss', p => { if (p.pos && (p.k === 'part' || p.k === 'open' && left() < 70)) drop({ kind: 'mercer' }, p.pos); }); // what it tears off itself, chapter 9
   const clear = () => { items.length = 0; draw(); }; E.on('mission:respawn', clear);

@@ -18,7 +18,7 @@ export class Hud {
     E.on('mission:radio', p => { this.radio.firstChild.textContent = p.who; this.radio.lastChild.textContent = p.text; this.radio.classList.add('on'); this.radioT = p.dur; });
     // AXIOM tells you what it has learned; the line under it is Kade's answer
     const log = (h, n, c, off) => { const [a, b, s] = this.log.children; a.textContent = h; b.textContent = n; s.textContent = c; this.log.className = 'log' + (off ? ' off' : ''); void this.log.offsetWidth; this.log.classList.add('on'); this.logT = 6; };
-    E.on('axiom:adapt', a => log(a.level > 1 ? 'PATTERN CONFIRMED' : 'PATTERN LOGGED', a.name, a.counter)); E.on('axiom:forget', a => a.level || log('PATTERN LOST', a.name, 'It has stopped expecting that from you', true));
+    E.on('axiom:adapt', a => log((a.level > 1 ? 'PATTERN CONFIRMED' : 'PATTERN LOGGED') + (a.saw ? ': ' + a.percent + a.saw : ''), a.name, a.counter)); E.on('axiom:forget', a => a.level || log('PATTERN LOST', a.name, 'It has stopped expecting that from you', true));
     E.on('hesitate', p => { this.slow.classList.remove('on'); void this.slow.offsetWidth; this.slow.classList.add('on'); });
     E.on('player:death', () => { this.fadeTo = 1; this.fadeK = .8; }); E.on('mission:respawn', () => { this.fadeTo = 0; this.fadeK = 1.6; this.dirs?.forEach(d => d.remove()); this.dirs = []; });
     E.on('enemy:fire', p => { if (p.enemy) p.enemy.pingT = G.time.t; });
