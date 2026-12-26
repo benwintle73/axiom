@@ -74,10 +74,13 @@ export async function createWeapons(G) {
   function carry(on) { armed = api.armed = !on; away = on; cancelReload(); st.swap = null; st.pumpT = -1; view.pump = 0; view.throwT = view.showT = 9; view.dropMag.visible = false; if (on) { view.clicker?.stow(); st.adsT = P.ads = 0; st.equipT = DRAW; } else { view.root.visible = true; st.equipT = view.equip * DRAW; view.hit(0, .3, 0, 1, -.3, .2); emit('weapon:switch'); } }
   // throwing takes the left hand: a reload that has not seated its magazine starts again afterwards
   E.on('emp:throw', () => { const R = st.reload; if (R && !R.done) { cancelReload(); st.again = true; } view.throwing(); });
+  // so does a blow; and the last kind of blow fires one round into it, on the house
+  E.on('strike', p => { const R = st.reload; if (R) { if (R.done) cur().open = false; else st.again = true; cancelReload(); } view.striking(p.kind, p.dur); });
+  function flare() { const d = cur().def; view.toWorld(view.gun.muzzle, mz); view.fire(d.kick, 0); fx.muzzle(d, mz); if (KIT[d.id]) { view.boltT = d.bolt; fx.shell(view.toWorld(view.gun.eject, ej), 0); } emit('weapon:fire', { pos: mz.clone(), mag: cur().mag }); st.sinceShot = 0; }
   function swapTo(n) { st.again = false; if (st.swap || n === st.slot || !slots[n]?.own || !P.alive) return; cancelReload(); st.pumpT = -1; view.pump = 0; st.swap = { to: n, t: 0 }; st.buffer = 0; }
 
   function update(dt) {
-    const s0 = cur(); let s = s0, d = s.def; const alive = P.alive && !P.frozen && armed; if (!dt) { S.ads = P.ads; return; } pickups.update(dt); ammo.update(dt); if (!armed) { st.buffer = 0; P.ads = 0; if (away) { view.equip = Math.max(0, view.equip - dt / .19); view.root.visible = view.equip > 0; if (view.root.visible) { S.ads = 0; S.reload = null; S.trigger = false; S.pumpT = -1; view.update(dt, S); } } fx.update(dt); return; }
+    const s0 = cur(); let s = s0, d = s.def; const hands = !!G.strike?.on, alive = P.alive && !P.frozen && armed && !hands; if (!dt) { S.ads = P.ads; return; } pickups.update(dt); ammo.update(dt); if (!armed) { st.buffer = 0; P.ads = 0; if (away) { view.equip = Math.max(0, view.equip - dt / .19); view.root.visible = view.equip > 0; if (view.root.visible) { S.ads = 0; S.reload = null; S.trigger = false; S.pumpT = -1; view.update(dt, S); } } fx.update(dt); return; }
     st.sinceShot += dt; st.cd -= dt; st.dry -= dt; st.buffer -= dt; if (I.firePressed && alive) st.buffer = .16;
     if (!P.alive && (st.reload || st.pumpT >= 0 || st.swap)) { cancelReload(); st.pumpT = -1; view.pump = 0; st.swap = null; st.equipT = DRAW; }
     // ---- switching
@@ -86,7 +89,7 @@ export async function createWeapons(G) {
     else if (st.equipT < DRAW) { st.equipT += dt; view.equip = clamp(st.equipT / DRAW); } else view.equip = 1;
     const drawn = !st.swap && st.equipT > DRAW * .72;
     // ---- reload, with cancels: a fresh sprint press or a shot before the magazine leaves the gun; anything once the new one is seated
-    const busy = view.throwT < .5 || st.pumpT >= 0; if (I.reload && busy) st.again = true; if (alive && (I.reload || (st.again && !busy)) && drawn && !busy) { st.again = false; startReload(); }
+    const busy = hands || view.throwT < .5 || st.pumpT >= 0; if (I.reload && busy) st.again = true; if (alive && (I.reload || (st.again && !busy)) && drawn && !busy) { st.again = false; startReload(); }
     const shift = I.has('ShiftLeft'), R = st.reload; if (R && alive) {
       if (R.kind === 'shells') { if (s.mag > 0 && !R.quit && (st.buffer > 0 || (shift && !st.shiftWas) || (R.st > .1 && I.ads && !R.adsWas))) R.quit = true; }
       else if (st.buffer > 0 && s.mag > 0 && ((!R.done && R.t < R.def.ev[0][0]) || R.t > R.def.fireFrom)) { cancelReload(); s.open = false; view.lock = 0; } else if (shift && !st.shiftWas && (!R.done || R.t > R.def.fireFrom)) { if (R.done) { s.open = false; } cancelReload(); }
@@ -97,7 +100,7 @@ export async function createWeapons(G) {
     const rl = st.reload, relAds = !rl || (rl.kind === 'shells' ? rl.stop > SHELLS.outro * .4 : rl.t > rl.def.adsFrom), want = alive && I.ads && drawn && relAds && !api.oneHand; st.adsT = clamp(st.adsT + (want ? dt / d.adsTime : -dt / (d.adsTime * .85))); P.ads = smooth(st.adsT); P.adsFov = d.adsFov;
     if (want !== st.ads) { st.ads = want; emit('weapon:ads', { on: want }); }
     // ---- fire. sprint-out is short; holding the trigger always drops sprint
-    const trig = alive && (I.fire || st.buffer > 0), ready = drawn && !st.reload && st.pumpT < 0 && !s.needPump; if (P.sprinting) st.sprintOut = .11; else st.sprintOut -= dt; P.noSprint = (alive && (I.fire || I.ads)) || !!st.reload || st.sinceShot < .18;
+    const trig = alive && (I.fire || st.buffer > 0), ready = drawn && !st.reload && st.pumpT < 0 && !s.needPump; if (P.sprinting) st.sprintOut = .11; else st.sprintOut -= dt; P.noSprint = hands || (alive && (I.fire || I.ads)) || !!st.reload || st.sinceShot < .18;
     let fired = false;
     if (trig && ready && st.sprintOut <= 0) {
       if (s.mag > 0) { if (st.cd < -dt) st.cd = 0; let n = 0; while (st.cd <= 0 && s.mag > 0 && n++ < 3) { shoot(); st.cd += d.period; fired = true; if (!d.auto) break; } st.buffer = 0; }
@@ -115,5 +118,7 @@ export async function createWeapons(G) {
   const pickups = createPickups(G, assets, fx, view);
   // rounds found on the floor go to the reserve, as many as there is room for. With an empty gun in hand they go straight in
   function addAmmo(r, n) { const got = [r, n].map((k, i) => { const s = slots[i]; if (!s?.own) return 0; const g = Math.max(0, Math.min(k, s.def.reserveMax - s.reserve)); s.reserve += g; return g; }), c = cur(); if (c.mag === 0 && got[st.slot] && !st.reload) st.again = true; return got; }
-  const ammo = createAmmo(G, assets, fx, addAmmo); const api = { armed: true, pickups, ammo, addAmmo, setArmed, carry, update, refill, give, has, drop, select, state: st, slots, view, fx, rig: view.root, hud() { const s = cur(); info.name = s.def.name; info.mag = s.mag; info.reserve = s.reserve; info.magSize = s.def.magSize; info.spread = spread(); info.reloading = !!st.reload; info.id = s.def.id; return info; } }; return api;
+  // sliding over rounds on the floor: scooped up and slapped home in one move. The gun is full when you come up
+  function scoop() { const s = cur(), n = Math.min(s.def.magSize - s.mag, s.reserve); if (n <= 0 || !s.own || !P.alive || st.swap) return 0; if (st.reload) cancelReload(); st.again = false; st.buffer = 0; s.mag += n; s.reserve -= n; s.open = false; s.needPump = false; view.lock = 0; view.hit(0, .5, 0, 1.7, .25, .5); P.punch(.12, 0, .08); emit('slide:load', { n }); return n; }
+  const ammo = createAmmo(G, assets, fx, addAmmo); const api = { armed: true, pickups, ammo, addAmmo, scoop, flare, setArmed, carry, update, refill, give, has, drop, select, state: st, slots, view, fx, rig: view.root, hud() { const s = cur(); info.name = s.def.name; info.mag = s.mag; info.reserve = s.reserve; info.magSize = s.def.magSize; info.spread = spread(); info.reloading = !!st.reload; info.id = s.def.id; return info; } }; return api;
 }

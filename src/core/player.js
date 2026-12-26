@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { REACH, find, start, run } from './vault.js';
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const SLIDE = .95; // seconds
 export class Player {
@@ -22,6 +23,12 @@ export class Player {
     const v = Math.hypot(this.vel.x, this.vel.z); if (this.slideT > 0 || this.slideWait > 0 || !this.grounded || this.rail || this.dodgeT > 0 || v < 4.4 * this.pace * this.moveScale) return false;
     this.slideT = SLIDE; this.slideX = this.vel.x / v; this.slideZ = this.vel.z / v; this.slideV = Math.max(v, 6.3 * this.pace * this.moveScale) * 1.36; this.crouchToggle = false; this.punch(-.35, 0, .5); this.landVel -= .5;
     this.G.events.emit('player:slide', { surface: this.G.physics.surfaceAt(this.pos.x, this.pos.z, this.pos.y) }); return true;
+  }
+  // Low wall ahead and the way you are pushing leads over it: hands on it, and across. True if it took.
+  vault(fx, fz, air) {
+    if (this.over || this.rail || this.dodgeT > 0 || !(fz > .3) || this.noVault) return false; const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), l = Math.hypot(fx, fz), dx = (fx * cs - fz * sn) / l, dz = (-fx * sn - fz * cs) / l, v = Math.hypot(this.vel.x, this.vel.z), F = this.G.physics;
+    const cap = air ? Math.min(this.pos.y + .95, this.leftY + REACH) : this.pos.y + REACH, m = find(F, this.pos, dx, dz, air ? .3 : .45 + Math.min(.6, v * .1), cap, this.radius, this.tall); if (!m) return false;
+    this.over = start(F, this.pos, m, dx, dz, Math.max(v, 3.4 * this.pace * this.moveScale)); this.crouchToggle = false; this.slideT = 0; this.jumpT = 0; this.punch(-.55, 0, .75); this.G.events.emit('player:vault', { surface: this.over.surface, over: m.over, height: m.top - this.pos.y }); return true;
   }
   // Purely visual camera punch: rx pitch, ry yaw, rz roll (radians/s impulses).
   punch(rx, ry, rz) { this.kickVel.x += rx; this.kickVel.y += ry; this.kickVel.z += rz; }
@@ -60,12 +67,23 @@ export class Player {
     const k = this.grounded ? (moving ? 12 : 15) : 2.2; this.vel.x = damp(this.vel.x, tx, k, dt); this.vel.z = damp(this.vel.z, tz, k, dt);
     if (down) { const k = this.slideT / SLIDE, v = this.slideV * (.42 + .58 * k ** .7); this.vel.x = this.slideX * v; this.vel.z = this.slideZ * v; }
     if (this.dodgeT > 0) { const v = 4 + 26 * this.dodgeT; this.vel.x = this.dodgeX * v; this.vel.z = this.dodgeZ * v; }
-    if (ctl && this.grounded && I.hit('Space')) { if (this.crouchToggle && !down) this.crouchToggle = false; else { this.crouchToggle = false; this.vel.y = 4.7; this.grounded = false; events.emit('player:jump', {}); } }
-    if (dt) {
+    if (this.pull && !this.over) { this.vel.x = this.pull.x; this.vel.z = this.pull.z; }
+    // A press just before you land still counts, and so does one just after you ran off an edge
+    this.jumpT = (this.jumpT || 0) - dt; this.airT = this.grounded ? 0 : (this.airT || 0) + dt; if (this.grounded) this.leftY = this.pos.y; if (ctl && I.hit('Space')) this.jumpT = .14; if (!ctl) this.jumpT = 0;
+    if (this.jumpT > 0 && !this.over && !this.rail) {
+      if (this.crouchToggle && !down) { if (this.grounded) { this.crouchToggle = false; this.jumpT = 0; } }
+      else if (this.vault(fx, fz, !this.grounded)) { } else if (this.grounded || this.airT < .1 && this.vel.y <= 0) { this.jumpT = 0; this.airT = 1; this.crouchToggle = false; this.vel.y = 4.7; this.grounded = false; events.emit('player:jump', {}); }
+    } else if (ctl && !this.grounded && !this.over && this.vel.y < 1.2 && fz > .3) this.vault(fx, fz, true); // jumped at it: catch the edge
+    if (this.over && (!this.alive || this.rail)) this.over = null;
+    if (dt && this.over) {
+      const m = this.over; if (run(m, this.pos, dt)) { this.over = null; this.vel.set(m.dx * m.speed, m.over ? -1 : 0, m.dz * m.speed); this.grounded = true; this.leftY = this.pos.y; this.landVel -= .9; events.emit('player:step', { surface: physics.surfaceAt(this.pos.x, this.pos.z, this.pos.y), sprint: true, crouch: false, foot: 0 }); }
+      else { this.vel.set(m.dx * m.speed, 0, m.dz * m.speed); this.grounded = false; }
+    } else if (dt) {
       if (!this.grounded || this.vel.y > 0) this.vel.y -= 14 * dt; else this.vel.y = -0.5;
       const vy = this.vel.y, was = this.grounded; const r = this.rail ? (this.vel.set(0, 0, 0), { grounded: true }) : physics.moveCylinder(this.pos, this.vel, dt, this.radius, this.height); // rail: something else carries you
       this.grounded = r.grounded; if (!was && r.grounded && vy < -2) { this.landVel -= Math.min(2.4, -vy * 0.28); events.emit('player:land', { speed: -vy, surface: physics.surfaceAt(this.pos.x, this.pos.z, this.pos.y) }); }
     }
+    const lift = this.over ? Math.sin(Math.min(1, this.over.t * 1.05) * Math.PI) : 0; this.hoist = damp(this.hoist || 0, lift, this.over ? 22 : 12, dt);
     this.speed = Math.hypot(this.vel.x, this.vel.z); const sf = Math.min(1, this.speed / 4.1);
     if (this.grounded && this.speed > 0.4 && !down) {
       const o = this.stride; this.stride += dt * this.speed / (this.sprinting ? 2.35 : 1.62) * Math.PI; // one step per PI
@@ -82,13 +100,13 @@ export class Player {
     if (this.alive && time.t - this.lastHurt > 4.5 && this.health < this.maxHealth) this.health = Math.min(this.maxHealth, this.health + 34 * dt);
     if (!this.alive) this.deadT = (this.deadT || 0) + dt;
     const dead = this.alive ? 0 : Math.min(1, this.deadT * 1.7), de = Math.max(1 - (1 - dead) ** 3, this.lie || 0);
-    this.eye = (1.64 - this.crouch * 0.6 - de * 1.28 - (this.sit || 0) * .44) * this.tall; const bob = (1 - this.ads * 0.82) * (down ? 0 : sf) * (this.sprinting ? 1.7 : 1) * (this.grounded ? 1 : 0);
+    this.eye = (1.64 - this.crouch * 0.6 - de * 1.28 - (this.sit || 0) * .44 - this.hoist * .3) * this.tall; const bob = (1 - this.ads * 0.82) * (down ? 0 : sf) * (this.sprinting ? 1.7 : 1) * (this.grounded ? 1 : 0);
     this.bob = damp(this.bob || 0, bob, 9, dt); const st = this.stride;
-    this.roll = damp(this.roll, -fx * 0.014 * (1 - this.ads) + this.slid * .055, 8, dt);
+    this.roll = damp(this.roll, -fx * 0.014 * (1 - this.ads) + this.slid * .055 + this.hoist * .07, 8 + this.hoist * 10, dt);
     this.eyePos.set(this.pos.x, this.pos.y + this.eye + this.land * 0.35 + -Math.abs(Math.cos(st)) * 0.028 * this.bob + 0.014 * this.bob, this.pos.z);
     this.eyePos.x += cs * Math.sin(st) * 0.014 * this.bob; this.eyePos.z += -sn * Math.sin(st) * 0.014 * this.bob;
     camera.position.copy(this.eyePos); camera.rotation.order = 'YXZ';
-    camera.rotation.set(THREE.MathUtils.clamp(this.pitch + this.recoil.x, -1.54, 1.54) + this.kick.x + this.land * 0.05 + T * 0.05 * Math.sin(q * 1.3), this.yaw + this.recoil.y + this.kick.y + T * 0.045 * Math.sin(q * 1.7 + 2), this.roll + this.kick.z + T * 0.05 * Math.sin(q * 1.1 + 4) + Math.sin(st) * 0.0028 * this.bob + de * 0.75);
+    camera.rotation.set(THREE.MathUtils.clamp(this.pitch + this.recoil.x, -1.54, 1.54) + this.kick.x + this.land * 0.05 - this.hoist * .05 + T * 0.05 * Math.sin(q * 1.3), this.yaw + this.recoil.y + this.kick.y + T * 0.045 * Math.sin(q * 1.7 + 2), this.roll + this.kick.z + T * 0.05 * Math.sin(q * 1.1 + 4) + Math.sin(st) * 0.0028 * this.bob + de * 0.75);
     const base = this.G.settings.fov * (this.lens || 1), zoom = 1 - this.ads * (1 - 0.78 * this.adsFov); // adsFov<1 = more zoom
     const f = base * zoom + (this.sprinting ? 3.5 : down ? 6 : 0) * (1 - this.ads); this.fov = this.ads > 0.01 ? f : damp(this.fov, f, 9, dt || 1); if (Math.abs(camera.fov - this.fov) > 0.01) { camera.fov = this.fov; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld(); this.forward.set(0, 0, -1).applyQuaternion(camera.quaternion);

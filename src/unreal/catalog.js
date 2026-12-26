@@ -5,7 +5,8 @@ export function catalog(G) {
   const movers = [], skins = [], insts = [], hands = [], level = G.level.group, geo = new Map(), names = new Map();
   // one mesh file per geometry and material; two objects that share both share the file
   const key = (pre, o) => { const m = [].concat(o.material)[0], id = o.geometry.uuid + (m.name || ''); if (geo.has(id)) return geo.get(id); let k = pre + clean(o.name || m.name || 'mesh'), n = names.get(k) || 0; names.set(k, n + 1); if (n) k += '_' + n; geo.set(id, k); return k; };
-  level.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && up(o, p => DOORS.test(p.name))) movers.push({ o, key: key('d_', o), at: 'level' }); });
+  // the shutter's stand-in on the plaza side is only for the browser: here the arcade is never switched off
+  level.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && up(o, p => DOORS.test(p.name)) && !up(o, p => p.name === 'door_shutter_plaza')) movers.push({ o, key: key('d_', o), at: 'level' }); });
   const seen = new Set(), bodies = [...(G.enemies.pool || [])].filter(e => e.body && !seen.has(e.body) && seen.add(e.body));
   for (const e of bodies) { const B = e.body, kind = B.rig.kind; B.lods[0].forEach((o, i) => skins.push({ o, body: B, kind, part: i, key: `bot_${kind}_${['shell', 'glow', 'heat'][i]}`, mat: o.material })); }
   const skip = o => up(o, p => p === level || p.name === 'fixtures' || p.name === 'enemy' || p === G.camera);

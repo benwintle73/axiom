@@ -5,7 +5,8 @@ import { rnd } from './util.js';
 //  armour  ceramic chips and a few sparks                                                core    it opens: white heat, arcs, burning oil
 const V = () => new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 export function createMachineFx(G, K) {
-  const { events: E, camera, physics } = G, { spark, puff, arc, disc, glow, amb, basis, cone, few, light, flare } = K, P = V(), Nn = V(), R = V(), A = V(), B = V(), Z = V();
+  const { events: E, camera, physics } = G, { spark, puff, arc, disc, amb, basis, cone, few, light } = K, clear = p => Math.min(1, Math.max(.2, p.distanceTo(camera.position) / 3.6)), glow = (p, s, l, r, g, b, a = 1) => { const n = clear(p); K.glow(p, s * n, l, r * n * n, g * n * n, b * n * n, a); }, flare = (p, s, l, n) => K.flare(p, s * clear(p), l, n), // at arm's length the light of it must not hide the thing itself
+    P = V(), Nn = V(), R = V(), A = V(), B = V(), Z = V();
   const wet = p => !!K.flood?.wet(p.x, p.z), floorAt = p => K.ground(p.x, p.z, p.y + .05, .02), kindOf = e => e?.role0 || e?.kind || 'sentinel', far = p => p.distanceToSquared(camera.position) > 4900;
   // building blocks. basis(n) has to be called before any of them
   const sparksAt = (p, n, c, s0, s1, spread, life, h, fl) => { for (let i = 0; i < c * few; i++) { const k = Math.random(); spark(p, cone(n, spread, rnd(s0, s1)), rnd(life * .35, life), .0052, rnd(.014, .036), h[0] * (.7 + k * .6), h[1] * (.6 + k * .8), h[2] * (.5 + k), 10.5, 1.3, fl); } };

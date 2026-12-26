@@ -20,6 +20,23 @@ export const ANSWERS = {
   onegun:    { id: 'tune',   name: 'TUNED ARMOR', counter: 'It is tuned to one gun. Use another', saw: '% of kills with one gun' },
   retreat:   { id: 'cutoff', name: 'CUT-OFF TEAM', counter: 'They split up to get behind you. Hit the half in front', saw: '% of the fight falling back' },
 };
+// ... and the nearest of them says so, in the open, so that you know it was you. Spoken by tools/audio/learned.py
+export const HEARD = {
+  range: 'Long range shots logged. Bring up the shields.',
+  heads: 'Head shots logged. Adding armor.',
+  explosive: 'Explosives logged. Spread out.',
+  indoors: 'Target stays indoors. Search every room.',
+  still: 'Target is holding still. Flush them out.',
+  close: 'Target gets close. Keep your distance.',
+  hack: 'Intrusion logged. Hardening all units.',
+  legs: 'Leg shots logged. Guard your legs.',
+  reload: 'Target reloads in the open. Rush the next one.',
+  slide: 'Target slides. Aim low.',
+  onegun: 'Same weapon every time. Armor adjusted.',
+  retreat: 'Target falls back. Get behind them.',
+  more: 'Pattern confirmed. Adding more.',
+  lost: 'Target has changed. Pattern discarded.',
+};
 export const TUNE = {
   memory: 14,        // kills it remembers, fading
   timeMemory: 75,    // seconds of fighting it remembers, fading
