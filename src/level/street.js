@@ -78,5 +78,5 @@ export async function buildStreet(G, ctx) {
   const floor = (x0, x1, z0, z1, mat, name, grp, solid = true) => { const nx = Math.max(1, Math.round((x1 - x0) / 11)), nz = Math.max(1, Math.round((z1 - z0) / 11)), g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz).rotateX(-HP).translate((x0 + x1) / 2, 0, (z0 + z1) / 2), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / 2.4, -p.getZ(i) / 2.4); const o = finish(new THREE.Mesh(g, mat), name, 'ground', 'ground'); o.castShadow = false; grp.add(o); if (solid) ground.push(o); return o; };
   floor(-11.5, 11.5, -48.2, 28.3, M.road, 'ground_road', zones.avenue); floor(-22, -11.5, -51, 28.3, M.pave, 'ground_paveW', zones.avenue); floor(11.5, 22, -51, 28.3, M.pave, 'ground_paveE', zones.avenue); floor(-22, 22, -151, -97.8, M.pave, 'ground_plaza', zones.plaza);
   S.build(M, groupOf); const lived = homes && await createHomes(G, homes);
-  return lived ? { ...back, homes: lived, update(dt) { back?.update?.(dt); lived.update(dt); } } : back;
+  return { ...back, homes: lived, update(dt) { back?.update?.(dt); lived?.update(dt); } };
 }
