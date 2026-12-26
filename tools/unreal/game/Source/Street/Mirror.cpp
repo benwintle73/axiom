@@ -73,7 +73,7 @@ UStaticMeshComponent* AMirrorPawn::Spawn(const FString& K, bool View) {
 }
 void AMirrorPawn::Clear() {
   for (auto& i : Items) { if (i.Mesh) i.Mesh->DestroyComponent(); if (i.Inst) i.Inst->DestroyComponent(); } for (auto& b : Bodies) for (auto& p : b->Part) for (auto* c : p) if (c) c->DestroyComponent();
-  for (auto& b : Bends) for (auto* c : b->Lod) if (c) c->DestroyComponent(); Bends.Reset(); StateName.Reset(); if (Torch) Torch->SetVisibility(false); Tor[3] = 0; TorNew = false;
+  for (auto& b : Bends) for (auto* c : b->Lod) if (c) c->DestroyComponent(); Bends.Reset(); StateName.Reset(); if (Torch) Torch->SetVisibility(false); Tor[3] = 0; TorNew = false; ExpTo = ExpAt = 0; if (Cam) Cam->PostProcessSettings.bOverride_AutoExposureBias = false;
   for (auto& l : Lamp) if (l.C) { l.C->SetIntensity(l.I0); } Items.Reset(); Bodies.Reset(); Lamp.Reset(); Keep.Reset(); Meshes.Reset(); for (auto& p : Pool) { p.V.Reset(); p.Floats = 0; } Quads.Reset(); QuadKind.Reset(); Have = false;
 }
 void AMirrorPawn::Names(const FString& Json) {
@@ -108,7 +108,7 @@ void AMirrorPawn::Pose(FBend& B) {
 }
 // ---- numbers with a name: every one is a vector of the material collection. Three of them are also the torch in his hand
 void AMirrorPawn::State(int32 i, const float* V, int32 N) {
-  if (!StateName.IsValidIndex(i)) return; const FString& S = StateName[i]; if (S == TEXT("torch") && N == 4) { FMemory::Memcpy(Tor, V, 16); TorNew = true; } else if (S == TEXT("beam") && N == 3) { FMemory::Memcpy(Beam, V, 12); TorNew = true; } else if (S == TEXT("torchC") && N == 4) { FMemory::Memcpy(TorC, V, 16); TorNew = true; }
+  if (!StateName.IsValidIndex(i)) return; const FString& S = StateName[i]; if (S == TEXT("torch") && N == 4) { FMemory::Memcpy(Tor, V, 16); TorNew = true; } else if (S == TEXT("beam") && N == 3) { FMemory::Memcpy(Beam, V, 12); TorNew = true; } else if (S == TEXT("torchC") && N == 4) { FMemory::Memcpy(TorC, V, 16); TorNew = true; } else if (S == TEXT("exp") && N == 1) ExpTo = V[0];
   auto* C2 = Coll ? GetWorld()->GetParameterCollectionInstance(Coll) : nullptr; if (!C2) return;
   for (int32 k = 0; k < N; k += 4) { FLinearColor c(0, 0, 0, 0); for (int32 j = 0; j < 4 && k + j < N; j++) c.Component(j) = V[k + j]; const FString Nm = N > 4 ? S + FString::FromInt(k / 4) : S; if (!C2->SetVectorParameterValue(FName(*Nm), c)) { static TSet<FString> Said; bool Had = false; Said.Add(Nm, &Had); if (!Had) UE_LOG(LogTemp, Warning, TEXT("MIRROR no parameter %s"), *Nm); } }
 }
@@ -223,5 +223,7 @@ void AMirrorPawn::Tick(float Dt) {
       const FTransform T0 = Matrix(HandM[h].GetData(), true); const bool Neg = T0.GetDeterminant() < 0; const FVector Sc = Neg ? FVector(1, -1, 1) : FVector::OneVector; if (!c->GetRelativeScale3D().Equals(Sc)) c->SetRelativeScale3D(Sc);
       for (int32 b = 0; b < B.Num(); b++) { FString N = Ref.GetBoneName(b).ToString(); int32 J = -1; if (N.RemoveFromStart(TEXT("j"))) J = FCString::Atoi(*N); if (J < 0 || J > 16) { B[b] = FTransform::Identity; continue; } float m[12]; FMemory::Memcpy(m, HandM[h].GetData() + J * 12, 48); if (Neg) for (int k = 0; k < 4; k++) m[k] = -m[k]; /* the mirrored side: eye y is the game's x, undone again by the component's scale */ B[b] = Matrix(m, true); }
       c->MarkRefreshTransformDirty(); } }
+  if (ExpTo > 0) { static float Bias = -99; if (Bias < -98) { Bias = .45f; FParse::Value(FCommandLine::Get(), TEXT("ExpAdd="), Bias); } // the eye: slow to get used to the dark, quicker to the light (metro.js: adapt)
+    ExpAt = ExpAt <= 0 ? ExpTo : ExpAt + (ExpTo - ExpAt) * (1 - FMath::Exp(-(ExpTo > ExpAt ? .9f : 1.9f) * Dt)); Cam->PostProcessSettings.bOverride_AutoExposureBias = true; Cam->PostProcessSettings.AutoExposureBias = FMath::Log2(ExpAt) + Bias; }
   Lantern(); Effects();
 }

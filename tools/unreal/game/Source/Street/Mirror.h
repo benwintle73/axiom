@@ -28,6 +28,6 @@ private:
   void Net(); bool Message(const uint8* B, int32 N); void Names(const FString& Json); void Clear(); void Effects(); void Lamps(); void Note(const FString& S); void SpawnBend(FMirrorItem& I, int32 Lods); void Pose(FBend& B); void State(int32 i, const float* V, int32 N); void Lantern();
   UStaticMesh* Find(const FString& Key); UStaticMeshComponent* Spawn(const FString& Key, bool View);
   FSocket* Listen = nullptr; FSocket* Peer = nullptr; TArray<uint8> In; int32 At = 0; uint32 Seq = 0; double Noted = 0; int32 Frames = 0; float Worst = 0;
-  TArray<FMirrorItem> Items; TArray<TUniquePtr<FBody>> Bodies; TArray<TUniquePtr<FBend>> Bends; TArray<FString> StateName; float Tor[4] = { 0 }, Beam[3] = { 0, 0, -1 }, TorC[4] = { 1, 1, 1, 1 }; bool TorNew = false; TArray<FString> LampId; TArray<FLamp> Lamp; TMap<FString, UStaticMesh*> Meshes; TArray<TArray<float>> HandM; bool HandNew = false;
+  TArray<FMirrorItem> Items; TArray<TUniquePtr<FBody>> Bodies; TArray<TUniquePtr<FBend>> Bends; TArray<FString> StateName; float Tor[4] = { 0 }, Beam[3] = { 0, 0, -1 }, TorC[4] = { 1, 1, 1, 1 }; bool TorNew = false; float ExpTo = 0, ExpAt = 0; TArray<FString> LampId; TArray<FLamp> Lamp; TMap<FString, UStaticMesh*> Meshes; TArray<TArray<float>> HandM; bool HandNew = false;
   float C[26] = { 0 }; bool Have = false; FPoolCopy Pool[8]; TArray<float> Quads; TArray<uint8> QuadKind; float Air[61] = { 0 }; FQuadBuf Add, Soft, VAdd, VSoft; float Hes = 0, Clock = 0;
 };

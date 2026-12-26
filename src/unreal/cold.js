@@ -53,5 +53,5 @@ export function state(G) {
   const L = G.level.life, steam = G.level.group.getObjectByName('steam'), v = u => () => u.value.toArray(), one = u => () => [u.value], R = G.lighting.U, e = () => G.lighting.zones.eye;
   return [['power', 4, v(U.mcPw)], ['hot', 6, () => U.mcHot.value], ['news', 4, v(U.mcNews)], ['order', 4, v(U.mcOrder)], ['clock', 1, one(U.mcClock)], ['dawn', 1, one(U.mcDawn)], ['tv', 1, one(U.mcTv)], ['time', 1, () => [G.time.t % 3600]], ['torchOn', 1, one(U.mcTorch)],
     ['torch', 4, v(R.uHeadP)], ['beam', 3, () => R.uHeadD.value.toArray().slice(0, 3)], ['torchC', 4, v(R.uHeadC)], ['back', 4, v(R.uHeadB)], ['backC', 3, () => R.uHeadBC.value.toArray().slice(0, 3)],
-    ['steam', 3, () => steam?.visible ? steam.material.uniforms.mcA.value : [0, 0, 0]], ['snow', 4, () => { const c = L.snow.material.uniforms.mcC.value; return [c.x, c.y, c.z, L.snow.visible ? 1 : 0]; }], ['amb', 3, () => e().amb], ['room', 3, () => e().room], ['fog', 4, () => e().fog]];
+    ['steam', 3, () => steam?.visible ? steam.material.uniforms.mcA.value : [0, 0, 0]], ['snow', 4, () => { const c = L.snow.material.uniforms.mcC.value; return [c.x, c.y, c.z, L.snow.visible ? 1 : 0]; }], ['amb', 3, () => e().amb], ['room', 3, () => e().room], ['fog', 4, () => e().fog], ['exp', 1, () => [e().exp]]];
 }
