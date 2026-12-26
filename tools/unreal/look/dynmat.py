@@ -37,6 +37,13 @@ VCN = lambda m: node(m, U.MaterialExpressionVertexColor, -1100, 1200)
 DM = {k: body('M_Dyn_' + k, k) for k in ('solid', 'coat', 'decal')}
 OPQ = U.BlendMode.BLEND_OPAQUE; DM['glow'] = flat('M_Glow', 'return T.rgb*K;', lambda m: dict(T=(vec(m, 'Tint', (0, 0, 0, 1), 0), ''), K=(scalar(m, 'Gain', 3.6, 100), '')), OPQ)
 DM['beam'] = flat('M_Beam', 'return V*V*T.rgb*K;', lambda m: dict(V=(VCN(m), ''), T=(vec(m, 'Tint', (0, 0, 0, 1), 0), ''), K=(scalar(m, 'Gain', 3.0, 100), '')))
+# the scout's light, as the game draws it: lit rain, brightest through its middle, nothing at its outline or in front of your face; and the soft pool where it lands
+def ldir(m, y): t = node(m, U.MaterialExpressionTransform, -1300, y, transform_source_type=U.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL, transform_type=U.MaterialVectorCoordTransform.TRANSFORM_WORLD); return t
+def air(m):
+    lp = node(m, U.MaterialExpressionLocalPosition, -1900, 300); rad = custom(m, 'return normalize(float3(P.x,0,P.z)+1e-5);', dict(P=(lp, '')), F3); a, b = ldir(m, 300), ldir(m, 450); link(rad, '', a, ''); link(node(m, U.MaterialExpressionConstant3Vector, -1900, 450, constant=U.LinearColor(0, 1, 0, 1)), '', b, '')
+    return dict(LP=(lp, ''), R=(a, ''), A=(b, ''), P=(node(m, U.MaterialExpressionWorldPosition, -1100, 600), ''), CP=(node(m, U.MaterialExpressionCameraPositionWS, -1100, 700), ''), T=(vec(m, 'Tint', (0, 0, 0, 1), 0), ''), K=(scalar(m, 'Gain', 1.15, 100), ''))
+DM['air'] = flat('M_BeamAir', 'float3 V=CP-P; float d=length(V)*.01; float f=abs(dot(normalize(normalize(R)+.26*normalize(A)),normalize(V))); float u=saturate(-LP.y*.01); return pow(1-u,1.6)*f*f*(3-2*f)*smoothstep(.4,3.2,d)*T.rgb*K;', air)
+DM['pool'] = flat('M_BeamPool', 'return V.r*T.rgb*K;', lambda m: dict(V=(VCN(m), ''), T=(vec(m, 'Tint', (0, 0, 0, 1), 0), ''), K=(scalar(m, 'Gain', .5, 100), '')))
 DM['screen'] = flat('M_Screen', 'return B*T.rgb*K;', lambda m: dict(B=(dtexp(m, 'Base', '/Engine/EngineResources/Black', ST.SAMPLERTYPE_COLOR, UV(m, 0), 300), 'RGB'), T=(vec(m, 'Tint', (1.9, 1.9, 1.9, 1), 0), ''), K=(scalar(m, 'Gain', 1.6, 100), '')), OPQ)
 LENS = '''float2 s=(VP*2-1)*float2(1,-1); float3 v=normalize(float3(s*Tan.xy,-1)); float3 d=float3(dot(v,AX.xyz),dot(v,AY.xyz),dot(v,AZ.xyz)); float2 a=d.xy/max(-d.z,.05); float r=length(a); float2 b=abs(a); float fw=fwidth(r)+1e-6;
 #define LN(D,w) (1-smoothstep((w),(w)+fw*1.4,(D)))
@@ -75,12 +82,12 @@ flat('M_Pulse', PULSE, lambda m: dict(P=(node(m, U.MaterialExpressionWorldPositi
 # ---- one instance per look, then the meshes
 DI = {}
 def inst(q, key):
-    n = 'MI_' + (q['name'] or key); kind = 'glow' if any(k in key for k in ('_glow', '_heat')) and 'charge' not in key or key.endswith('_light') else 'beam' if 'beam' in key else 'screen' if key.endswith('_screen') else 'lens' if key.endswith('_lens') else 'decal' if q['transparent'] else 'coat' if (q.get('clearcoat') or 0) > .1 else 'solid'
-    tx = q['tex']; n = 'MI_' + '_'.join(str(v) for v in (q['name'] or key, *(tx.get('map') or '').split('_')[-2:]) if v) if q['name'] == 'machine' else n; n = n if kind not in ('glow', 'beam', 'lens', 'screen') else 'MI_' + key.split('_b')[0] if kind == 'glow' else 'MI_' + key
+    n = 'MI_' + (q['name'] or key); kind = 'glow' if any(k in key for k in ('_glow', '_heat')) and 'charge' not in key or key.endswith('_light') else 'air' if key.endswith('enemy_beam') else 'pool' if key.endswith('enemy_beam_1') else 'beam' if 'beam' in key else 'screen' if key.endswith('_screen') else 'lens' if key.endswith('_lens') else 'decal' if q['transparent'] else 'coat' if (q.get('clearcoat') or 0) > .1 else 'solid'
+    tx = q['tex']; n = 'MI_' + '_'.join(str(v) for v in (q['name'] or key, *(tx.get('map') or '').split('_')[-2:]) if v) if q['name'] == 'machine' else n; n = n if kind not in ('glow', 'beam', 'air', 'pool', 'lens', 'screen') else 'MI_' + key.split('_b')[0] if kind == 'glow' else 'MI_' + key
     if n in DI: return DI[n]
     p = f'{DP}/{n}'; i = EA.load_asset(p) if EA.does_asset_exist(p) else AT.create_asset(n, DP, U.MaterialInstanceConstant, U.MaterialInstanceConstantFactoryNew()); ME.set_material_instance_parent(i, DM[kind]); DI[n] = i; V = lambda a, v: ME.set_material_instance_scalar_parameter_value(i, a, float(v)); C = lambda a, c: ME.set_material_instance_vector_parameter_value(i, a, U.LinearColor(*[float(v) for v in c[:3]], 1))
     if kind == 'lens': V('Gun', 1 if '_bk_' in key else 0)
-    elif kind in ('glow', 'beam'): C('Tint', [a * (q.get('ei') or 1) for a in q['emissive']] if q.get('emissive') and max(q['emissive']) > 0 else q['color'] or (1, 1, 1))
+    elif kind in ('glow', 'beam', 'air', 'pool'): C('Tint', [a * (q.get('ei') or 1) for a in q['emissive']] if q.get('emissive') and max(q['emissive']) > 0 else q['color'] or (1, 1, 1))
     elif kind != 'screen':
         T = lambda a, k: tx.get(k) and ME.set_material_instance_texture_parameter_value(i, a, EA.load_asset('/Game/Street/Tex/' + tx[k])); T('Base', 'map'); T('Normal', 'normalMap'); T('Orm', 'roughnessMap'); C('Color', q['color']); V('Rough', q['rough']); V('Metal', q['metal']); V('HasOrm', 1 if tx.get('roughnessMap') else 0); V('HasVC', 1 if q['vc'] else 0); V('NK', abs((q.get('normalScale') or [1])[0])); V('FlipV', 0 if (tx.get('map') or '').startswith(('weapons', 'enemy')) else 1); V('Kind', 2 if 'hand' in (q['name'] or '') else 1 if 'weapon' in (q['name'] or '') else 0)
         if q.get('emissive') and max(q['emissive']) > 0 and q['name'] != 'machine': C('GlowTint', q['emissive']); V('GlowPower', (q['ei'] or 1) * 1.6); T('Glow', 'emissiveMap')

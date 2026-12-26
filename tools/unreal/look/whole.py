@@ -92,7 +92,6 @@ LT = {'L_' + l['id']: l for l in S['lights']}; moons = 0
 for a in actors('L_'):
     l = LT[a.get_actor_label()]; k = lc(a); ty = l['type']; k.set_editor_property('volumetric_scattering_intensity', dict(search=.02, flood=.3, fire=.06, moon=.6, shaft=1.6).get(ty, .5))
     if ty == 'fire': k.set_source_radius(60); k.set_intensity(k.get_editor_property('intensity') * .5); k.set_light_color(U.LinearColor(1, .36, .10))
-    if ty == 'search': k.set_intensity(12600 if l['zone'] == 'avenue' else 5900)  # a bright pool on the road, not a white hole
     if ty == 'moon':
         moons += 1
         if moons > 1: ACT.destroy_actor(a)
