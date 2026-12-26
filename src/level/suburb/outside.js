@@ -1,13 +1,13 @@
 // Everything outdoors in Alder Reach. Shared kit for street, houses, gardens, trees and life: models, one merger, cards on walls and on the ground.
 import * as THREE from 'three';
-import { Merger, loadModels, mat4, rnd, isLight } from '../build.js';
+import { createHomes } from '../homes.js'; import { Merger, loadModels, mat4, rnd, isLight } from '../build.js';
 import { buildStreet } from './street.js'; import { buildHouses } from './houses.js'; import { buildGardens } from './gardens.js'; import { buildTrees } from './trees.js'; import { createLife } from './life.js';
 const FEW = new Set(['metal', 'rubber', 'concrete', 'fabric', 'dglass', 'glass', 'chrome', 'warm', 'bark', 'mark', 'card', 'paving', 'decal']);
 export async function buildOutside(G, ctx) {
   const L = G.layout, lo = isLight(G), { S: M, X, at } = ctx.suburb, rand = rnd(2090), zone = ctx.zones.suburb, [H, P, F, V] = await Promise.all(['sb_houses', 'sb_props', 'sb_trees', 'city_vehicles'].map(n => loadModels(G, n)));
   // chunks: 3 across, 4 down for the big sets, halves for the small ones; what stands beyond the edge has its own
   const chunkOf = (x, z) => 'g' + (x < 0 ? 0 : 1) + (z > 31 ? 0 : z > 3 ? 1 : 2), S = new Merger((c, m) => FEW.has(m) && c[0] === 'g' ? 'h' + (c[2] > 1 ? 1 : 0) : c), PI = Math.PI;
-  const K = { G, L, lo, rand, S, H, P, F, V, M, X, at, zone, ctx, PI, HP: PI / 2, chunkOf,
+  const K = { G, L, lo, homes: [], rand, S, H, P, F, V, M, X, at, zone, ctx, PI, HP: PI / 2, chunkOf,
     // a model at x, z. o: {y, s, sy, tint, skip, chunk, tilt: Matrix4}
     put(lib, x, z, yaw = 0, o = {}) { const m = mat4(x, o.y || 0, z, yaw, o.sx ?? o.s ?? 1, o.sy ?? o.s ?? 1, o.sz ?? o.s ?? 1); if (o.tilt) m.multiply(o.tilt); S.put(lib, m, o.chunk || chunkOf(x, z), { win: [1, 1, 1], ...o }); },
     raw(pos, nor, uv, ix, mat, chunk, col = [255, 255, 255, 255]) { const g = new THREE.BufferGeometry(), n = pos.length / 3, N = new Int8Array(n * 4), C = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { N.set([nor[i * 3] * 127, nor[i * 3 + 1] * 127, nor[i * 3 + 2] * 127], i * 4); C.set(col, i * 4); } g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); g.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); g.setIndex(ix); S.add(g, mat, new THREE.Matrix4(), chunk); },
@@ -18,5 +18,5 @@ export async function buildOutside(G, ctx) {
     boxes: k => L.boxes.filter(b => b.kind === k && b.z < 62 && b.z > -65) };
   buildStreet(K); buildHouses(K); buildGardens(K); const trees = buildTrees(K), life = createLife(K, trees);
   S.build({ ...ctx.materials, ...M, win: M.pane }, () => zone); for (const o of zone.children) if (/^far|^back/.test(o.name)) o.castShadow = false;
-  return life;
+  if (!K.homes.length) return life; const lived = await createHomes(G, K.homes, ctx.textures.rooms); return { ...life, homes: lived, update(dt) { life.update?.(dt); lived?.update(dt); } };
 }
