@@ -18,6 +18,7 @@ It is being made one chapter at a time. Playable now:
 - **Chapter 9: Evolution.** A house on a frozen ridge, a door that should not be there, and a long way down.
 - **Chapter 10: Winter.** The coldest night of the year, three places to keep warm, and not enough to burn.
 - **Chapter 11: Uprising.** Tokyo in the rainy season: old lanes, a long bridge, and machines that know every order ever given.
+- **Chapter 12: The Last War.** A cold sea, a dark shore, and one very large friend.
 
 AXIOM studies how you fight and sends machines built to beat it.
 

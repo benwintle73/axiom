@@ -63,6 +63,9 @@ LOOKS.wing = look({ amb: [.042, .048, .058], sky: [.10, .10, .11], gloss: .30, f
 LOOKS.motor = LIT.motor = look({ amb: [.034, .042, .058], gloss: .15, fog: [.0028, .0028, .3, 1.35], room: [.018, .023, .034], vol: 1.2, exp: 1.80, rim: [.42, .44, .56], fill: [.22, .26, .35] });
 // chapter 11: a city in the rain, painted by render/garden.js; a shop that is always open, a lobby, a room with one lamp, and one with a hundred and forty handles
 LOOKS.lanes = LOOKS.kappa = LOOKS.bridge = LOOKS.square = LOOKS.mast = LOOKS.green = look({ out: 1 });
+// chapter 12: the sea and the island by render/garden.js; a hold with one lamp
+LOOKS.boat = LOOKS.beach = look({ out: 1 });
+LOOKS.hold = LIT.hold = look({ amb: [.040, .034, .028], sky: [.06, .06, .07], gloss: .1, fog: [.0040, .0040, .3, 1.35], room: [.030, .023, .015], vol: 1.4, exp: 1.72, rim: [.80, .52, .28], fill: [.30, .27, .24] });
 LOOKS.konbini = LIT.konbini = look({ amb: [.090, .096, .104], sky: [.12, .13, .14], gloss: .55, fog: [.0016, .0016, .2, 1.35], room: [.120, .128, .138], vol: .5, exp: 1.02, rim: [.90, .94, 1], fill: [.62, .65, .70] });
 LOOKS.lobby = look({ amb: [.026, .031, .042], gloss: .75, fog: [.0040, .0046, .3, 1.35], room: [.014, .018, .027], vol: 1.4, exp: 1.92, rim: [.36, .42, .54], fill: [.20, .24, .32] }); LIT.lobby = look({ amb: [.058, .062, .070], sky: [.10, .10, .11], gloss: .8, fog: [.0026, .0026, .2, 1.35], room: [.052, .056, .066], vol: 1, exp: 1.24, rim: [.84, .86, .94], fill: [.48, .50, .56] });
 LOOKS.oba = LIT.oba = look({ amb: [.046, .042, .040], sky: [.08, .085, .10], gloss: .10, fog: [.0024, .0024, .3, 1.4], room: [.034, .026, .018], vol: 1.2, exp: 1.58, rim: [.90, .60, .34], fill: [.32, .30, .29] });
@@ -82,6 +85,7 @@ SKIES.town = SKIES.rail = SKIES.lane = SKIES.pass = SKIES.coach = SKIES.home = {
 SKIES.white = { z: [.1, .1, .1], h: [.1, .1, .1], g: [0, 0, 0], r: [0, 0, 0], dark: [0, 0, 0], lit: [0, 0, 0], k: [3, 20] };
 SKIES.ridge = SKIES.porch = { z: [.1, .1, .1], h: [.1, .1, .1], g: [0, 0, 0], r: [0, 0, 0], dark: [0, 0, 0], lit: [0, 0, 0], k: [3, 20] };
 SKIES.lanes = SKIES.konbini = SKIES.kappa = SKIES.bridge = SKIES.square = SKIES.lobby = SKIES.mast = SKIES.green = SKIES.oba = { z: [.1, .1, .1], h: [.1, .1, .1], g: [0, 0, 0], r: [0, 0, 0], dark: [0, 0, 0], lit: [0, 0, 0], k: [3, 20] };
+SKIES.boat = SKIES.beach = SKIES.hold = SKIES.ridge;
 export const LOWFOG = -8; // chapter 2, roof: the fog layer lies on the streets eight metres below
 // a little standing water where a pipe has broken: x, z, radius, amount
 export const POOL = { metro: [-5.4, -182.4, 2.1, 1] };
