@@ -5,6 +5,7 @@
 #include "Components/LightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/PoseableMeshComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/GameViewportClient.h"
@@ -17,6 +18,8 @@
 #include "ImageUtils.h"
 #include "Interfaces/IPv4/IPv4Address.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "ProceduralMeshComponent.h"
@@ -70,6 +73,7 @@ UStaticMeshComponent* AMirrorPawn::Spawn(const FString& K, bool View) {
 }
 void AMirrorPawn::Clear() {
   for (auto& i : Items) { if (i.Mesh) i.Mesh->DestroyComponent(); if (i.Inst) i.Inst->DestroyComponent(); } for (auto& b : Bodies) for (auto& p : b->Part) for (auto* c : p) if (c) c->DestroyComponent();
+  for (auto& b : Bends) for (auto* c : b->Lod) if (c) c->DestroyComponent(); Bends.Reset(); StateName.Reset(); if (Torch) Torch->SetVisibility(false); Tor[3] = 0; TorNew = false;
   for (auto& l : Lamp) if (l.C) { l.C->SetIntensity(l.I0); } Items.Reset(); Bodies.Reset(); Lamp.Reset(); Keep.Reset(); Meshes.Reset(); for (auto& p : Pool) { p.V.Reset(); p.Floats = 0; } Quads.Reset(); QuadKind.Reset(); Have = false;
 }
 void AMirrorPawn::Names(const FString& Json) {
@@ -78,12 +82,43 @@ void AMirrorPawn::Names(const FString& Json) {
     auto a = v->AsArray(); FMirrorItem I; const FString k = a[0]->AsString(); I.Key = a[1]->AsString(); I.View = a[2]->AsString() == TEXT("view");
     if (k == TEXT("m")) { I.Kind = 0; I.Mesh = Spawn(I.Key, I.View); if (I.Mesh && I.View) I.Mesh->SetLightingChannels(true, true, false); if (!I.Mesh) { Miss++; UE_LOG(LogTemp, Warning, TEXT("MIRROR missing %s"), *I.Key); } if (I.Mesh && (I.Key.Contains(TEXT("beam")) || I.Key.Contains(TEXT("glow")) || I.Key.Contains(TEXT("light")) || I.Key.Contains(TEXT("lens")))) I.Mesh->SetCastShadow(false); }
     else if (k == TEXT("i")) { I.Kind = 2; if (auto* m = Find(I.Key)) { auto* c = NewObject<UInstancedStaticMeshComponent>(this); c->SetMobility(EComponentMobility::Movable); c->SetupAttachment(RootComponent); c->SetUsingAbsoluteLocation(true); c->SetUsingAbsoluteRotation(true); c->SetStaticMesh(m); c->SetCollisionEnabled(ECollisionEnabled::NoCollision); if (I.Key.Contains(TEXT("hole"))) c->SetCastShadow(false); c->RegisterComponent(); I.Inst = c; Keep.Add(c); } else Miss++; }
+    else if (k == TEXT("p")) { I.Kind = 3; I.View = false; SpawnBend(I, FMath::Clamp(FCString::Atoi(*a[2]->AsString()), 1, 8)); if (!I.Bend->Lod[0]) { Miss++; UE_LOG(LogTemp, Warning, TEXT("MIRROR missing %s_l0"), *I.Key); } }
     else { I.Kind = 1; I.Part = I.Key.EndsWith(TEXT("_glow")) ? 1 : I.Key.EndsWith(TEXT("_heat")) ? 2 : 0; if (!I.Part) { Bodies.Add(MakeUnique<FBody>()); Last = Bodies.Last().Get(); } I.Body = Last; bool Any = false;
       for (int32 b = 0; b < 48; b++) { auto* c = Spawn(FString::Printf(TEXT("%s_b%d"), *I.Key, b), false); I.Body->Part[I.Part].Add(c); if (!c) continue; Any = true; if (I.Part) { c->SetCastShadow(false); auto*& M = I.Body->Mid[I.Part]; if (!M) { M = UMaterialInstanceDynamic::Create(c->GetMaterial(0), this); Keep.Add(M); } c->SetMaterial(0, M); } } if (!Any) { Miss++; UE_LOG(LogTemp, Warning, TEXT("MIRROR missing %s"), *I.Key); } if (!I.Part) I.Body->Gone.Init(1, 48); }
     Items.Add(MoveTemp(I)); }
+  const TArray<TSharedPtr<FJsonValue>>* St = nullptr; if (J->TryGetArrayField(TEXT("state"), St)) for (auto& v : *St) StateName.Add(v->AsArray()[0]->AsString()); // only the chapters that have any
+  if (StateName.Num() && !Coll) { Coll = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Street/Dyn/MPC_State.MPC_State")); if (!Coll) UE_LOG(LogTemp, Error, TEXT("MIRROR no MPC_State")); }
   TMap<FString, ULightComponent*> By; for (TActorIterator<ALight> L(GetWorld()); L; ++L) for (const FName& T : L->Tags) { FString s = T.ToString(); if (s.RemoveFromStart(TEXT("lamp:"))) By.Add(s, L->GetLightComponent()); }
   int32 Lit = 0; for (auto& v : J->GetArrayField(TEXT("lamps"))) { FLamp l; if (auto** c = By.Find(v->AsString())) { l.C = *c; l.I0 = l.C->Intensity; l.D0 = l.C->GetForwardVector(); Lit++; } Lamp.Add(l); }
   UE_LOG(LogTemp, Display, TEXT("MIRROR NAMES %d items, %d missing, %d of %d lamps, %d hands"), Items.Num(), Miss, Lit, Lamp.Num(), Hand.Num());
+}
+
+// ---- what bends. The joints of these meshes all lie at the origin, unturned (prep_dyn.py), so where a joint is now is exactly what the game sends
+void AMirrorPawn::SpawnBend(FMirrorItem& I, int32 Lods) {
+  Bends.Add(MakeUnique<FBend>()); FBend& B = *Bends.Last(); I.Bend = &B; B.J.Init(FTransform::Identity, 256); const bool Person = I.Key.StartsWith(TEXT("folk"));
+  for (int32 l = 0; l < Lods; l++) {
+    const FString N = FString::Printf(TEXT("%s_l%d"), *I.Key, l); auto* M = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/Street/Dyn/%s.%s"), *N, *N), nullptr, LOAD_Quiet | LOAD_NoWarn); B.Map.AddDefaulted(); if (!M) { B.Lod.Add(nullptr); continue; }
+    auto* c = NewObject<UPoseableMeshComponent>(this); c->SetMobility(EComponentMobility::Movable); c->SetupAttachment(RootComponent); c->SetUsingAbsoluteLocation(true); c->SetUsingAbsoluteRotation(true); c->SetUsingAbsoluteScale(true); c->SetSkinnedAssetAndUpdate(M); c->SetBoundsScale(Person ? 2 : 8); c->SetCollisionEnabled(ECollisionEnabled::NoCollision); c->SetGenerateOverlapEvents(false); c->SetVisibility(false); c->RegisterComponent(); Keep.Add(c); Keep.Add(M); B.Lod.Add(c);
+    const auto& Ref = M->GetRefSkeleton(); for (int32 b = 0; b < Ref.GetNum(); b++) { FString S = Ref.GetBoneName(b).ToString(); B.Map.Last().Add(S.RemoveFromStart(TEXT("j")) && S.IsNumeric() ? FCString::Atoi(*S) : -1); }
+  }
+}
+void AMirrorPawn::Pose(FBend& B) {
+  for (int32 l = 0; l < B.Lod.Num(); l++) { auto* c = B.Lod[l]; if (!c) continue; const bool On = l == B.Shown; if (c->GetVisibleFlag() != On) c->SetVisibility(On); if (!On) continue;
+    c->SetWorldTransform(B.Root); auto& T = c->BoneSpaceTransforms; const auto& Map = B.Map[l]; for (int32 b = 0; b < T.Num() && b < Map.Num(); b++) T[b] = B.J.IsValidIndex(Map[b]) ? B.J[Map[b]] : FTransform::Identity; c->MarkRefreshTransformDirty(); }
+}
+// ---- numbers with a name: every one is a vector of the material collection. Three of them are also the torch in his hand
+void AMirrorPawn::State(int32 i, const float* V, int32 N) {
+  if (!StateName.IsValidIndex(i)) return; const FString& S = StateName[i]; if (S == TEXT("torch") && N == 4) { FMemory::Memcpy(Tor, V, 16); TorNew = true; } else if (S == TEXT("beam") && N == 3) { FMemory::Memcpy(Beam, V, 12); TorNew = true; } else if (S == TEXT("torchC") && N == 4) { FMemory::Memcpy(TorC, V, 16); TorNew = true; }
+  auto* C2 = Coll ? GetWorld()->GetParameterCollectionInstance(Coll) : nullptr; if (!C2) return;
+  for (int32 k = 0; k < N; k += 4) { FLinearColor c(0, 0, 0, 0); for (int32 j = 0; j < 4 && k + j < N; j++) c.Component(j) = V[k + j]; const FString Nm = N > 4 ? S + FString::FromInt(k / 4) : S; if (!C2->SetVectorParameterValue(FName(*Nm), c)) { static TSet<FString> Said; bool Had = false; Said.Add(Nm, &Had); if (!Had) UE_LOG(LogTemp, Warning, TEXT("MIRROR no parameter %s"), *Nm); } }
+}
+void AMirrorPawn::Lantern() {
+  if (!TorNew) return; TorNew = false; const bool On = Tor[3] > .5f; if (!Torch) { if (!On) return;
+    Torch = NewObject<USpotLightComponent>(this); Torch->SetMobility(EComponentMobility::Movable); Torch->SetupAttachment(RootComponent); Torch->SetUsingAbsoluteLocation(true); Torch->SetUsingAbsoluteRotation(true); Torch->SetIntensityUnits(ELightUnits::Candelas); Torch->SetInnerConeAngle(50); Torch->SetOuterConeAngle(52); /* the shape inside the cone is the material's: hot middle, ring, spill */ Torch->SetAttenuationRadius(4600); Torch->SetSourceRadius(2.2f); Torch->SetCastShadows(true); Torch->VolumetricScatteringIntensity = 1; Torch->SetLightingChannels(true, true, false);
+    if (auto* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Street/Dyn/M_Torch.M_Torch"))) Torch->SetLightFunctionMaterial(M); else { Torch->SetInnerConeAngle(6); Torch->SetOuterConeAngle(24); UE_LOG(LogTemp, Warning, TEXT("MIRROR no M_Torch: a plain cone")); } Torch->RegisterComponent(); Keep.Add(Torch); }
+  if (Torch->GetVisibleFlag() != On) Torch->SetVisibility(On); if (!On) return; const FVector D = WD(V3(Beam[0], Beam[1], Beam[2])).GetSafeNormal(); if (D.IsZero()) return;
+  static float Gain = -1; if (Gain < 0) { Gain = 4; FParse::Value(FCommandLine::Get(), TEXT("TorchGain="), Gain); } // the lamps of the level burn at four times the game's number too (build_ue.py)
+  Torch->SetWorldLocationAndRotation(W(V3(Tor[0], Tor[1], Tor[2])), D.Rotation()); Torch->SetIntensity(Tor[3] * Gain); Torch->SetLightColor(FLinearColor(TorC[0], TorC[1], TorC[2]), false);
 }
 
 void AMirrorPawn::Net() {
@@ -120,6 +155,11 @@ bool AMirrorPawn::Message(const uint8* B, int32 Len) {
     case 12: R.Fs(Air, 61); break;
     case 13: { const uint8 g = R.U1(); const FString Want = g ? TEXT("v_bk_screen") : TEXT("v_vk_screen"); TArray64<uint8> Png; Png.Append(R.P, N - 1); if (UTexture2D* T = FImageUtils::ImportBufferAsTexture2D(Png)) { T->SRGB = true; for (auto& I : Items) if (I.Mesh && I.Key == Want) { if (!I.Mid) I.Mid = I.Mesh->CreateDynamicMaterialInstance(0); if (I.Mid) I.Mid->SetTextureParameterValue(TEXT("Base"), T); } } } break;
     case 14: for (int i = 0; i < 2; i++) { float v[6]; R.Fs(v, 6); if (!Shell.IsValidIndex(i)) continue; const bool On = v[3] > 0; Shell[i]->SetVisibility(On); if (!On) continue; Shell[i]->SetWorldLocation(W(V3(v[0], v[1], v[2]))); Shell[i]->SetWorldScale3D(FVector(v[3] * 2)); ShellMid[i]->SetScalarParameterValue(TEXT("K"), v[4]); ShellMid[i]->SetScalarParameterValue(TEXT("Seed"), v[5]); } break;
+    case 17: for (int32 n = R.U2(); n > 0 && !R.Bad; n--) { const int32 i = R.U2(), Lod = int32(R.U1()) - 1; FBend* Y = Items.IsValidIndex(i) ? Items[i].Bend : nullptr; if (Lod < 0) { if (Y) { Y->Shown = -1; Pose(*Y); } continue; }
+        auto Turn = [&]() { int16 v[4]; for (auto& x : v) x = R.S2(); return (v[0] | v[1] | v[2] | v[3]) ? TOptional<FQuat>(FQuat(-v[0], -v[2], -v[1], v[3]).GetNormalized()) : TOptional<FQuat>(); };
+        V3 P; P.X = R.F(); P.Y = R.F(); P.Z = R.F(); const auto Q = Turn(); if (Y) { Y->Root = FTransform(Q.Get(FQuat::Identity), W(P)); Y->Shown = Y->Lod.IsValidIndex(Lod) && Y->Lod[Lod] ? Lod : 0; }
+        for (int32 c = R.U1(); c > 0 && !R.Bad; c--) { const int32 j = R.U1(); V3 p; p.X = R.S2(); p.Y = R.S2(); p.Z = R.S2(); const auto q = Turn(); if (Y) Y->J[j] = q ? FTransform(*q, W(p / 2000.f)) : FTransform(FQuat::Identity, FVector::ZeroVector, FVector(1e-4)); /* put away */ } if (Y) Pose(*Y); } break;
+    case 18: for (int32 n = R.U2(); n > 0 && !R.Bad; n--) { const int32 i = R.U1(), c = R.U1(); float v[256]; R.Fs(v, c); if (!R.Bad) State(i, v, c); } break;
     case 16: if (GEngine) { const FString Cmd = FString(FUTF8ToTCHAR((const ANSICHAR*)R.P, N)).Left(N); UE_LOG(LogTemp, Display, TEXT("MIRROR CON %s"), *Cmd); float V; if (FParse::Value(*Cmd, TEXT("fill="), V)) Fill->SetIntensity(V); else GEngine->Exec(GetWorld(), *Cmd); } break; // only from the machine itself: see server.mjs
     default: UE_LOG(LogTemp, Warning, TEXT("MIRROR block %d"), K);
     }
@@ -183,5 +223,5 @@ void AMirrorPawn::Tick(float Dt) {
       const FTransform T0 = Matrix(HandM[h].GetData(), true); const bool Neg = T0.GetDeterminant() < 0; const FVector Sc = Neg ? FVector(1, -1, 1) : FVector::OneVector; if (!c->GetRelativeScale3D().Equals(Sc)) c->SetRelativeScale3D(Sc);
       for (int32 b = 0; b < B.Num(); b++) { FString N = Ref.GetBoneName(b).ToString(); int32 J = -1; if (N.RemoveFromStart(TEXT("j"))) J = FCString::Atoi(*N); if (J < 0 || J > 16) { B[b] = FTransform::Identity; continue; } float m[12]; FMemory::Memcpy(m, HandM[h].GetData() + J * 12, 48); if (Neg) for (int k = 0; k < 4; k++) m[k] = -m[k]; /* the mirrored side: eye y is the game's x, undone again by the component's scale */ B[b] = Matrix(m, true); }
       c->MarkRefreshTransformDirty(); } }
-  Effects();
+  Lantern(); Effects();
 }
