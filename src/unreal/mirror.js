@@ -5,7 +5,7 @@ const ORDER = { sparks: 'aP aV aT aC', puffs: 'aP aV aT aC aK', tracers: 'aA aB 
 const ZERO = new Float32Array(16); // the menu has no hands in it
 export class Mirror {
   constructor(G) {
-    this.G = G; this.w = new Writer(); this.seq = 0; this.cat = catalog(G); this.fx = G.weapons.fx; const c = this.cat; let id = 0; this.keys = [];
+    this.G = G; this.w = new Writer(); this.seq = 0; G.level.update(0); /* doors get their real shape on the level's first frame; listed before that, Unreal never heard of them */ this.cat = catalog(G); this.fx = G.weapons.fx; const c = this.cat; let id = 0; this.keys = [];
     const name = (kind, e) => { e.id = id++; this.keys.push([kind, e.key, e.at || '']); }; c.movers.forEach(e => name('m', e)); c.skins.forEach(e => name('s', e)); c.insts.forEach(e => { name('i', e); });
     // every write into an effect pool is noted once, so a spark is sent when it is born and never again
     this.pools = this.fx.pools.map((p, i) => { const q = { p, i, new: new Set(), a: ORDER[POOLS[i]].split(' ').map(k => p.a[k]) }, next = p.next.bind(p); if (q.a.some(a => !a)) throw new Error('pool ' + POOLS[i]); p.next = () => { const n = next(); q.new.add(n); return n; }; return q; });
