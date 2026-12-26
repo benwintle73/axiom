@@ -1,6 +1,6 @@
 # the first street corner, dressed with scanned things (props.py, join.py). Run again: it clears what it put there and starts over
 import random; PO = json.load(open('/work/ph3/out/out.json')); PG = '/Game/Street/Props'; RN = random.Random(7)
-[ACT.destroy_actor(a) for a in ACT.get_all_level_actors() if a.get_actor_label().startswith('PR_')]; SMS = U.get_editor_subsystem(U.StaticMeshEditorSubsystem); PM = {}; MIC = {}
+[ACT.destroy_actor(a) for a in ACT.get_all_level_actors() if a.get_actor_label().startswith('PR_')]; SMS = U.get_editor_subsystem(U.StaticMeshEditorSubsystem); PM = {}; MIC = {}; GLOW = [m['name'] for m in PO['industrial_wall_lamp']['mats'] if m['mode'] == 'BLEND']
 def ptex(f, srgb, comp=None):
     n = 'T_' + os.path.splitext(os.path.basename(f))[0]; t = U.AssetImportTask(); t.filename = f; t.destination_path = PG + '/Tex'; t.destination_name = n; t.automated = True; t.save = False; t.replace_existing = True
     if not EA.does_asset_exist(f'{PG}/Tex/{n}'):
@@ -14,6 +14,7 @@ def pmat(m, wet=.55):
     if m['a']: T('Base', ptex(m['a'], True, C.TC_BC7))
     if m['n']: T('Normal', ptex(m['n'], False, C.TC_NORMALMAP))
     if m['o']: T('Orm', ptex(m['o'], False, C.TC_MASKS)); V('HasOrm', 1); V('MetalTex', 1); V('Metal', 1)
+    LAMP = m['name'] in GLOW; T('Glow', EA.load_asset('/Engine/EngineResources/WhiteSquareTexture')) if LAMP else 0; (ME.set_material_instance_vector_parameter_value(i, 'GlowTint', U.LinearColor(1, .62, .3, 1)), V('GlowPower', 9)) if LAMP else 0
     ME.set_material_instance_vector_parameter_value(i, 'Tint', U.LinearColor(*m['col'][:3], 1)); V('Wet', wet); V('PudA', .9); ME.update_material_instance(i); MIC[n] = i; return i
 def pmesh(n):
     if n in PM: return PM[n]
@@ -48,4 +49,35 @@ for i in range(16):
 for i in range(9): put('dry_branches_medium_01_' + 'abc'[i % 3], RN.uniform(-14.5, -9.2), .0, RN.uniform(22.4, 27), RN.uniform(0, 360), RN.uniform(.45, .9))
 # overhead
 put('exterior_aircon_unit_b', W + .24, 3.05, 25.9, E, 1.05); put('fire_escape', W + .85, 5.3, 23.4, E)
+# --- the rest of the avenue: small groups against the walls, thin enough to walk past
+def wall(side, z): return (-15.2 if z > 8.6 or -35.6 < z < -25.6 else -18) if side < 0 else (15.2 if -2.6 < z < 9 or -40.6 < z < -32.6 else 18)
+def at(side, z): # things placed by their distance off the wall, facing the street
+    w = wall(side, z); d = -side; return lambda n, off, y=0, dz=0, turn=0, s=1, roll=0: put(n, w + d * off, y, z + dz, (-90 if side < 0 else 90) + turn, s, roll)
+def rubbish(side, z):
+    g = at(side, z); g(RN.choice(('metal_trash_can_a', 'metal_trash_can_b')), .36, 0, -.95, RN.uniform(-20, 20))
+    for o, dz, y in ((.42, -.2, 0), (.38, .4, 0), (.95, .1, 0), (.45, 1.05, 0), (.5, .15, .46)): g('trashbag', o, y, dz, RN.uniform(0, 360), RN.uniform(1.1, 1.35), RN.uniform(-6, 6))
+    g('cardboard_box_01', .4, 0, 1.7, RN.uniform(60, 110), 1.2)
+def crates(side, z):
+    g = at(side, z); g('wooden_crate_02', .36, 0, 0, 90); g('plastic_crate_03', .3, .46, -.25, 4); g('plastic_crate_02', .36, 0, 1.0, 5); g('plastic_crate_02', .35, .25, 1.02, -5); g('plastic_crate_01', .36, .5, 1.0, 84); g('potted_plant_04', .3, .46, .3, 30)
+def boxes(side, z):
+    g = at(side, z); g('cardboard_box_01', .36, 0, 0, 82, 1.3); g('cardboard_box_01', .36, .445, .03, 100, 1.1); g('cardboard_box_01', .4, 0, .75, 20, 1.2); g('hand_truck', .5, 0, -.8, -6)
+def barrels(side, z):
+    g = at(side, z); g('barrel_03', .4, 0, 0, 30); g('Barrel_01', .42, 0, .72, 200); g('old_tyre', .2, 0, 1.4, 0, 1.05); g('cement_bag', .5, 0, -.9, 80); g('cement_bag', .48, .17, -.88, 96)
+def plants(side, z):
+    g = at(side, z); g('potted_plant_02', .5, 0, -.6, 40); g('potted_plant_02', .48, 0, .75, 190, .85); g('potted_plant_04', .3, 0, .1, 0, 1.3)
+def chairs(side, z):
+    g = at(side, z); g('plastic_monobloc_chair_01', .45, 0, 0, 8); g('plastic_monobloc_chair_01', .47, .11, .01, 11); g('plastic_monobloc_chair_01', .6, 0, .95, -35)
+def box(side, z):
+    g = at(side, z); g('utility_box_01', .24); g('power_box_01', .08, 1.45, .75)
+for f, side, z in ((rubbish, -1, 7.2), (plants, -1, 1.2), (boxes, -1, -11.6), (barrels, -1, -21.6), (rubbish, -1, -24.2), (plants, -1, -31.6), (crates, -1, -37.2), (rubbish, -1, -43.2),
+                   (box, 1, 7.6), (plants, 1, 4.6), (crates, 1, .6), (rubbish, 1, -4.6), (chairs, 1, -9.0), (barrels, 1, -13.5), (boxes, 1, -18.4), (crates, 1, -23.0), (rubbish, 1, -26.6), (box, 1, -30.6), (boxes, 1, -36.4), (chairs, 1, -42.6)): f(side, z)
+at(-1, -28.6)('standing_chalkboard_01', 1.05, 0, 0, 22); at(1, 2.4)('standing_chalkboard_01', 1.05, 0, 0, -20); at(-1, -33.6)('painted_wooden_bench', .3); at(1, -39.4)('painted_wooden_bench', .3); at(1, -20.6)('painted_wooden_bench', .3)
+put('fire_hydrant_b', 10.9, 0, -6.2, 90); put('fire_hydrant_b', -10.9, 0, -28.4, E); put('wheelchair_01', 10.9, 0, -24.4, 150)
+def lie(n, x, z, y=.055, s=1): put(n, x, y, z, 0, s).set_actor_rotation(U.Rotator(roll=90, pitch=0, yaw=RN.uniform(0, 360)), False)
+for i in range(54):
+    x = RN.choice((-1, 1)) * RN.uniform(6.5, 16.5 if i % 2 else 11); lie(RN.choice(('can_rusted', 'can_rusted', 'plastic_bottle_gallon', 'wine_bottles_01_burgundy')) if i % 6 else 'can_rusted', x, RN.uniform(-44, 11), .05, RN.uniform(.7, 1))
+for i in range(30): put('dry_branches_medium_01_' + 'abc'[i % 3], RN.choice((-1, 1)) * RN.uniform(9.3, 14.5), 0, RN.uniform(-44, 11), RN.uniform(0, 360), RN.uniform(.4, .9))
+for side, z in ((-1, -12.4), (-1, -23.2), (-1, -38.6), (-1, -44), (1, -5.6), (1, -11.4), (1, -22), (1, -28.2), (1, -43.6)): # wall lamps that work
+    g = at(side, z); g('industrial_wall_lamp', .08, 2.75); w = wall(side, z) - side * .34; a = ACT.spawn_actor_from_class(U.SpotLight, P(w, 2.72, z), U.Rotator(roll=0, pitch=-72, yaw=0 if side < 0 else 180)); a.set_actor_label(f'PR_lamp_{side}_{z}'); a.set_mobility(U.ComponentMobility.MOVABLE); c = a.spot_light_component
+    c.set_editor_property('intensity_units', U.LightUnits.CANDELAS); c.set_intensity(46); c.set_light_color(U.LinearColor(1, .66, .36, 1)); c.set_outer_cone_angle(74); c.set_inner_cone_angle(30); c.set_attenuation_radius(1100); c.set_source_radius(6); c.set_editor_property('volumetric_scattering_intensity', .6)
 print('CORNER', CNT[0], len(PM), LV.save_current_level(), EA.save_directory(PG, only_if_is_dirty=True), 'CORNER DONE')
