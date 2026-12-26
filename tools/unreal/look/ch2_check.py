@@ -3,7 +3,7 @@
  - every link must go to a pin that exists, every picture, mesh and material asked for must be there, every view must have its camera
 It proves the scripts run and the shaders are sound HLSL, not that the engine accepts every setting.
    PACK2=.../pack/ python3 tools/unreal/look/ch2_check.py [folder for scratch files]"""
-import sys, os, re, types, json, math, subprocess, tempfile, glob, collections
+import sys, os, re, types, json, math, subprocess, tempfile, glob, collections, time
 HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.normpath(HERE + '/../../..') + '/'; PACK2 = os.environ['PACK2']; TMP = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp(); os.makedirs(TMP, exist_ok=True); bad = []
 class V:  # a vector, a colour, a rotation
     def __init__(s, *a, **k): s.a = list(a); s.x, s.y, s.z = (list(a) + [0, 0, 0])[:3]
@@ -124,7 +124,7 @@ def opened(f, *a, **k): # the scripts name /work; here it is the scratch folder
     if f.startswith(REPO) and f.endswith('.py'): import io; t = h.read(); return io.StringIO(t.replace("'/work/pack/dyn/tex/'", repr(W + 'pack/dyn/tex/')).replace('/work/proj/', W + 'proj/').replace("f'/work/proj/", f"f'{W}proj/"))
     return h
 sys.argv = ['ch2.py']; had = {f: os.path.exists(PACK2 + 'dyn/tex/' + f) for f in ('fx_flame.png', 'fx_smoke.png')}
-G = dict(__name__='live', U=U, S={'lights': []}, ACT=ACT, LV=LV, EA=EA, ME=ME, AT=AT, P=P, cc=lambda *a: None, os=os, math=math, open=opened, actors=lambda p='': [a for a in ACTORS if a.get_actor_label().startswith(p)], look=lambda n, *a, **k: views.append((n, a)), snap=lambda *a: None)
+G = dict(__name__='live', U=U, S={'lights': []}, ACT=ACT, LV=LV, EA=EA, ME=ME, AT=AT, P=P, cc=lambda *a: None, os=os, math=math, open=opened, actors=lambda p='': [a for a in ACTORS if a.get_actor_label().startswith(p)], look=lambda n, *a, **k: views.append((n, a)), snap=lambda *a: None, W=1920, H=1080, Q=[], st={}, G_=0, UE_=0, h_=0, time=time, io=0, contextlib=0, traceback=0, tick=0); LIVE = dict(G)
 import io, contextlib; log = io.StringIO()
 class Tee:
     def write(s, t): log.write(t); sys.__stdout__.write(t)
@@ -132,6 +132,7 @@ class Tee:
 try:
     with contextlib.redirect_stdout(Tee()): exec(compile(opened(HERE + '/ch2.py').read(), 'ch2.py', 'exec'), G)
 finally: [os.remove(PACK2 + 'dyn/tex/' + f) for f, h in had.items() if not h and os.path.exists(PACK2 + 'dyn/tex/' + f)]
+bad += [f'{k} of live.py was written over' for k, v in LIVE.items() if k not in ('__name__', 'S', '__builtins__') and G[k] is not v]
 bad += [l for l in log.getvalue().splitlines() if re.search(r'NOPIN|NOCONNECT|MISSING|AXES|NOMESH|NORENAME', l)]
 # ---- the shaders
 size = {'': 3}
