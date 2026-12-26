@@ -100,7 +100,7 @@ export class Player {
     if (this.alive && time.t - this.lastHurt > 4.5 && this.health < this.maxHealth) this.health = Math.min(this.maxHealth, this.health + 34 * dt);
     if (!this.alive) this.deadT = (this.deadT || 0) + dt;
     const dead = this.alive ? 0 : Math.min(1, this.deadT * 1.7), de = Math.max(1 - (1 - dead) ** 3, this.lie || 0);
-    this.eye = (1.64 - this.crouch * 0.6 - de * 1.28 - (this.sit || 0) * .44 - this.hoist * .3) * this.tall; const bob = (1 - this.ads * 0.82) * (down ? 0 : sf) * (this.sprinting ? 1.7 : 1) * (this.grounded ? 1 : 0);
+    this.eye = (1.64 - this.crouch * 0.6 - de * 1.28 - (this.sit || 0) * .44 - this.hoist * .3) * this.tall; const bob = (1 - this.ads * 0.82) * (down ? 0 : sf) * (this.sprinting ? 1.7 : 1) * (this.grounded ? 1 : 0) * (this.G?.settings.bob ?? 1);
     this.bob = damp(this.bob || 0, bob, 9, dt); const st = this.stride;
     this.roll = damp(this.roll, -fx * 0.014 * (1 - this.ads) + this.slid * .055 + this.hoist * .07, 8 + this.hoist * 10, dt);
     this.eyePos.set(this.pos.x, this.pos.y + this.eye + this.land * 0.35 + -Math.abs(Math.cos(st)) * 0.028 * this.bob + 0.014 * this.bob, this.pos.z);

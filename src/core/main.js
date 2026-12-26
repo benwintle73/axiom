@@ -5,7 +5,7 @@ const Q = new URLSearchParams(location.search), TEST = window.__TEST || Q.has('t
 const { layout, createLevel, Mission } = await CH.load();
 const store = { get() { try { return JSON.parse(localStorage.axiom || '{}'); } catch { return {}; } }, set(v) { try { localStorage.axiom = JSON.stringify(v); } catch { } } };
 document.documentElement.classList.toggle('day', N === 2 || N === 4);
-const G = window.__G = { THREE, chapter: N, TEST, events: new Events(), layout, time: { t: 0, dt: 0, raw: 0, scale: 1 }, settings: { sens: 1, fov: 78, volume: .8, invertY: false, quality: 'auto', showFps: false, stick: 1, padDead: .13, help: 1, shake: 1, rumble: true, ...store.get() }, assetBase: new URL('../../assets/', import.meta.url).href };
+const G = window.__G = { THREE, chapter: N, TEST, events: new Events(), layout, time: { t: 0, dt: 0, raw: 0, scale: 1 }, settings: { sens: 1, fov: 78, volume: .8, invertY: false, quality: 'auto', showFps: false, stick: 1, padDead: .13, help: 1, shake: 1, bob: 1, cap: 0, rumble: true, ...store.get() }, assetBase: new URL('../../assets/', import.meta.url).href };
 THREE.DefaultLoadingManager.setURLModifier(stamp);
 // Phones get half-size textures, 24 kHz sound, smaller shadow maps and start on the low tier.
 if (G.mobile = isTouch()) { document.documentElement.classList.add('touch'); THREE.DefaultLoadingManager.setURLModifier(u => stamp(u.replace(/\/assets\/(textures|models)\/([^/]+\.(webp|jpg))$/, '/assets/mobile/$1/$2'))); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { } }
@@ -41,15 +41,16 @@ G.hesitate = (dur = .55, scripted = false) => { if (G.missing) return G.missing(
 let holdT = 0; G.hold = s => { if ((G.settings.shake ?? 1) > 0) holdT = Math.max(holdT, s); }; { let was = -9; G.events.on('enemy:hit', p => { if (!p.killed || p.melee || G.time.t - was < .35) return; was = G.time.t; G.hold(p.part === 'head' || p.part === 'core' ? .05 : .032); }); }
 function render(dt = 1 / 60) { G.lighting.render(dt); }
 let last = 0, playing = false, menuT = 0;
+let due = 0; // a frame rate limit, when one is set
 function loop(now) {
-  requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; if (raw > 1) return; G.time.raw = raw; const dt = Math.min(raw, 1 / 20) * G.time.scale * (holdT > 0 ? .08 : 1); holdT -= raw;
+  requestAnimationFrame(loop); if (G.settings.cap > 0) { const f = 1000 / G.settings.cap; if (now < due - 1) return; due = Math.max(due + f, now); } const raw = (now - last) / 1000; last = now; if (raw > 1) return; G.time.raw = raw; const dt = Math.min(raw, 1 / 20) * G.time.scale * (holdT > 0 ? .08 : 1); holdT -= raw;
   G.pad?.update(dt); if (playing) step(dt); else { menuT += dt; if (!G.started) { const a = menuT * .06; const c = layout.menuCam; G.camera.position.set(c[0] + Math.sin(a) * 1.2, c[1], c[2] - Math.min(c[3], menuT * .12)); G.camera.rotation.set(.04, Math.sin(a * .7) * .12 - .03, 0, 'YXZ'); G.camera.updateMatrixWorld(); G.level.update?.(dt); } }
   render(playing || !G.started ? dt : 0);
 }
 G.setPlaying = v => { playing = v; document.body.classList.toggle('playing', v); };
 function ui() {
   const S = G.settings, I = G.input, bind = (id, k, f = Number) => { const e = $('#' + id); e.type === 'checkbox' ? e.checked = S[k] : e.value = S[k]; const show = () => { const o = e.parentElement.querySelector('output'); if (o) o.textContent = e.value; }; show(); e.addEventListener('input', () => { S[k] = e.type === 'checkbox' ? e.checked : f(e.value); show(); store.set(S); G.events.emit('settings', { key: k }); }); };
-  bind('s-sens', 'sens'); bind('s-fov', 'fov'); bind('s-vol', 'volume'); bind('s-inv', 'invertY'); bind('s-fps', 'showFps'); bind('s-stick', 'stick'); bind('s-dead', 'padDead'); bind('s-help', 'help'); bind('s-shake', 'shake'); bind('s-rum', 'rumble'); bind('s-q', 'quality', String);
+  bind('s-sens', 'sens'); bind('s-fov', 'fov'); bind('s-vol', 'volume'); bind('s-inv', 'invertY'); bind('s-fps', 'showFps'); bind('s-stick', 'stick'); bind('s-dead', 'padDead'); bind('s-help', 'help'); bind('s-shake', 'shake'); bind('s-bob', 'bob'); bind('s-rum', 'rumble'); bind('s-q', 'quality', String);
   const go = () => { if (G.pad.on) return G.pad.play(); G.audio.resume?.(); I.lock(); };
   const fresh = () => { for (const k in G.combat.stats) G.combat.stats[k] = 0; G.mission.done = false; G.mission.deaths = 0; G.mission.respawnT = 0; G.weapons.refill?.(); G.story.end(); G.started = false; from = null; };
   let from = kept?.ch === N ? kept : null; if (from) { $('#start').textContent = 'Continue'; $('#anew').hidden = false; $('#anew').onclick = () => { if (G.ready) { from = null; go(); } }; }
