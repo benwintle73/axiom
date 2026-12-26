@@ -40,6 +40,7 @@ export async function createHomes(G, list) {
     if (lamp) { o.cl = mesh(CG, FABRIC[h.cloth || 0], g); o.cr = mesh(CG, FABRIC[h.cloth || 0], g); o.cl.position.set(-h.w / 2, h.h, -CLOTH); o.cr.position.set(h.w / 2, h.h, -CLOTH); o.cr.rotation.y = Math.PI; } else { o.spot = mesh(PG, BEAM, g); o.spot.position.z = -DEEP + .02; o.lens = mesh(PG, BEAM, g); o.lens.position.z = -STAND + .24; }
     return o;
   });
+  for (const h of homes) actor(h.who); // everybody is there from the start: Unreal is told once, at the beginning, what there is to move
   const E = G.events; let loud = 0; E.on('weapon:fire', () => { loud = 6; }); E.on('sky:blast', () => { loud = Math.max(loud, 1.5); });
   const close = o => { if (o.st === 'shut') return; o.st = 'shut'; o.t2 = 0; o.wait = rr(10, 17); E.emit('home:shut', { pos: o.mid, torch: !o.lamp, who: o.who }); };
   function step(o, dt, P, C, F) {
