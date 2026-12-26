@@ -16,6 +16,7 @@ r.RayTracing=True
 r.Lumen.HardwareRayTracing=True
 r.SkinCache.CompileShaders=True
 r.VolumetricFog=1
+r.MegaLights.EnableForProject=1
 r.Substrate=False
 r.AllowStaticLighting=False
 r.DefaultFeature.AutoExposure=False
