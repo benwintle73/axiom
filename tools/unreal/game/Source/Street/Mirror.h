@@ -5,7 +5,7 @@
 #include "GameFramework/Pawn.h"
 #include "Mirror.generated.h"
 
-class UCameraComponent; class UStaticMeshComponent; class UInstancedStaticMeshComponent; class UPoseableMeshComponent; class UProceduralMeshComponent; class UPointLightComponent; class ULightComponent; class UMaterialInstanceDynamic; class UStaticMesh; class UTexture2D; class USpotLightComponent; class UMaterialParameterCollection; class FSocket;
+class UCameraComponent; class UStaticMeshComponent; class UInstancedStaticMeshComponent; class UPoseableMeshComponent; class UProceduralMeshComponent; class UPointLightComponent; class ULightComponent; class UMaterialInstanceDynamic; class UStaticMesh; class UTexture2D; class USpotLightComponent; class UMaterialParameterCollection; class FSocket; struct FFloodDraw;
 
 UCLASS() class STREET_API AMirrorMode : public AGameModeBase { GENERATED_BODY() public: AMirrorMode(); };
 
@@ -24,6 +24,7 @@ public:
   virtual void BeginPlay() override; virtual void EndPlay(const EEndPlayReason::Type R) override; virtual void Tick(float Dt) override;
   UPROPERTY() TObjectPtr<UCameraComponent> Cam; UPROPERTY() TObjectPtr<UProceduralMeshComponent> FxAdd; UPROPERTY() TObjectPtr<UProceduralMeshComponent> FxSoft; UPROPERTY() TObjectPtr<UProceduralMeshComponent> FxViewAdd; UPROPERTY() TObjectPtr<UProceduralMeshComponent> FxViewSoft;
   UPROPERTY() TObjectPtr<UPointLightComponent> Fill; UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Flash; UPROPERTY() TArray<TObjectPtr<UPoseableMeshComponent>> Hand; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Shell; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> ShellMid; UPROPERTY() TArray<TObjectPtr<UObject>> Keep; UPROPERTY() TObjectPtr<UMaterialParameterCollection> Coll; UPROPERTY() TObjectPtr<USpotLightComponent> Torch;
+  UPROPERTY() TArray<TObjectPtr<UObject>> FloodKeep; FFloodDraw* Flood = nullptr; // chapter 2, messages 20 to 23: FloodDraw.h (NOT COMPILED YET)
 private:
   void Net(); bool Message(const uint8* B, int32 N); void Names(const FString& Json); void Clear(); void Effects(); void Lamps(); void Note(const FString& S); void SpawnBend(FMirrorItem& I, int32 Lods); void Pose(FBend& B); void State(int32 i, const float* V, int32 N); void Lantern();
   UStaticMesh* Find(const FString& Key); UStaticMeshComponent* Spawn(const FString& Key, bool View);

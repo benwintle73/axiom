@@ -1,7 +1,7 @@
 #!/bin/bash
 # On the rented machine. play.sh setup | code | level | turn | run [W H] | page. Needs /work/pack (split parts in /work/send), /work/repo (this branch), the engine in /home/ue4.
 UE=/home/ue4/UnrealEngine; ED=$UE/Engine/Binaries/Linux/UnrealEditor-Cmd; PR=/work/proj; X=/work/repo/tools/unreal; O="-RenderOffscreen -vulkan -unattended -nosplash -nosound -stdout -FullStdOutLogOutput"; S=; [ $(id -u) = 0 ] || S=sudo; export PACK=/work/pack
-export CHAPTER=${CHAPTER:-1}; if [ $CHAPTER = 1 ]; then MAP=/Game/Street/Avenue; LOOKS="white whole final dynmat dyn robot hero corner rain scan inside"; else MAP=/Game/Street/Hospital; LOOKS="white dynmat dyn ch$CHAPTER"; fi # CHAPTER=0: /work/pack and /work/proj are then that chapter's own
+export CHAPTER=${CHAPTER:-1}; if [ $CHAPTER = 1 ]; then MAP=/Game/Street/Avenue; LOOKS="white whole final dynmat dyn robot hero corner rain scan inside"; elif [ $CHAPTER = 2 ]; then MAP=/Game/Flood/Suburb; LOOKS="dynmat dyn ch2"; else MAP=/Game/Street/Hospital; LOOKS="white dynmat dyn ch$CHAPTER"; fi # CHAPTER=0: /work/pack and /work/proj are then that chapter's own. CHAPTER=2 lives in chapter 1's project, with its own pack in /work/pack2
 quit() { pkill -f 'Binaries/Linux/[U]nrealEditor'; for i in 1 2 3 4 5 6 7 8; do pgrep -f 'Binaries/Linux/[U]nrealEditor' > /dev/null || return; sleep 1; done; pkill -9 -f 'Binaries/Linux/[U]nrealEditor'; sleep 1; } # two at once write over each other
 case $1 in
 setup) mkdir -p $PR/Config $PR/Source /work/out; cat > $PR/Street.uproject <<'P'

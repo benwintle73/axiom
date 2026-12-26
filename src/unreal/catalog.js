@@ -1,11 +1,13 @@
 // Names everything in the running game that Unreal has to move or draw itself. The exporter and the live link both use it, so a name always means the same mesh.
 import * as cold from './cold.js';
+import { named } from './ch2.js';
 const clean = s => String(s || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 const DOORS = /^(door_|back_flyer$|armdoor)/, up = (o, f) => { for (let p = o; p; p = p.parent) if (f(p)) return p; return null; };
 export function catalog(G) {
   const movers = [], skins = [], insts = [], hands = [], level = G.level.group, geo = new Map(), names = new Map();
   // one mesh file per geometry and material; two objects that share both share the file
   const key = (pre, o, own) => { const m = [].concat(o.material)[0], id = o.geometry.uuid + (m.name || ''); if (geo.has(id)) return geo.get(id); let k = pre + clean(own || o.name || m.name || 'mesh'), n = names.get(k) || 0; names.set(k, n + 1); if (n) k += '_' + n; geo.set(id, k); return k; };
+  const took = G.chapter === 2 ? named(G, { movers, skins, key: o => key(up(o, p => p === level) ? 'd_' : 'w_', o) }) : new Set();
   // the shutter's stand-in on the plaza side is only for the browser: here the arcade is never switched off
   const joints = people(G), hospital = G.chapter === 0;
   if (hospital) { const B = cold.bends(G); for (const e of cold.movers(G, B)) movers.push({ o: e.o, key: key('d_', e.o, e.name), at: 'level', far: true, glow: e.glow }); joints.push(...B); }
@@ -13,7 +15,7 @@ export function catalog(G) {
   const seen = new Set(), bodies = [...(G.enemies.pool || [])].filter(e => e.body && !seen.has(e.body) && seen.add(e.body));
   for (const e of bodies) { const B = e.body, kind = B.rig.kind; B.lods[0].forEach((o, i) => skins.push({ o, body: B, kind, part: i, key: `bot_${kind}_${['shell', 'glow', 'heat'][i]}`, mat: o.material })); }
   const skip = o => up(o, p => p === level || p.name === 'fixtures' || p.name === 'enemy' || p === G.camera);
-  G.scene.traverse(o => { if (!o.isMesh || skip(o) || o.name === 'folk') return; const m = [].concat(o.material)[0]; if (o.isInstancedMesh) insts.push({ o, key: key('i_', o) }); else if (!m.isShaderMaterial) movers.push({ o, key: key('w_', o), at: 'world' }); });
+  G.scene.traverse(o => { if (!o.isMesh || skip(o) || o.name === 'folk' || took.has(o)) return; const m = [].concat(o.material)[0]; if (o.isInstancedMesh) insts.push({ o, key: key('i_', o) }); else if (!m.isShaderMaterial) movers.push({ o, key: key('w_', o), at: 'world' }); });
   G.viewScene.traverse(o => { if (!o.isMesh) return; const m = [].concat(o.material)[0]; if (o.isSkinnedMesh) return hands.push({ o, right: hands.length === 1, key: 'hand' }); if (/_lens$/.test(o.name)) return movers.push({ o, key: key('v_', o), at: 'view', lens: true }); if (!m.isShaderMaterial) movers.push({ o, key: key('v_', o, hospital && cold.held(o)), at: 'view' }); });
   return { movers, skins, insts, hands, joints, state: hospital ? cold.state(G) : [] };
 }
