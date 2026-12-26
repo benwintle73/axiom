@@ -53,7 +53,9 @@ for nd in J['nodes']:
     if CH == 1 and (not nm.startswith(('V_', 'H_level_zone_')) or not BOTS and re.search(r'door_|back_flyer|armdoor', nm)): skipped += 1; continue  # doors and flying machines move: export_dyn.mjs has them
     M = mat(nd); N3 = np.linalg.inv(M[:3, :3]).T; flip = np.linalg.det(M[:3, :3]) < 0
     for p in J['meshes'][nd['mesh']]['primitives']:
-        A = p['attributes']; v = acc(A['POSITION']) @ M[:3, :3].T + M[:3, 3]; k = J['materials'][p['material']]['name']; ix = acc(p['indices']).reshape(-1).astype('i8') if 'indices' in p else np.arange(len(v)); T = ix[:len(ix) // 3 * 3].reshape(-1, 3)
+        A = p['attributes']; v = acc(A['POSITION']) @ M[:3, :3].T + M[:3, 3]; k = J['materials'][p['material']]['name']
+        if CH == 1 and k.startswith(('busy_', 'small_', 'home_', 'alive_', 'war_')): skipped += 1; continue  # the living street moves: export_dyn.mjs has it
+        ix = acc(p['indices']).reshape(-1).astype('i8') if 'indices' in p else np.arange(len(v)); T = ix[:len(ix) // 3 * 3].reshape(-1, 3)
         if flip: T = T[:, ::-1]
         nrm = acc(A['NORMAL'])[:, :3] @ N3.T if 'NORMAL' in A else np.zeros_like(v); nrm = nrm / np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-9)
         uv = acc(A['TEXCOORD_0']) if 'TEXCOORD_0' in A else np.zeros((len(v), 2)); col = acc(A['COLOR_0']) if 'COLOR_0' in A else np.ones((len(v), 4)); col = np.c_[col, np.ones(len(v))] if col.shape[1] == 3 else col

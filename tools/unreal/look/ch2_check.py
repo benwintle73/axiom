@@ -82,7 +82,7 @@ class EAL:
         if p in ENGINE: return Tex()
         if p not in ASSETS: print('  not there:', p); bad.append('asset ' + p); return None
         return ASSETS[p]
-    def does_asset_exist(s, p): return p in ASSETS
+    def does_asset_exist(s, p): return p in ASSETS or p in ENGINE
     def does_directory_exist(s, p): return any(a.startswith(p) for a in ASSETS)
     def list_assets(s, p, r=False): return [a for a in ASSETS if a.startswith(p + '/')]
     def rename_asset(s, a, b): ASSETS[b] = ASSETS.pop(a); ASSETS[b].p['path'] = b; return True
