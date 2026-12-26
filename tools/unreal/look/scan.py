@@ -19,6 +19,10 @@ float zz=P.y*.01, dry=saturate(step(28,zz)+step(zz,-51)*step(-98,zz)+step(zz,-15
 float3 ru=Texture2DSample(RT,RTSampler,u/1.7).rgb; float red=saturate((ru.r-ru.b)/(ru.r+.02)*1.7-.4), nm=Texture2DSampleLevel(Noi,NoiSampler,u*.19+.3,0).r*.6+Texture2DSampleLevel(Noi,NoiSampler,u*.83,0).g*.4; Rs=red*smoothstep(.53,.64,nm+smoothstep(180,0,P.z)*w*.08-dry*.17)*RustK*lerp(1,.8,dry);
 Dn=(U3*dn.x+V3*dn.y)*lerp(DetailOn,1,Full); Dr=lerp(lerp(1,o.g*1.3,DetailOn),o.g,Full)*lerp(1,1.12,saturate(1-ss)); return lerp(c,ru*1.1,Rs);
 '''
+# rings in the standing water, only where rain can reach (look/rain.py brings the map of roofs)
+ROOFS = EA.load_asset('/Game/Street/Rain/T_roofs')
+RIPPLE = '''float3 n=lerp(normalize(W)+Dn*DK,V,Pu*.96); float d0=distance(P,C); if(Pu>.05&&V.z>.7&&d0<1600&&((P.y>-15050&&P.y<-9830)||(P.y>-4580&&P.y<2790))){ float hr=dot(Texture2DSampleLevel(Rf,RfSampler,float2((P.x*.01+24)/48,(P.y*.01+154)/200),0).rg,float2(65280,255))/65535*2400-100;
+if(P.z>hr-25){ float2 g=0; for(int k=0;k<2;k++){ float2 c=P.xy/(k?37:23)+k*7.7, i=floor(c), f=frac(c)-.5; float2 h=frac(sin(float2(dot(i,float2(127.1,311.7)),dot(i,float2(269.5,183.3))))*43758.5453); float t=T*(1.0+.6*h.x)+h.y*9, id=floor(t), q=frac(t); float2 o=(frac(sin(float2(dot(i+id*3.1,float2(127.1,311.7)),dot(i+id*3.1,float2(269.5,183.3))))*43758.5453)-.5)*.4; float2 e=f-o; float l=length(e)+1e-4, R=q*.30; g+=e/l*sin((l-R)*95)*smoothstep(.075,0,abs(l-R))*(1-q)*(1-q); } n+=float3(g,0)*.42*Pu*smoothstep(1600,700,d0); } } return normalize(n);'''
 def tpar(m, n, t, st, y): return node(m, U.MaterialExpressionTextureObjectParameter, -2300, y, parameter_name=n, texture=t, sampler_type=st)
 def master3():
     m = fresh('M3_scan'); m.set_editor_property('tangent_space_normal', False); base = par(m, 'Base', BASE_W, ST.SAMPLERTYPE_COLOR, -600); vc = node(m, U.MaterialExpressionVertexColor, -1400, -100); tint = vec(m, 'Tint', (1, 1, 1, 1), -300); wp = node(m, U.MaterialExpressionWorldPosition, -1400, 300); vn = node(m, U.MaterialExpressionVertexNormalWS, -1400, 400)
@@ -29,7 +33,7 @@ def master3():
     s = custom(m, SHADE, dict(Base=(d, 'return'), Hg=(d, 'Hg'), Tint=(tint, ''), VC=(vc, ''), A=(vc, 'A'), Orm=(orm, 'RGB'), P=(wp, ''), N=(vn, ''), Noi=(tobj(m, 'x_noise'), ''), Gnd=(tobj(m, 'x_ground'), ''), **ps), more=(('Ro', F1), ('Me', F1), ('Pu', F1)))
     rf = custom(m, 'return lerp(saturate(R*lerp(D,1,Pu)),.9,Rs*(1-Pu));', dict(R=(s, 'Ro'), D=(d, 'Dr'), Pu=(s, 'Pu'), Rs=(d, 'Rs')), F1, x=100, y=100); me = custom(m, 'return M*(1-Rs);', dict(M=(s, 'Me'), Rs=(d, 'Rs')), F1, x=100, y=200)
     tn = custom(m, 'return float3(N.xy*K*(1-Full),N.z);', dict(N=(nrm, 'RGB'), K=(scalar(m, 'NormalK', 1, 2300), ''), Full=(scalar(m, 'Full', 0, 2360), '')), x=-700, y=650); tw = node(m, U.MaterialExpressionTransform, -400, 650, transform_source_type=U.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_TANGENT, transform_type=U.MaterialVectorCoordTransform.TRANSFORM_WORLD); link(tn, '', tw, '')
-    nn = custom(m, 'return normalize(lerp(normalize(W)+Dn*DK,V,Pu*.96));', dict(W=(tw, ''), Dn=(d, 'Dn'), DK=(scalar(m, 'DetailK', 1, 2350), ''), V=(vn, ''), Pu=(s, 'Pu')), x=100, y=600)
+    nn = custom(m, RIPPLE, dict(P=(wp, ''), C=(node(m, U.MaterialExpressionCameraPositionWS, -200, 900), ''), T=(node(m, U.MaterialExpressionTime, -200, 960), ''), Rf=(node(m, U.MaterialExpressionTextureObject, -200, 1020, texture=ROOFS, sampler_type=ST.SAMPLERTYPE_LINEAR_COLOR), ''), W=(tw, ''), Dn=(d, 'Dn'), DK=(scalar(m, 'DetailK', 1, 2350), ''), V=(vn, ''), Pu=(s, 'Pu')), x=100, y=600)
     ok = [ME.connect_material_property(*q) for q in ((s, 'return', MP.MP_BASE_COLOR), (rf, '', MP.MP_ROUGHNESS), (me, '', MP.MP_METALLIC), (nn, '', MP.MP_NORMAL))]; m.set_editor_property('used_with_nanite', True); ME.recompile_material(m); EA.save_loaded_asset(m); print('M3', ok); return m
 M3 = master3(); lum = lambda n: sum(MN[n]) / 3; done = []
 WEAR = {  # name starts with: scan, metres across, then the numbers

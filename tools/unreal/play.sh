@@ -47,7 +47,7 @@ P
 ;;
 code) rm -rf $PR/Source; cp -r $X/game/Source $PR/; time $UE/Engine/Build/BatchFiles/Linux/Build.sh StreetEditor Linux Development -project=$PR/Street.uproject -waitmutex 2>&1 | grep -E "error|warning: |Error|Result|succeeded|FAILED|Total" | head -60; echo CODE_EXIT;;
 level) cp $X/build_ue.py $X/live.py $X/look/room.hlsl /work/; rm -rf $PR/Content; $ED $PR/Street.uproject -ExecutePythonScript=/work/build_ue.py $O > /work/build.log 2>&1; echo BUILD_EXIT $?; grep -aE "BUILD DONE|LogPython: Error" /work/build.log | tail -5; rm -f /work/cmd.*
-  bash $0 look white whole scan final dynmat dyn robot hero corner inside; echo LEVEL_EXIT;;
+  bash $0 look white whole final dynmat dyn robot hero corner rain scan inside; echo LEVEL_EXIT;;
 look) shift; quit; rm -f /work/cmd.*
   (nohup $ED $PR/Street.uproject /Game/Street/Avenue -ExecCmds="py /work/live.py" $O -ResX=1920 -ResY=1080 > /work/live.log 2>&1 &) ; for f in $*; do rm -f /work/cmd.out; cat $X/look/kit.py $X/look/$f.py > /work/cmd.new; mv /work/cmd.new /work/cmd.py; touch /work/cmd.py; for i in $(seq 1 400); do sleep 3; grep -q RAN /work/cmd.out 2>/dev/null && break; done; echo "== $f"; tail -25 /work/cmd.out | cut -c1-400; cp /work/cmd.out /work/$f.out; done; echo LOOK_EXIT;;
 turn) $S apt-get update -qq; $S apt-get install -y -qq coturn > /tmp/apt.log 2>&1; tail -1 /tmp/apt.log; IP=$(hostname -I | cut -d' ' -f1); (nohup turnserver -n --listening-ip=$IP --relay-ip=$IP --listening-port=3478 --no-udp --no-tls --no-dtls --no-cli --lt-cred-mech --user=play:$TURNPASS --realm=play --allowed-peer-ip=$IP --min-port=49200 --max-port=49400 --log-file=stdout > /work/turn.log 2>&1 &); sleep 1; pgrep -a turnserver | cut -c1-60;;
