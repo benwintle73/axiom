@@ -32,20 +32,25 @@ UProceduralMeshComponent* FFloodDraw::Sheet(const TCHAR* Name, const TCHAR* Mat,
   Q.Init(Cap); auto* c = NewObject<UProceduralMeshComponent>(Pawn, Name); c->SetupAttachment(View ? static_cast<USceneComponent*>(Pawn->Cam.Get()) : Pawn->GetRootComponent()); if (!View) { c->SetUsingAbsoluteLocation(true); c->SetUsingAbsoluteRotation(true); }
   c->SetCollisionEnabled(ECollisionEnabled::NoCollision); c->SetCastShadow(false); c->bUseAsyncCooking = false; c->SetBoundsScale(1000); if (View) c->FirstPersonPrimitiveType = EFirstPersonPrimitiveType::FirstPerson; c->RegisterComponent();
   TArray<int32> I; I.Reserve(Cap * 6); for (int32 q = 0; q < Cap; q++) for (int32 k : { 0, 1, 2, 0, 2, 3 }) I.Add(q * 4 + k); c->CreateMeshSection_LinearColor(0, Q.P, I, Q.N, Q.U[0], Q.U[1], Q.U[2], Q.U[3], Q.C, TArray<FProcMeshTangent>(), false, false);
-  if (auto* m = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Flood/Mat/%s.%s"), Mat, Mat))) c->SetMaterial(0, m); else UE_LOG(LogTemp, Error, TEXT("MIRROR missing material %s"), Mat); return c;
+  auto Find = [&](const TCHAR* Dir) { return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/%s/Mat/%s.%s"), Dir, Mat, Mat)); }; auto* m = Find(TEXT("Flood")); if (!m) m = Find(TEXT("Under")); // each chapter's script makes its own copy
+  if (m) c->SetMaterial(0, m); else UE_LOG(LogTemp, Error, TEXT("MIRROR missing material %s"), Mat); return c;
+}
+// the string and the clicker's light alone: chapter 3 has no water, and nothing of the flood is loaded there
+void FFloodDraw::Light() {
+  if (Lit) return; Lit = true; StrM = Sheet(TEXT("Cord"), TEXT("M_Cord"), Str, 8 * Sides, false); StrM->SetCastShadow(true); HckM = Sheet(TEXT("ClickerLight"), TEXT("M_Hack"), Hck, WirePts + 1, false); BeadM = Sheet(TEXT("ClickerBead"), TEXT("M_Hack"), Bead, 1, true); HckM->SetTranslucentSortPriority(2); BeadM->SetTranslucentSortPriority(4);
 }
 void FFloodDraw::Start() {
   if (Started) return; Started = true; Pool.SetNumZeroed(PoolSize * PoolFloats);
-  SplM = Sheet(TEXT("FloodSplash"), TEXT("M_Splash"), Spl, PoolSize, false); HckM = Sheet(TEXT("ClickerLight"), TEXT("M_Hack"), Hck, WirePts + 1, false); BeadM = Sheet(TEXT("ClickerBead"), TEXT("M_Hack"), Bead, 1, true); StrM = Sheet(TEXT("Cord"), TEXT("M_Cord"), Str, 8 * Sides, false); StrM->SetCastShadow(true); SplM->SetTranslucentSortPriority(1); HckM->SetTranslucentSortPriority(2); BeadM->SetTranslucentSortPriority(4);
+  SplM = Sheet(TEXT("FloodSplash"), TEXT("M_Splash"), Spl, PoolSize, false); SplM->SetTranslucentSortPriority(1);
   auto* r = LoadObject<UTextureRenderTarget2D>(nullptr, TEXT("/Game/Flood/Water/RT_waves.RT_waves")); auto* n = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Flood/Water/MPC_Flood.MPC_Flood")); RT = r; Num = n; Pawn->FloodKeep.Add(r); Pawn->FloodKeep.Add(n); if (!r || !n) UE_LOG(LogTemp, Error, TEXT("MIRROR no water: run tools/unreal/look/ch2.py"));
   for (TActorIterator<AActor> A(Pawn->GetWorld()); A; ++A) if (A->ActorHasTag(TEXT("flood:patch"))) Patch = *A;
 }
 // a new level: the waves start flat, nothing splashes, the zones are asked for again
-void FFloodDraw::Clear() { if (!Started) return; Waves.Init(Waves.N, Waves.Size, Waves.C); FMemory::Memzero(Pool.GetData(), Pool.Num() * sizeof(float)); Cord.Reset(); Hack = 0; Low = -1; Fresh = Waves.N > 0; }
+void FFloodDraw::Clear() { Hack = 0; Cord.Reset(); if (!Started) return; Waves.Init(Waves.N, Waves.Size, Waves.C); FMemory::Memzero(Pool.GetData(), Pool.Num() * sizeof(float)); Low = -1; Fresh = Waves.N > 0; }
 // the roof stands beside the street in the same space, eight metres lower: only one of the two is there at a time, lamps and fog with it
 void FFloodDraw::Zones() { for (TActorIterator<AActor> A(Pawn->GetWorld()); A; ++A) { const bool Roof = A->ActorHasTag(TEXT("zone:roof")); if (!Roof && !A->ActorHasTag(TEXT("zone:street"))) continue; const bool On = Roof == (Low == 1); A->SetActorHiddenInGame(!On); if (auto* c = A->GetRootComponent()) c->SetVisibility(On, true); } }
 bool FFloodDraw::Take(uint8 Kind, const uint8* B, uint32 N) {
-  Start(); FBytes R{ B, B + N };
+  Light(); if (Kind < 22) Start(); FBytes R{ B, B + N };
   if (Kind == 20) { Clock = R.F(); const int32 L = R.Get<uint8>(); Level = R.F(); LowLevel = R.F(); const int32 G = R.Get<uint16>(); const float Size = R.F(), Cc = R.F(); if (R.Bad || G < 8 || G > 2048) return false; if (Waves.N != G || Waves.Size != Size) Waves.Init(G, Size, Cc); Waves.C = Cc;
     if (L != Low) { Low = L; Zones(); }
     for (int32 s = R.Get<uint16>(); s > 0 && !R.Bad; s--) { const float x = R.F(), z = R.F(); float D[255 * 4]; const int32 c = R.Get<uint8>(); for (int32 i = 0; i < c * 4; i++) D[i] = R.F(); if (!R.Bad) { Waves.Step(x, z, D, c); Fresh = true; } } }
@@ -60,12 +65,12 @@ void FFloodDraw::Upload() { // height, slope to +x, slope to +z
   ENQUEUE_RENDER_COMMAND(FloodWaves)([Res, N, T = MoveTemp(T)](FRHICommandListImmediate& L) { FRHITexture* X = Res->GetRenderTargetTexture(); if (!X) return; L.Transition(FRHITransitionInfo(X, ERHIAccess::Unknown, ERHIAccess::CopyDest)); L.UpdateTexture2D(X, 0, FUpdateTextureRegion2D(0, 0, 0, 0, N, N), N * sizeof(FFloat16Color), reinterpret_cast<const uint8*>(T.GetData())); L.Transition(FRHITransitionInfo(X, ERHIAccess::CopyDest, ERHIAccess::SRVMask)); });
 }
 void FFloodDraw::Draw(const float* C) {
-  if (!Started) return; Upload(); UWorld* World_ = Pawn->GetWorld();
+  if (!Lit) return; if (Started) Upload(); UWorld* World_ = Pawn->GetWorld();
   if (auto* n = Num.Get()) { UKismetMaterialLibrary::SetVectorParameterValue(World_, n, TEXT("Grid"), FLinearColor(Waves.X, Waves.Z, Waves.Size > 0 ? 1 / Waves.Size : 0, Waves.N > 0 && Low != 1 ? 1 : 0)); UKismetMaterialLibrary::SetVectorParameterValue(World_, n, TEXT("Now"), FLinearColor(Clock, Low == 1 ? 1 : 0, Low == 1 ? LowLevel : Level, 0)); }
   if (auto* p = Patch.Get()) p->SetActorLocation(World(V3(Waves.X, Level, Waves.Z)));
   const float T = C[11]; FLens Y; Y.O = V3(C[0], C[1], C[2]); Y.F = V3(C[3], C[4], C[5]); Y.U = V3(C[6], C[7], C[8]); Y.R = Y.F.Cross(Y.U);
   // ---- splashes: the sums of the vertex shader in src/weapons/flood.js
-  TArray<FSpl> S; for (int32 i = 0; i < PoolSize; i++) { const float* v = &Pool[i * PoolFloats]; const float *aV = v + 4, *aT = v + 8, *aC = v + 12, *aK = v + 16; if (aT[1] <= 0) continue; const float t = T - aT[0], k = t / aT[1]; if (k < 0 || k > 1) continue; const V3 P0(v[0], v[1], v[2]), V0(aV[0], aV[1], aV[2]);
+  TArray<FSpl> S; for (int32 i = 0; i < PoolSize && Started; i++) { const float* v = &Pool[i * PoolFloats]; const float *aV = v + 4, *aT = v + 8, *aC = v + 12, *aK = v + 16; if (aT[1] <= 0) continue; const float t = T - aT[0], k = t / aT[1]; if (k < 0 || k > 1) continue; const V3 P0(v[0], v[1], v[2]), V0(aV[0], aV[1], aV[2]);
     auto At = [&](float u) { V3 p = P0 + V0 * ((1 - FMath::Exp(-aK[3] * u)) / FMath::Max(aK[3], 1e-4f)); p.Y -= aV[3] * .5f * u * u; return p; }; FSpl q; q.A = FVector2D(aK[0], aK[1]); q.D = FVector2D(aC[0], aC[1]);
     if (aK[0] < .5f) { const V3 a = At(t), b = At(FMath::Max(0.f, t - aK[2])); if (a.Y < v[3] || Y.Dep(a) < .08f) continue; const FVector2f d = Y.Scr(a) - Y.Scr(b); FVector2f s(-d.Y + 1e-5f, d.X); s /= FMath::Max(s.Size(), 1e-9f); for (int32 c = 0; c < 4; c++) { const V3 m = FMath::Lerp(b, a, QY[c] * .5f + .5f); const float w = FMath::Max(aT[2], Y.Dep(m) * .0012f); q.P[c] = World(m + Y.R * ((s.X * QX[c] + s.Y * QY[c]) * w) + Y.U * ((s.Y * QX[c] - s.X * QY[c]) * w)); q.UV[c] = FVector2D(QX[c], QY[c]); q.B[c] = FVector2D(k, FMath::Min(1.f, aT[2] / w + .35f)); } q.Dep = Y.Dep(a); }
     else if (aK[0] < 1.5f) { const float up = 1 - FMath::Square(1 - FMath::Min(1.f, k * 2.4f)), fall = FMath::Max(0.f, k - .42f) / .58f, h = aV[1] * up * (1 - .45f * fall * fall); V3 r = Y.O - P0; r = V3(r.Z, 0, -r.X).GetSafeNormal(); for (int32 c = 0; c < 4; c++) { const float y = QY[c] * .5f + .5f, w = FMath::Lerp(aT[2], aT[3], k) * FMath::Lerp(1.f, aV[3], y); q.P[c] = World(P0 + r * (QX[c] * w) + V3(aV[0] * y * h, y * h - .02f, aV[2] * y * h)); q.UV[c] = FVector2D(QX[c], y); q.B[c] = FVector2D(k, h); } q.Dep = Y.Dep(P0); if (q.Dep < -1) continue; }

@@ -1,13 +1,13 @@
 // Names everything in the running game that Unreal has to move or draw itself. The exporter and the live link both use it, so a name always means the same mesh.
 import * as cold from './cold.js';
-import { named } from './ch2.js';
+import { named } from './ch2.js'; import * as under from './ch3.js';
 const clean = s => String(s || '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 const DOORS = /^(door_|back_flyer$|armdoor)/, up = (o, f) => { for (let p = o; p; p = p.parent) if (f(p)) return p; return null; };
 export function catalog(G) {
   const movers = [], skins = [], insts = [], hands = [], level = G.level.group, geo = new Map(), names = new Map();
   // one mesh file per geometry and material; two objects that share both share the file
   const key = (pre, o, own) => { const m = [].concat(o.material)[0], id = o.geometry.uuid + (m.name || ''); if (geo.has(id)) return geo.get(id); let k = pre + clean(own || o.name || m.name || 'mesh'), n = names.get(k) || 0; names.set(k, n + 1); if (n) k += '_' + n; geo.set(id, k); return k; };
-  const took = G.chapter === 2 ? named(G, { movers, skins, key: o => key(up(o, p => p === level) ? 'd_' : 'w_', o) }) : new Set();
+  const took = G.chapter === 2 ? named(G, { movers, skins, key: o => key(up(o, p => p === level) ? 'd_' : 'w_', o) }) : G.chapter === 3 ? under.named(G, { movers, insts, skins, key: o => key('d_', o) }) : new Set();
   // the shutter's stand-in on the plaza side is only for the browser: here the arcade is never switched off
   const joints = people(G), hospital = G.chapter === 0;
   if (hospital) { const B = cold.bends(G); for (const e of cold.movers(G, B)) movers.push({ o: e.o, key: key('d_', e.o, e.name), at: 'level', far: true, glow: e.glow }); joints.push(...B); }
@@ -17,7 +17,7 @@ export function catalog(G) {
   const skip = o => up(o, p => p === level || p.name === 'fixtures' || p.name === 'enemy' || p === G.camera);
   G.scene.traverse(o => { if (!o.isMesh || skip(o) || o.name === 'folk' || took.has(o)) return; const m = [].concat(o.material)[0]; if (o.isInstancedMesh) insts.push({ o, key: key('i_', o) }); else if (!m.isShaderMaterial) movers.push({ o, key: key('w_', o), at: 'world' }); });
   G.viewScene.traverse(o => { if (!o.isMesh) return; const m = [].concat(o.material)[0]; if (o.isSkinnedMesh && o.name === 'folk') return joints.push(carried(G, o)); if (o.isSkinnedMesh) return hands.push({ o, right: hands.length === 1, key: 'hand' }); if (/_lens$/.test(o.name)) return movers.push({ o, key: key('v_', o), at: 'view', lens: true }); if (!m.isShaderMaterial) movers.push({ o, key: key('v_', o, hospital && cold.held(o)), at: 'view' }); });
-  return { movers, skins, insts, hands, joints, state: hospital ? cold.state(G) : [] };
+  return { movers, skins, insts, hands, joints, state: hospital ? cold.state(G) : G.chapter === 3 ? under.state(G) : [] };
 }
 // somebody carried is drawn with the gun: the finest of their own meshes, before the camera
 function carried(G, o) { const id = Object.keys(G.folk.all).find(k => G.folk.all[k].b.view === o); return { o, view: true, key: 'folk_' + clean(id), n: o.skeleton.bones.length, lods: [o.geometry], mat: o.material, lod: () => up(o, p => !p.visible) ? -1 : 0, root: t => t.copy(o.matrixWorld), joint: (j, t) => t.fromArray(o.skeleton.boneMatrices, j * 16) }; }

@@ -1,5 +1,6 @@
 #include "Mirror.h"
 #include "FloodDraw.h"
+#include "UnderDraw.h"
 #include "Glass.h"
 #include "Camera/CameraComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -65,7 +66,7 @@ void AMirrorPawn::BeginPlay() {
   if (auto* Sp = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"))) if (auto* m = Mat(TEXT("M_Pulse"))) for (int i = 0; i < 2; i++) { auto* c = NewObject<UStaticMeshComponent>(this); c->SetupAttachment(RootComponent); c->SetUsingAbsoluteLocation(true); c->SetStaticMesh(Sp); auto* d = UMaterialInstanceDynamic::Create(m, this); c->SetMaterial(0, d); c->SetCastShadow(false); c->SetCollisionEnabled(ECollisionEnabled::NoCollision); c->SetVisibility(false); c->RegisterComponent(); Shell.Add(c); ShellMid.Add(d); }
   auto* SS = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM); auto A = SS->CreateInternetAddr(); int32 Port = 7777; FParse::Value(FCommandLine::Get(), TEXT("MirrorPort="), Port); A->SetLoopbackAddress(); A->SetPort(Port); Listen = SS->CreateSocket(NAME_Stream, TEXT("mirror"), A->GetProtocolType()); Listen->SetReuseAddr(!PLATFORM_WINDOWS); /* on Windows this would let another program share the port */ Listen->SetNonBlocking(true); const bool Ok = Listen->Bind(*A) && Listen->Listen(1); UE_LOG(LogTemp, Display, TEXT("MIRROR LISTEN %d"), Ok ? 1 : 0);
 }
-void AMirrorPawn::EndPlay(const EEndPlayReason::Type R) { auto* SS = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM); if (Peer) { Peer->Close(); SS->DestroySocket(Peer); Peer = nullptr; } if (Listen) { Listen->Close(); SS->DestroySocket(Listen); Listen = nullptr; } delete Flood; Flood = nullptr; Super::EndPlay(R); }
+void AMirrorPawn::EndPlay(const EEndPlayReason::Type R) { auto* SS = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM); if (Peer) { Peer->Close(); SS->DestroySocket(Peer); Peer = nullptr; } if (Listen) { Listen->Close(); SS->DestroySocket(Listen); Listen = nullptr; } delete Flood; Flood = nullptr; delete Under; Under = nullptr; Super::EndPlay(R); }
 
 UStaticMesh* AMirrorPawn::Find(const FString& K) { if (auto** f = Meshes.Find(K)) return *f; auto* m = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Street/Dyn/%s.%s"), *K, *K), nullptr, LOAD_Quiet | LOAD_NoWarn); Meshes.Add(K, m); if (m) Keep.Add(m); return m; }
 UStaticMeshComponent* AMirrorPawn::Spawn(const FString& K, bool View) {
@@ -75,7 +76,7 @@ UStaticMeshComponent* AMirrorPawn::Spawn(const FString& K, bool View) {
 void AMirrorPawn::Clear() {
   for (auto& i : Items) { if (i.Mesh) i.Mesh->DestroyComponent(); if (i.Inst) i.Inst->DestroyComponent(); } for (auto& b : Bodies) for (auto& p : b->Part) for (auto* c : p) if (c) c->DestroyComponent();
   for (auto& b : Bends) for (auto* c : b->Lod) if (c) c->DestroyComponent(); Bends.Reset(); StateName.Reset(); if (Torch) Torch->SetVisibility(false); Tor[3] = 0; TorNew = false; ExpTo = ExpAt = 0; if (Cam) Cam->PostProcessSettings.bOverride_AutoExposureBias = false;
-  for (auto& l : Lamp) if (l.C) { l.C->SetIntensity(l.I0); } Items.Reset(); Bodies.Reset(); Lamp.Reset(); Keep.Reset(); Meshes.Reset(); for (auto& p : Pool) { p.V.Reset(); p.Floats = 0; } Quads.Reset(); QuadKind.Reset(); Have = false; if (Flood) Flood->Clear();
+  for (auto& l : Lamp) if (l.C) { l.C->SetIntensity(l.I0); } Items.Reset(); Bodies.Reset(); Lamp.Reset(); Keep.Reset(); Meshes.Reset(); for (auto& p : Pool) { p.V.Reset(); p.Floats = 0; } Quads.Reset(); QuadKind.Reset(); Have = false; if (Flood) Flood->Clear(); if (Under) Under->Clear();
 }
 void AMirrorPawn::Names(const FString& Json) {
   TSharedPtr<FJsonObject> J; if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json), J) || !J) { UE_LOG(LogTemp, Error, TEXT("MIRROR bad names")); return; }
@@ -163,6 +164,7 @@ bool AMirrorPawn::Message(const uint8* B, int32 Len) {
     case 18: for (int32 n = R.U2(); n > 0 && !R.Bad; n--) { const int32 i = R.U1(), c = R.U1(); float v[256]; R.Fs(v, c); if (!R.Bad) State(i, v, c); } break;
     case 16: if (GEngine) { const FString Cmd = FString(FUTF8ToTCHAR((const ANSICHAR*)R.P, N)).Left(N); UE_LOG(LogTemp, Display, TEXT("MIRROR CON %s"), *Cmd); float V; if (FParse::Value(*Cmd, TEXT("fill="), V)) Fill->SetIntensity(V); else GEngine->Exec(GetWorld(), *Cmd); } break; // only from the machine itself: see server.mjs
     case 20: case 21: case 22: case 23: if (!Flood) Flood = new FFloodDraw(this); if (!Flood->Take(K, R.P, N)) return false; break;
+    case 24: case 25: case 26: case 27: case 28: if (!Under) Under = new FUnderDraw(this); if (!Under->Take(K, R.P, N)) return false; break;
     default: UE_LOG(LogTemp, Warning, TEXT("MIRROR block %d"), K);
     }
     if (R.Bad) return false;
@@ -227,5 +229,5 @@ void AMirrorPawn::Tick(float Dt) {
       c->MarkRefreshTransformDirty(); } }
   if (ExpTo > 0) { static float Bias = -99; if (Bias < -98) { Bias = .45f; FParse::Value(FCommandLine::Get(), TEXT("ExpAdd="), Bias); } // the eye: slow to get used to the dark, quicker to the light (metro.js: adapt)
     ExpAt = ExpAt <= 0 ? ExpTo : ExpAt + (ExpTo - ExpAt) * (1 - FMath::Exp(-(ExpTo > ExpAt ? .9f : 1.9f) * Dt)); Cam->PostProcessSettings.bOverride_AutoExposureBias = true; Cam->PostProcessSettings.AutoExposureBias = FMath::Log2(ExpAt) + Bias; }
-  Lantern(); Effects(); if (Flood) Flood->Draw(C);
+  Lantern(); Effects(); if (Flood) Flood->Draw(C); if (Under) Under->Draw(C);
 }

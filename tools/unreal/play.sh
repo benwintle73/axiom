@@ -1,7 +1,7 @@
 #!/bin/bash
 # On the rented machine. play.sh setup | code | level | turn | run [W H] | page. Needs /work/pack (split parts in /work/send), /work/repo (this branch), the engine in /home/ue4.
 UE=/home/ue4/UnrealEngine; ED=$UE/Engine/Binaries/Linux/UnrealEditor-Cmd; PR=/work/proj; X=/work/repo/tools/unreal; O="-RenderOffscreen -vulkan -unattended -nosplash -nosound -stdout -FullStdOutLogOutput"; S=; [ $(id -u) = 0 ] || S=sudo; export PACK=/work/pack
-export CHAPTER=${CHAPTER:-1}; if [ $CHAPTER = 1 ]; then MAP=/Game/Street/Avenue; LOOKS="white whole final dynmat dyn robot hero corner rain scan inside"; elif [ $CHAPTER = 2 ]; then MAP=/Game/Flood/Suburb; LOOKS="dynmat dyn ch2"; else MAP=/Game/Street/Hospital; LOOKS="white dynmat dyn ch$CHAPTER"; fi # CHAPTER=0: /work/pack and /work/proj are then that chapter's own. CHAPTER=2 lives in chapter 1's project, with its own pack in /work/pack2
+export CHAPTER=${CHAPTER:-1}; if [ $CHAPTER = 1 ]; then MAP=/Game/Street/Avenue; LOOKS="white whole final dynmat dyn robot hero corner rain scan inside"; elif [ $CHAPTER = 2 ]; then MAP=/Game/Flood/Suburb; LOOKS="dynmat dyn ch2"; elif [ $CHAPTER = 3 ]; then MAP=/Game/Under/Terminus; LOOKS="dynmat dyn ch3"; else MAP=/Game/Street/Hospital; LOOKS="white dynmat dyn ch$CHAPTER"; fi # CHAPTER=0: /work/pack and /work/proj are then that chapter's own. CHAPTER=2 and 3 live in chapter 1's project, with their own packs in /work/pack2 and /work/pack3
 quit() { pkill -f 'Binaries/Linux/[U]nrealEditor'; for i in 1 2 3 4 5 6 7 8; do pgrep -f 'Binaries/Linux/[U]nrealEditor' > /dev/null || return; sleep 1; done; pkill -9 -f 'Binaries/Linux/[U]nrealEditor'; sleep 1; } # two at once write over each other
 case $1 in
 setup) mkdir -p $PR/Config $PR/Source /work/out; cat > $PR/Street.uproject <<'P'
@@ -45,7 +45,7 @@ cat > $PR/Config/DefaultGame.ini <<'P'
 +DirectoriesToAlwaysCook=(Path="/Game/Street/Dyn")
 +DirectoriesToAlwaysCook=(Path="/Engine/BasicShapes")
 P
-sed -i "s#/Game/Street/Avenue#$MAP#" $PR/Config/*.ini;;
+sed -i "s#/Game/Street/Avenue#$MAP#" $PR/Config/*.ini; [ $CHAPTER = 3 ] && echo '+DirectoriesToAlwaysCook=(Path="/Game/Under/Mat")' >> $PR/Config/DefaultGame.ini;; # the C++ side asks for these by name
 code) rm -rf $PR/Source; cp -r $X/game/Source $PR/; time $UE/Engine/Build/BatchFiles/Linux/Build.sh StreetEditor Linux Development -project=$PR/Street.uproject -waitmutex 2>&1 | grep -E "error|warning: |Error|Result|succeeded|FAILED|Total" | head -60; echo CODE_EXIT;;
 level) cp $X/build_ue.py $X/live.py $X/look/room.hlsl /work/; rm -rf $PR/Content; $ED $PR/Street.uproject -ExecutePythonScript=/work/build_ue.py $O > /work/build.log 2>&1; echo BUILD_EXIT $?; grep -aE "BUILD DONE|LogPython: Error" /work/build.log | tail -5; rm -f /work/cmd.*
   bash $0 look $LOOKS; echo LEVEL_EXIT;;
