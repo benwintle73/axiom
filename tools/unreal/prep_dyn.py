@@ -21,7 +21,7 @@ def tex(path, ch):
     if not path: return None
     n = os.path.splitext(os.path.basename(path))[0]
     if n not in S['tex'] and n not in files:
-        im = Image.open(R + path); im.convert('RGBA' if im.mode in ('RGBA', 'LA', 'P') else 'RGB').save(O + f'tex/{n}.png'); files[n] = ch
+        im = Image.open(D + path if os.path.exists(D + path) else R + path); im.convert('RGBA' if im.mode in ('RGBA', 'LA', 'P') else 'RGB').save(O + f'tex/{n}.png'); files[n] = ch
     return n
 def raw(r, n, ch): im = np.frombuffer(B, 'u1', r['px'][1], r['px'][0]).reshape(r['h'], r['w'], 4); Image.fromarray(im, 'RGBA').save(O + f'tex/{n}.png'); files[n] = ch; return n
 for m in J['list']:
