@@ -7,11 +7,11 @@ export class Combat {
     const { physics, enemies, player, events } = this.G, range = s.range || 120;
     const w = physics.raycast(s.origin, s.dir, range); let dist = w ? w.dist : range, res = { type: w ? 'world' : 'none', dist };
     if (s.source === 'player') {
-      const e = enemies.raycast?.(s.origin, s.dir, dist);
+      const e = s.on ? { enemy: s.on, part: s.on.screened && !s.through ? 'shield' : s.part || 'torso', dist: s.range - 1.2, point: s.origin.clone().addScaledVector(s.dir, Math.max(.1, s.range - 1.38)), normal: s.dir.clone().negate() } : enemies.raycast?.(s.origin, s.dir, dist); // on: a blow by hand, it has already found its mark
       if (e) {
         const [a, b, m] = s.falloff || [25, 60, 0.6], f = THREE.MathUtils.clamp((e.dist - a) / (b - a), 0, 1), mult = e.part === 'head' ? (s.headMult ?? 2) : e.part === 'limb' ? (s.limbMult ?? .8) : 1;
         const dmg = s.damage * (1 + (m - 1) * f) * mult; const killed = e.enemy.damage(dmg, { part: e.part, point: e.point, dir: s.dir, force: s.force || 1, source: 'player' });
-        this.stats.damage += dmg; res = { type: 'enemy', dist: e.dist, point: e.point, normal: e.normal, part: e.part, enemy: e.enemy, killed, damage: dmg };
+        this.stats.damage += dmg; res = { type: 'enemy', dist: e.dist, point: e.point, normal: e.normal, part: e.part, enemy: e.enemy, killed, damage: dmg, melee: !!s.melee };
         events.emit('enemy:hit', { ...res, dir: s.dir }); if (killed) { this.stats.kills++; if (e.part === 'head') this.stats.heads++; }
       }
     } else if (player.alive) { // enemy bullet vs player capsule (approximated by a vertical segment)

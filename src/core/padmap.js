@@ -1,6 +1,6 @@
 // Which pad button does what. Numbers are the standard gamepad order. Menu buttons, Options and the sticks stay fixed.
-export const DEFAULT = { fire: 7, aim: 6, jump: 0, reload: 2, crouch: 1, sprint: 10, dodge: 5, grenade: 4, swap: 3, clicker: 12 };
-export const LABELS = { fire: 'Fire', aim: 'Aim', jump: 'Jump', reload: 'Reload / use', crouch: 'Crouch', sprint: 'Sprint', dodge: 'Dodge', grenade: 'Pulse grenade', swap: 'Switch weapon', clicker: 'Clicker / torch' };
+export const DEFAULT = { fire: 7, aim: 6, jump: 0, reload: 2, crouch: 1, sprint: 10, dodge: 5, grenade: 4, swap: 3, clicker: 12, strike: 11 };
+export const LABELS = { fire: 'Fire', aim: 'Aim', jump: 'Jump', reload: 'Reload / use', crouch: 'Crouch', sprint: 'Sprint', dodge: 'Dodge', grenade: 'Pulse grenade', swap: 'Switch weapon', clicker: 'Clicker / torch', strike: 'Strike / finish' };
 export const PAUSE = 9;
 const PS = ['Cross', 'Circle', 'Square', 'Triangle', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right'], XB = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'left stick click', 'right stick click', ...PS.slice(12)];
 export const glyph = (index, isPlayStation) => (isPlayStation ? PS : XB)[index] ?? '';

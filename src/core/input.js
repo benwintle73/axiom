@@ -28,7 +28,7 @@ export class Input {
   get moving() { return this.has('KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight') || !!this.axis && Math.hypot(this.axis.x, this.axis.y) > .3; }
   get reload() { return this.hit('KeyR'); } get use() { return this.has('KeyE'); } get hack() { return this.has('KeyF'); }
   get slot() { if (this.modal) return null; return this.hit('Digit1') ? 0 : this.hit('Digit2') ? 1 : this.hit('Digit3') ? 2 : (this.enabled && (this.wheel || this.hit('Swap'))) ? 'next' : null; }
-  get grenade() { return this.hit('KeyG'); } get dodge() { return this.hit('KeyQ'); }
+  get grenade() { return this.hit('KeyG'); } get strike() { return this.hit('KeyV'); } get dodge() { return this.hit('KeyQ'); }
   // near something with several choices (G.input.modal) the weapon switch steps through them instead
   get cycle() { return !this.enabled ? 0 : this.wheel ? Math.sign(this.wheel) : this.hit('Swap', 'Digit1', 'Digit2') ? 1 : 0; }
   endFrame() { this.pressed.clear(); this.dx = this.dy = 0; this.wheel = 0; }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Hand, POSES } from './hand.js'; import { Readout, reticleMaterial } from './assets.js'; import { PUMP, KIT, SHELLS, SHOW, THROW } from './defs.js'; import { Spring, track, smooth, clamp, lerp, damp, quatXYZ, rnd } from './util.js';
+import { Hand, POSES } from './hand.js'; import { Readout, reticleMaterial } from './assets.js'; import { PUMP, KIT, SHELLS, SHOW, THROW, BLOWS } from './defs.js'; import { Spring, track, smooth, clamp, lerp, damp, quatXYZ, rnd } from './util.js';
 // The first-person view model: owns gun meshes, hands and every bit of procedural motion. weapons.js decides what happens, this decides how it looks.
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
 const ELBOW_L = new THREE.Vector3(-.235, -.40, -.03), ELBOW_R = new THREE.Vector3(.30, -.46, .10), POUCH = { p: new THREE.Vector3(-.17, -.47, -.16), q: quatXYZ(Q(), -.9, .2, -.5) };
@@ -19,7 +19,10 @@ export class View {
     const gr = n => { const s = info.grasps[n]; return { p: new THREE.Vector3(...s.p), q: new THREE.Quaternion(...s.q), f: s.f }; }; this.shellG = gr('bk_shell'); const pq = quatXYZ(Q(), .22, -.28, Math.PI - .15);
     for (const g of this.guns) { const k = g.def.key; g.grip = gr(k + '_grip'); g.fore = gr(k + '_fore'); if (!g.kit) continue; g.magG = gr(k + '_mag'); g.rackG = gr(k + '_rack'); const p = g.kit.palm; g.palm = { p: V().set(...p), q: pq }; g.palmLow = { p: V().set(p[0] - .025, p[1] - .067, p[2] + .022), q: pq }; }
     // the grenade as the left hand holds it
-    this.nade = new THREE.Group(); this.nade.visible = false; for (const n of ['pg_body', 'pg_light']) { const m = nodes[n].clone(); m.material = n === 'pg_body' ? mats.pg : mats.pulse; m.frustumCulled = false; this.nade.add(m); } this.root.add(this.nade); const hg = gr('pg_hold'); this.nadeF = hg.f; this.nadeQ = hg.q.clone().invert(); this.nadeP = hg.p.clone().applyQuaternion(this.nadeQ).negate(); this.throwT = 9; this.tk = new Float64Array(6); this.tp = V(); this.tq = Q();
+    this.nade = new THREE.Group(); this.nade.visible = false; for (const n of ['pg_body', 'pg_light']) { const m = nodes[n].clone(); m.material = n === 'pg_body' ? mats.pg : mats.pulse; m.frustumCulled = false; this.nade.add(m); } this.root.add(this.nade); const hg = gr('pg_hold'); this.nadeF = hg.f; this.nadeQ = hg.q.clone().invert(); this.nadeP = hg.p.clone().applyQuaternion(this.nadeQ).negate(); this.throwT = 9; this.blow = null; { // a machine's power cell: caged rod with a light in it that dies in the hand
+      const c = this.cell = new THREE.Group(); c.name = 'cell'; c.visible = false; const steel = new THREE.MeshStandardMaterial({ color: 0x3a3f45, metalness: .9, roughness: .38 }), glow = this.cellM = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }); glow.userData.noWet = true; const put = (g, m, y = 0, a = 0, r = 0) => { const o = new THREE.Mesh(g, m); o.position.set(Math.sin(a) * r, y, Math.cos(a) * r); o.frustumCulled = false; c.add(o); };
+      put(new THREE.CylinderGeometry(.0155, .0155, .118, 20), glow); for (const y of [-.065, .065]) { put(new THREE.CylinderGeometry(.0225, .0245, .014, 24), steel, y); put(new THREE.CylinderGeometry(.0135, .0165, .010, 20), steel, y * 1.18); } for (let i = 0; i < 5; i++) put(new THREE.CylinderGeometry(.0024, .0024, .122, 8), steel, 0, i * Math.PI * .4, .0205); put(new THREE.TorusGeometry(.0205, .0019, 8, 28).rotateX(Math.PI / 2), steel); this.root.add(c);
+    } this.tk = new Float64Array(6); this.tp = V(); this.tq = Q();
     // springs: sway (rot xyz, pos xyz), recoil (pos, rot), impulse bumps from reload events, landing
     this.sway = new Spring(6, 95, 13); this.rp = new Spring(3, 330, 24); this.rr = new Spring(3, 260, 20); this.bump = new Spring(6, 240, 17); this.move = new Spring(3, 80, 14); this.heave = new Spring(3, 70, 11); this.showT = 9; this.showW = 0;
     this.sprint = 0; this.wall = 0; this.crouch = 0; this.air = 0; this.bobA = 0; this.equip = 1; this.equipDir = 0; this.bolt = 0; this.pump = 0; this.lock = 0; this.trig = 0; this.dead = 0; this.breath = Math.random() * 9; this.idx = 0; this.adsE = 0; this.wallT = 0; this.wallD = 9; this.out = {};
@@ -33,6 +36,7 @@ export class View {
   }
   show() { this.showT = 0; this.showW = 1; }
   hit(x, y, z, rx = 0, ry = 0, rz = 0) { this.bump.kick(x, y, z, rx, ry, rz); }
+  striking(kind, dur) { this.blow = BLOWS[kind]; this.blowK = kind; this.blowT = 0; this.showT = 9; this.throwT = 9; }
   throwing() { this.throwT = 0; this.hit(.03, -.10, .02, .5, .5, .6); }
   dropMagazine() { const m = this.dropMag, g = this.gun; g.group.updateWorldMatrix(true, false); m.position.setFromMatrixPosition(g.group.matrixWorld); m.quaternion.setFromRotationMatrix(g.group.matrixWorld); m.visible = true; this.dv.set(-.10, -.55, .06); this.dw.set(1.4, .3, -2.2); this.dropT = 0; }
   // anchor -> position/quaternion/fingers in gun space
@@ -61,7 +65,7 @@ export class View {
     const b1 = Math.sin(this.breath * 1.35), b2 = Math.sin(this.breath * .83 + 1.3), bs = lerp(1, .10, ads) * (1 - clamp(this.bobA) * .6);
     const p = root.position, h = d.hip, se = g.a.sight, px = lerp(h.p[0], -se.x, ads), py = lerp(h.p[1], -se.y, ads), pz = lerp(h.p[2], -d.eye - se.z, ads), arc = Math.sin(ads * Math.PI); // ADS: sight point exactly on the view axis, `eye` metres ahead
     let ox = 0, oy = 0, oz = 0, rx = h.r[0] * hipK, ry = h.r[1] * hipK, rz = h.r[2] * hipK - arc * .045; oy -= arc * .006; const add = (w, x, y, z, a, b, c) => { ox += x * w; oy += y * w; oz += z * w; rx += a * w; ry += b * w; rz += c * w; };
-    add(smooth(sp), -.050, -.028, .040, -.20, .74, .20); add(this.crouch * hipK, -.012, .010, .008, 0, 0, .075); add((P.slid || 0) * hipK, -.018, -.022, .030, .05, .10, .20); add(smooth(this.wall), -.012, -.050, .115, .42, .18, -.12); add(this.air * hipK, 0, .008, .004, -.035, 0, .02);
+    add(smooth(sp), -.050, -.028, .040, -.20, .74, .20); add(this.crouch * hipK, -.012, .010, .008, 0, 0, .075); add((P.slid || 0) * hipK, -.018, -.022, .030, .05, .10, .20); add((P.hoist || 0) * (hipK * .7 + .3), -.040, -.055, .050, .10, .46, .34); add(smooth(this.wall), -.012, -.050, .115, .42, .18, -.12); add(this.air * hipK, 0, .008, .004, -.035, 0, .02);
     const e = 1 - this.equip; add(e * e * (3 - 2 * e), .02, -.30, .06, -.95, .28, .35); add(smooth(this.dead), -.05, -.34, .04, -.7, .3, .9);
     // reload tracks
     const R = S.reload; if (this.showT < SHOW.dur) { this.showT += dt; if (R || S.trigger || ads > .01 || S.busy || P.sprinting) this.showW = damp(this.showW, 0, 14, dt); track(SHOW.gun, this.showT, this.g, 6); add(this.showW, ...this.g); } this.m.fill(0); let hand = null;
@@ -71,6 +75,7 @@ export class View {
       else { track(R.def.gun, rt, this.g, 6); add(1, ...this.g); track(R.def.mag, rt, this.m, 6); hand = R.def.hand; }
     }
     if (this.throwT < THROW.dur) { this.throwT += dt; const w = Math.sin(clamp(this.throwT / THROW.dur) * Math.PI); add(w * (1 - ads * .7), .022, -.030, .012, .05, -.10, -.09); }
+    if (this.blow) { this.blowT += dt; if (this.blowT >= this.blow.dur) this.blow = null; else { track(this.blow.gun, this.blowT, this.g, 6); add(1, ...this.g); } } if (this.cell) this.cell.visible = false;
     this.one = damp(this.one || 0, S.one && !R ? 1 : 0, 9, dt); if (this.one > .001) { const t = this.breath; add(this.one, -.020 + Math.sin(t * 2.1) * .004, -.030 + Math.sin(t * 3.3) * .005, .055, -.02 + Math.sin(t * 2.7) * .010, .05 + Math.sin(t * 1.9) * .012, .34); } this.L.root.visible = !(S.one && !R); // the other hand is busy: the gun hangs over to one side and will not keep still
     if (this.clicker) this.clicker.pre(dt, S, add);
     const hv = this.heave.x; oy += hv[0]; oz += hv[1]; rx += hv[2]; const sway = this.sway.x, mv = this.move.x, rp = this.rp.x, rr = this.rr.x, bu = this.bump.x;
@@ -91,7 +96,7 @@ export class View {
       if (R && R.kind === 'shells') this.shellHand(R, sh, dt); else if (S.pumpT > PUMP.back - .06 && S.pumpT < PUMP.back) sh.visible = false;
     }
     if (hand) this.handTrack(hand, R.t); else if (!(R && R.kind === 'shells')) { const f = this.anchor('fore', this.L.root.position, this.L.root.quaternion); this.L.fingers(f, f, 0); }
-    this.throwHand(); if (this.clicker) this.clicker.hand(dt);
+    this.throwHand(); if (this.blow?.hand && !S.one) this.blowHand(); else if (!R && !S.one && this.throwT >= THROW.dur && P.hoist > .01) this.wallHand(P.hoist); if (this.clicker) this.clicker.hand(dt);
     // firing hand stays home; elbows hang from fixed shoulders so the forearms swing naturally as the gun moves
     const gr = g.grip; this.R.root.position.copy(gr.p); this.R.root.quaternion.copy(gr.q); this.R.fingers(gr.f, gr.f, 0); this.R.apply(this.trig); this.L.apply(); this.qi.copy(root.quaternion).invert();
     this.vi.copy(ELBOW_L); this.vi.x += ox * .4; this.vi.y += oy * .3 - e * .1; this.L.elbow(this.vi.sub(p).applyQuaternion(this.qi)); this.vi.copy(ELBOW_R); this.vi.y -= e * .1; this.R.elbow(this.vi.sub(p).applyQuaternion(this.qi));
@@ -105,6 +110,14 @@ export class View {
     const back = smooth(clamp((u - .34) / (THROW.dur - .34))), w = Math.min(smooth(clamp(u / .05)), 1 - back), f = this.gun.fore.f, open = smooth(clamp((u - THROW.release + .02) / .06)) * (1 - back); L.root.position.lerp(this.tp, w); L.root.quaternion.slerp(this.tq, w); L.fingers(back > 0 ? POSES.relax : this.nadeF, f, back, open);
     const n = this.nade; n.visible = u < THROW.release; if (n.visible) { n.quaternion.copy(L.root.quaternion).multiply(this.nadeQ); n.position.copy(this.nadeP).applyQuaternion(L.root.quaternion).add(L.root.position); }
   }
+  // the hand that goes in after the power cell, or holds the thing off while the gun comes round
+  blowHand() {
+    const L = this.L, u = this.blowT, D = this.blow.dur; track(this.blow.hand, u, this.tk, 6); const k = this.tk; this.qi.copy(this.root.quaternion).invert(); this.tp.set(k[0], k[1], k[2]).sub(this.root.position).applyQuaternion(this.qi); quatXYZ(this.tq, k[3], k[4], k[5]).premultiply(this.qi);
+    const core = this.blowK === 'core', w = Math.min(smooth(clamp(u / .06)), 1 - smooth(clamp((u - D + .13) / .13))), f = this.gun.fore.f, grab = core ? smooth(clamp((u - .15) / .05)) * (1 - smooth(clamp((u - .58) / .05))) : 0; L.root.position.lerp(this.tp, w); L.root.quaternion.slerp(this.tq, w); if (grab > 0) L.fingers(POSES.open, this.nadeF, grab, 0); else L.fingers(f, POSES.open, w, 0);
+    if (core && u > .32 && u < .64) { const c = this.cell; c.visible = true; c.quaternion.copy(L.root.quaternion).multiply(this.nadeQ); c.position.copy(this.nadeP).applyQuaternion(L.root.quaternion).add(L.root.position); const b = u < .50 ? 1 : Math.max(.02, 1 - (u - .50) / .10); this.cellM.color.setRGB(.7 * b * 4, 1.9 * b * 4, 2.7 * b * 4); }
+  }
+  // the palm goes down on top of whatever is being climbed over, and trails behind as the body passes it
+  wallHand(w) { const L = this.L, u = this.G.player.over?.t ?? 1; this.qi.copy(this.root.quaternion).invert(); this.tp.set(-.17 - u * .05, -.20 - u * .10, -.40 + u * .30).sub(this.root.position).applyQuaternion(this.qi); quatXYZ(this.tq, .25, .35, .12).premultiply(this.qi); w = smooth(clamp(w * 1.5)); L.root.position.lerp(this.tp, w); L.root.quaternion.slerp(this.tq, w); L.fingers(this.gun.fore.f, POSES.open, w, 0); }
   shellHand(R, sh, dt) { // hand carries a shell from the belt, noses it into the port and thumbs it home
     const L = this.L, [p0, p1, p2] = this.A, [q0, q1, q2] = this.B, f = this.anchor('fore', p0, q0), fp = this.anchor('pouch', p1, q1), a = this.gun.a.load, sg = this.shellG, e = SHELLS.each, P = SHELLS.push;
     const at = (u, p, q) => { const w = u < 1 ? smooth(u) : 1, k = clamp(u - 1); quatXYZ(sh.quaternion, lerp(-.42, -.08, clamp(u - .7, 0, .3) / .3) + k * .04, 0, 0); sh.position.set(a.x, a.y - .030 + k * .024, a.z + .048 - k * .030); this.vi.set(0, 0, 0); p.copy(sg.p).applyQuaternion(sh.quaternion).add(sh.position); q.copy(sh.quaternion).multiply(sg.q); return w; };

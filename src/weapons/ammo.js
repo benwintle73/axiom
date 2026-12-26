@@ -39,8 +39,8 @@ export function createAmmo(G, assets, fx, add) {
     for (let k = items.length - 1; k >= 0; k--) {
       const i = items[k], was = i.t; i.t += dt; if (was < FLY && i.t >= FLY) E.emit('ammo:land', { pos: T.set(i.x, i.y, i.z).clone(), wet: i.wet });
       const dx = p.pos.x - i.x, dz = p.pos.z - i.z, q = dx * dx + dz * dz;
-      if (i.t >= FLY && alive && G.weapons.armed && q < REACH * REACH && Math.abs(p.pos.y - i.y) < 1.4) {
-        const got = add(i.r, i.s); if (got[0] || got[1]) { i.r -= got[0]; i.s -= got[1]; E.emit('ammo:get', { r: got[0], s: got[1], p: { x: i.x, z: i.z } }); fx.glow(P.set(i.x, i.y + .2, i.z), .4, .3, ...CYAN); if (i.r <= 0 && (i.s <= 0 || !G.weapons.has('shotgun'))) { items.splice(k, 1); continue; } }
+      const low = p.slideT > 0; if (i.t >= FLY && alive && G.weapons.armed && q < (low ? 2.6 * 2.6 : REACH * REACH) && Math.abs(p.pos.y - i.y) < 1.4) {
+        const got = add(i.r, i.s); if (low && !i.slid) { i.slid = true; if (G.weapons.scoop()) fx.glow(P.set(i.x, i.y + .3, i.z), .8, .35, ...CYAN); } if (got[0] || got[1]) { i.r -= got[0]; i.s -= got[1]; E.emit('ammo:get', { r: got[0], s: got[1], p: { x: i.x, z: i.z } }); fx.glow(P.set(i.x, i.y + .2, i.z), .4, .3, ...CYAN); if (i.r <= 0 && (i.s <= 0 || !G.weapons.has('shotgun'))) { items.splice(k, 1); continue; } }
       }
       if (i.t >= FLY && (i.g -= dt) <= 0) { i.g = 1.1; if ((camera.position.x - i.x) ** 2 + (camera.position.z - i.z) ** 2 < 700) fx.glow(P.set(i.x, i.y + .03, i.z), .62, 1.6, CYAN[0] * .055, CYAN[1] * .055, CYAN[2] * .055, 0, 0); }
     }
