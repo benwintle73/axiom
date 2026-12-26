@@ -1,4 +1,4 @@
-"""The sedan for Unreal. /opt/bl/v/bin/python tools/blender/ue_car_a.py [out.blend]  (x > 0 is the driver's side, left)"""
+"""The sedan for Unreal. /opt/bl/v/bin/python tools/blender/ue_car_a.py [out.blend | out.glb]  (x > 0 is the driver's side, left)"""
 from ue_car_parts import *
 G_, R_ = .0021, .0028  # half a shut line; radius of the rolled edge
 def lines(s):
@@ -25,38 +25,39 @@ def lines(s):
     q['intake'] = E(lambda P: .372 - .05 * P[:, 0] ** 2 - Y(P), lambda P: Y(P) - .230, lambda P: .60 - .55 * np.abs(P[:, 1] - .25) - ax(P), Z, rad=.03); q['vent'] = E(lambda P: .455 - Y(P), lambda P: Y(P) - .262, lambda P: uf(P) - .800 - .10 * (P[:, 1] - .3), lambda P: .870 + .04 * (P[:, 1] - .3) - uf(P), X, Z, rad=.02)
     q['lip'] = E(lambda P: .212 - Y(P)); bc = Crv([(.2, 1.60), (.45, 1.735), (.56, 1.80), (.66, 1.905), (.75, 1.99), (.9, 2.05)]); q['bump_f'] = E(lambda P: Z(P) - bc(P[:, 1]), lambda P: lt(uf(P)) - Y(P), rad=.002)
     # tail
-    bx = Crv([(.5, .50), (.62, .53), (.78, .605), (.90, .655), (.97, .69), (1.1, .70)]); q['boot'] = E(lambda P: bx(P[:, 1]) - ax(P), lambda P: cab(P) - .050 - .05 * sstep(-1.9, -1.6, P[:, 2]), lambda P: Y(P) - .575, lambda P: -1.5 - Z(P), rad=.045)
+    bx = Crv([(.5, .52), (.64, .545), (.78, .605), (.90, .655), (.97, .69), (1.1, .70)]); q['boot'] = E(lambda P: bx(P[:, 1]) - ax(P), lambda P: cab(P) - .050 - .05 * sstep(-1.9, -1.6, P[:, 2]), lambda P: Y(P) - .598, lambda P: -1.5 - Z(P), rad=.045)
     tt, tb = Crv([(0, .905), (.5, .905), (.9, .900), (1.3, .885)]), Crv([(0, .862), (.45, .860), (.7, .835), (.9, .815), (1.3, .850)]); q['tail'] = E(lambda P: tt(ur(P)) - Y(P), lambda P: Y(P) - tb(ur(P)), lambda P: ax(P) - bx(P[:, 1]) - .001, lambda P: 1.215 - ur(P), X, lambda P: -Z(P), rad=.014); q['tailc'] = E(lambda P: tt(ur(P)) - Y(P), lambda P: Y(P) - tb(ur(P)), lambda P: bx(P[:, 1]) - .012 - ax(P), lambda P: -Z(P), rad=.006)
-    q['nump_r'] = E(lambda P: .205 - ax(P), lambda P: .085 - np.abs(Y(P) - .715), lambda P: -Z(P), rad=.03); rc = Crv([(.2, -1.62), (.45, -1.715), (.58, -1.775), (.72, -1.85), (.85, -1.95), (1.0, -2.0)]); q['bump_r'] = E(lambda P: rc(P[:, 1]) - Z(P), lambda P: tb(ur(P)) + .012 - Y(P), rad=.002); q['diff'] = E(lambda P: .345 - .10 * sstep(.45, .85, ax(P)) - Y(P), lambda P: -1.9 - Z(P)); q['refl'] = E(lambda P: .011 - np.abs(Y(P) - .400), lambda P: .075 - np.abs(ur(P) - .66), X, lambda P: -Z(P), rad=.008)
+    q['nump_r'] = E(lambda P: .205 - ax(P), lambda P: .085 - np.abs(Y(P) - .722), lambda P: -Z(P), rad=.03); rc = Crv([(.2, -1.62), (.45, -1.715), (.58, -1.775), (.72, -1.85), (.85, -1.95), (1.0, -2.0)]); q['bump_r'] = E(lambda P: rc(P[:, 1]) - Z(P), lambda P: tb(ur(P)) + .012 - Y(P), rad=.002); q['diff'] = E(lambda P: .385 - .13 * sstep(.45, .85, ax(P)) - Y(P), lambda P: -1.9 - Z(P)); q['refl'] = E(lambda P: .011 - np.abs(Y(P) - .400), lambda P: .075 - np.abs(ur(P) - .66), X, lambda P: -Z(P), rad=.008)
     q['left'] = E(X); q['well'] = E(lambda P: ax(P) - .60, lambda P: A - np.minimum(ro0(P), ro1(P)), rad=.03); q['_'] = dict(lt=lt, lb=lb, tt=tt, tb=tb, bx=bx); return q
 shell = ((.004, .024), (.016, .030), (.024, .085))  # a door is a box: its edge goes on (inset, depth) to the inner sheet
-def skins(s, C, Q, base, dens=1.):
+def skins(s, C, Q, base, dens=1., web=None):
     """cuts the skin into its panels"""
     V, T = base; N0 = unit(grad(s, V)); ctr = V[T].mean(1)
     def take(e, box, off=G_ + R_, k=1, amin=4e-4):
         lo, hi = np.array(box, float); m = ((ctr > lo) & (ctr < hi)).all(1); v, t = compact(V, T[m]); return biggest(*cut(v, t, e, s, off), k=k, amin=amin)
     def panel(name, mat, e, box, n, fl=.018, r=R_, rows=2, tol=3.5e-4, gap=G_, k=1, two=False, long=.09):
+        if web: r, rows, tol, long, fl = max(r, .0035), 1, web['tol'], .45, min(fl, .010) * web['fold'] * (mat == 'paint')
         for v, t in take(e, box, gap + r, k):
-            v, t = fewer(v, t, s, n * dens, tol, long); g = roll(v, t, s, e, r, rows, fl, shell if name[:4] == 'door' and n > 1000 else ()); (C.both if two else C.add)(name, mat, g)
+            v, t = fewer(v, t, s, n * dens, tol, long); g = roll(v, t, s, e, r, rows, fl, shell if name[:4] == 'door' and n > 1000 and not web else ()); (C.both if two else C.add)(name, mat, g)
     def pane(name, e, box, n, h=.0042, gap=G_, two=False, mat='glass'):
-        for v, t in take(e, box, gap): v, t = fewer(v, t, s, n * dens, 2.5e-4, .08); g = thick(v, t, s, h); (C.both if two else C.add)(name, mat, g)
+        for v, t in take(e, box, gap): v, t = fewer(v, t, s, n * dens, web['tol'] if web else 2.5e-4, .45 if web else .08); g = Geo(v, t, unit(grad(s, v))) if web else thick(v, t, s, h); (C.both if two else C.add)(name, mat, g)
         return v, t
     A = 9; full = ((-A, -A, -A), (A, A, A)); L = ((-.02, -A, -A), (A, A, A)); N = Not; q = Q
     panel('bonnet', 'paint', q['hood'], ((-1, .5, .3), (1, 1.2, 2.3)), 3800, .024); panel('body', 'trim', All(q['cowl'], N(q['screen'])), ((-1, .5, .3), (1, 1.2, 2.3)), 700, .03, .002, 1)
-    for n in 'fr': panel(f'door_{n}%s', 'paint', All(q['door_' + n], N(q['han_' + n])), ((.3, .1, -1.6), (2, 1.1, 1.2)), 2400, .020, two=True); panel(f'door_{n}%s', 'paint', q['han_' + n], ((.3, .5, -1.6), (2, 1.1, 1.2)), 260, .012, .0025, gap=.0022, two=True)
+    for n in 'fr': panel(f'door_{n}%s', 'paint', All(q['door_' + n], N(q['han_' + n])), ((.3, .1, -1.6), (2, 1.1, 1.2)), 1700, .020, two=True); panel(f'door_{n}%s', 'paint', q['han_' + n], ((.3, .5, -1.6), (2, 1.1, 1.2)), 260, .012, .0025, gap=.0022, two=True)
     panel('body', 'paint', All(q['front'], N(q['hood']), N(q['cowl']), q['arch0'], N(q['bump_f']), N(q['lamp']), N(q['lip']), N(q['screen'])), ((.3, .1, .6), (2, 1.2, 2.3)), 2600, .030, two=True)
     panel('body', 'paint', All(q['bump_f'], q['arch0'], N(q['hood']), N(q['lamp']), N(mirror(q['lamp'])), N(q['band']), N(q['intake']), N(q['vent']), N(mirror(q['vent'])), N(q['lip'])), ((-2, .1, 1.3), (2, 1.0, 2.4)), 5000, .030)
-    pan = All(q['left'], N(q['door_f']), N(q['door_r']), N(q['front']), N(Grow(q['dlo'], .010)), N(q['screen']), N(q['roofg']), N(q['backl']), N(q['boot']), N(q['cowl']), N(q['hood']), q['arch1'], N(q['bump_r']), N(q['tail']), N(q['lip']), N(q['flap'])); panel('body', 'paint', pan, ((-.02, .1, -2.3), (2, 1.5, 1.4)), 5000, .024, two=True); panel('body', 'paint', q['flap'], ((.3, .6, -2), (2, 1.1, -1.3)), 300, .010, two=True)
+    pan = All(q['left'], N(q['door_f']), N(q['door_r']), N(q['front']), N(Grow(q['dlo'], .010)), N(q['screen']), N(q['roofg']), N(q['backl']), N(q['boot']), N(q['cowl']), N(q['hood']), q['arch1'], N(q['bump_r']), N(q['tail']), N(q['lip']), N(q['flap'])); panel('body', 'paint', pan, ((-.02, .1, -2.3), (2, 1.5, 1.4)), 4000, .024, two=True); panel('body', 'paint', q['flap'], ((.3, .6, -2), (2, 1.1, -1.3)), 300, .010, two=True)
     panel('boot', 'paint', All(q['boot'], N(q['tailc']), N(q['nump_r'])), ((-1, .4, -2.4), (1, 1.2, -1.3)), 2300, .024, k=2)
     panel('body', 'paint', All(q['bump_r'], q['arch1'], N(q['boot']), N(q['tail']), N(mirror(q['tail'])), N(q['diff']), N(q['lip']), N(q['refl']), N(mirror(q['refl']))), ((-2, .1, -2.4), (2, 1.2, -1.4)), 4600, .030)
     # black parts of the skin
-    panel('body', 'trim', All(q['lip'], N(q['well']), N(q['diff'])), ((-2, .05, -2.4), (2, .4, 2.4)), 3200, .02, .002, 1); panel('body', 'trim', All(q['diff'], N(q['well'])), ((-2, .05, -2.4), (2, .5, -1.4)), 1600, .02, .002, 1)
+    panel('body', 'trim', All(q['lip'], N(q['well']), N(q['diff'])), ((-2, .05, -2.4), (2, .4, 2.4)), 2000, .02, .002, 1); panel('body', 'trim', All(q['diff'], N(q['well'])), ((-2, .05, -2.4), (2, .5, -1.4)), 1600, .02, .002, 1)
     for n, d in (('gl_f', 'door_f%s'), ('gl_r', 'door_r%s'), ('gl_q', 'body')): pane(d if d == 'body' else d.replace('door', 'glass'), q[n], ((.3, .7, -1.7), (2, 1.5, 1.3)), 420, two=True, mat='glass' if n == 'gl_f' else 'glass_dark')
     for n in ('pil_b', 'pil_c', 'sail'): panel('body', 'gloss', q[n], ((.3, .7, -1.7), (2, 1.5, 1.3)), 160, .006, .001, 1, gap=.0008, two=True)
     panel('body', 'trim', All(Grow(q['dlo'], .0085), N(Grow(q['dlo'], -.0005)), rad=.001), ((.3, .7, -1.7), (2, 1.5, 1.3)), 1200, .008, .0015, 2, gap=.0003, two=True)
-    pane('glass_front', q['screen'], ((-1, .7, .1), (1, 1.5, 1.7)), 1300, .0050); pane('glass_roof', q['roofg'], ((-1, 1, -1.4), (1, 1.5, .7)), 1100, .0050, mat='glass_dark'); pane('glass_rear', q['backl'], ((-1, .7, -2.2), (1, 1.5, -.7)), 1000, .0042)
+    pane('glass_front', q['screen'], ((-1, .7, .1), (1, 1.5, 1.7)), 900, .0050); pane('glass_roof', q['roofg'], ((-1, 1, -1.4), (1, 1.5, .7)), 700, .0050, mat='glass_dark'); pane('glass_rear', q['backl'], ((-1, .7, -2.2), (1, 1.5, -.7)), 700, .0042)
     def frit(name, e, box, w, dep, n, two=False):  # the printed black edge on the inside of the glass
-        for v, t in take(All(e, N(Grow(e, -w)), rad=.001), box, .0002, 2): v, t = fewer(v, t, s, n, 4e-4, .08); m = unit(grad(s, v)); g = join([Geo(v - m * dep, t, m), Geo(v - m * (dep + .0004), t[:, ::-1], -m)]); (C.both if two else C.add)(name, 'frit', g)
+        for v, t in take(All(e, N(Grow(e, -w)), rad=.001), box, .0002, 2): v, t = fewer(v, t, s, n * dens, web['tol'] if web else 4e-4, .45 if web else .08); m = unit(grad(s, v)); g = Geo(v - m * .003, t, m) if web else join([Geo(v - m * dep, t, m), Geo(v - m * (dep + .0004), t[:, ::-1], -m)]); (C.both if two else C.add)(name, 'frit', g)
     frit('glass_front', Grow(q['screen'], -.003), ((-1, .7, .1), (1, 1.5, 1.7)), .034, .0054, 700); frit('glass_roof', Grow(q['roofg'], -.003), ((-1, 1, -1.4), (1, 1.5, .7)), .050, .0054, 600); frit('glass_rear', Grow(q['backl'], -.003), ((-1, .7, -2.2), (1, 1.5, -.7)), .040, .0046, 700)
     for n, d in (('gl_f', 'glass_f%s'), ('gl_r', 'glass_r%s'), ('gl_q', 'body')): frit(d, Grow(q[n], -.002), ((.3, .7, -1.7), (2, 1.5, 1.3)), .012, .0046, 240, True)
     lens = {}
@@ -66,12 +67,15 @@ def skins(s, C, Q, base, dens=1.):
 def mirror(e):
     def f(P): d, t, n = e(P * (-1, 1, 1)); return d, t * (-1, 1, 1), n * (-1, 1, 1)
     return f
-def build(s, base, dens=1.):
-    """all parts of the car, whole and closed. The cut panels are kept on disk until their recipe changes"""
-    import hashlib, pickle; C = Car(); Q = lines(s); here = os.path.dirname(os.path.abspath(__file__)); h = hashlib.md5(b''.join(open(f'{here}/{f}.py', 'rb').read() for f in ('ue_car_lib', 'ue_car_skin', 'ue_car_a')) + repr((s.name, dens)).encode()).hexdigest()[:12]; f = f'{WORK}/{s.name}_{h}.pkl'
-    V, T = base; ctr = V[T].mean(1)
+def panels(s, C, Q, base, dens=1., web=None):
+    """the cut skin; kept on disk until its recipe changes"""
+    import hashlib, pickle; here = os.path.dirname(os.path.abspath(__file__)); h = hashlib.md5(b''.join(open(f'{here}/{f}.py', 'rb').read() for f in ('ue_car_lib', 'ue_car_skin', 'ue_car_a')) + repr((s.name, dens, web)).encode()).hexdigest()[:12]; f = f'{WORK}/{s.name}_{h}.pkl'
     if os.path.exists(f): C.parts, lens = pickle.load(open(f, 'rb'))
-    else: lens, _, _ = skins(s, C, Q, base, dens); pickle.dump((C.parts, lens), open(f, 'wb'))
+    else: lens, _, _ = skins(s, C, Q, base, dens, web); pickle.dump((C.parts, lens), open(f, 'wb'))
+    return lens
+def build(s, base):
+    """all parts of the car, whole and closed"""
+    C = Car(); Q = lines(s); lens = panels(s, C, Q, base); V, T = base; ctr = V[T].mean(1)
     def take(e, box, off, k=1, amin=4e-4): lo, hi = np.array(box, float); m = ((ctr > lo) & (ctr < hi)).all(1); v, t = compact(V, T[m]); return biggest(*cut(v, t, e, s, off), k=k, amin=amin)
     for sd, sg in (('l', 1), ('r', -1)):  # hinges
         for n, p in (('door_f', (.86, .60, .915)), ('door_r', (.86, .60, -.315)), ('glass_f', (.80, .87, .3)), ('glass_r', (.80, .87, -.7))): C.part(n + sd); C.parts[n + sd]['pivot'] = np.array(p) * (sg, 1, 1)
@@ -80,6 +84,6 @@ def build(s, base, dens=1.):
     for x in (.37, -.37): seat(C, 'body', x, .02)
     bench(C); belt(C, 'body', s); dash(s, C); lining(s, C, Q, take); return C, Q, lens, take
 if __name__ == '__main__':
-    import time; from ue_car_out import to_blend, finish
+    import time; from ue_car_out import to_blend, to_glb, finish
     t0 = time.time(); s = Skin(); base = s.mesh(); print('skin', len(base[1]), round(time.time() - t0, 1), flush=True); C, Q, lens, take = build(s, base); print('built', round(time.time() - t0, 1), C.tris(), sum(C.tris().values()), flush=True)
-    finish(s, C); to_blend(C, sys.argv[1] if len(sys.argv) > 1 else WORK + '/car_a.blend'); print('saved', round(time.time() - t0, 1))
+    finish(s, C); out = sys.argv[1] if len(sys.argv) > 1 else WORK + '/car_a.blend'; (to_glb if out.endswith('.glb') else to_blend)(C, out); print('saved', round(time.time() - t0, 1))

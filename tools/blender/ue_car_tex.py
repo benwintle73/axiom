@@ -9,7 +9,7 @@ def noise(h, w, s): a = gaussian_filter(rng.normal(size=(h, w)), s, mode='wrap')
 def tyre():
     W, H = 4096, 1024; row = lambda v: (1 - v) * H; im = Image.new('L', (W, H), 0); d = ImageDraw.Draw(im)
     # tread: sipes on every pitch
-    n = 74
+    n = 68
     for i in range(n * 2):
         x = i * W / n / 2; v = lambda q: .5 + .22 * q / .88
         for a, b, k in ((-.30, -.20, 1), (-.115, -.005, -1), (.005, .115, 1), (.20, .30, -1), (-.60, -.51, -1), (.51, .60, 1)):

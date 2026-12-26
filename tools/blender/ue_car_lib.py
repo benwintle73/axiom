@@ -76,8 +76,12 @@ def base_grid(F, cyc, zf, zr, half, name, step=.0085, y0=.55):
     r = RG((ci, cj), ((lo + hi) / 2).reshape(len(ci), len(cj)))(np.stack([Z.ravel(), H.ravel()], 1))
     for _ in range(9):  # along the ray
         f0 = F(org + D * r[:, None]); d = (F(org + D * (r + 1e-3)[:, None]) - f0) / 1e-3; r = np.clip(r - np.clip(f0 / np.maximum(d, .25), -.03, .03), .05, 1.7)
-    V = org + D * r[:, None]; V[:, 0] = np.abs(V[:, 0]); V[H.ravel() == 0, 0] = 0; V[H.ravel() == nt - 1, 0] = 0; T = quads(nr, nt)
-    V, T = weld(V, T, 2e-5); n = len(V); M = V * (-1, 1, 1); V = np.concatenate([V, M]); T = np.concatenate([T, T[:, ::-1] + n]); V, T = weld(V, T, 2e-5)
+    V = org + D * r[:, None]; V[:, 0] = np.abs(V[:, 0]); V[H.ravel() == 0, 0] = 0; V[H.ravel() == nt - 1, 0] = 0; T = quads(nr, nt); mp = np.arange(nr * nt)
+    for i in range(nr):  # the rays crowd together at the middle of each end: use fewer of them there
+        d = np.linalg.norm(V[i * nt + nt // 2 + 1] - V[i * nt + nt // 2]); k = 1
+        while d * k < step * .4 and k < nt: k *= 2
+        if k > 1: j = np.arange(nt); q = np.minimum(np.round(j / k).astype(int) * k, nt - 1); q[-1] = nt - 1; mp[i * nt + j] = i * nt + q
+    V, T = compact(V, mp[T]); V, T = weld(V, T, 2e-5); n = len(V); M = V * (-1, 1, 1); V = np.concatenate([V, M]); T = np.concatenate([T, T[:, ::-1] + n]); V, T = weld(V, T, 2e-5)
     c = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); g = grad(F, V[T].mean(1)); s = np.sign(np.median((c * g).sum(1))); T = T if s > 0 else T[:, ::-1]; np.savez(path, V=V.astype('f4'), T=T.astype('i4')); return V, T
 # ---------------------------------------------------------------- cutting
 _last = [None, None]
@@ -120,7 +124,13 @@ def thin_edges(V, T, tol, longest=.09):
     """fewer points along the edges: none is moved further than tol"""
     mp = np.arange(len(V))
     for L in loops(T):
-        P = V[L]; n = len(L); a = 0; b = int(np.argmax(((P - P[0]) ** 2).sum(1))); keep = {a, b}
+        A = list(L)  # first drop nicks: tiny steps that turn back on themselves
+        for _ in range(4):
+            Q = V[A]; e0, e1 = Q - np.roll(Q, 1, 0), np.roll(Q, -1, 0) - Q; l0, l1 = np.linalg.norm(e0, axis=1), np.linalg.norm(e1, axis=1); co = (e0 * e1).sum(1) / np.maximum(l0 * l1, 1e-12); bad = ((co < .35) & (np.minimum(l0, l1) < .0045)) | (l0 < 4e-4); bad[1:] &= ~bad[:-1]
+            if not bad.any() or len(A) - bad.sum() < 12: break
+            for i in np.where(bad)[0]: mp[A[i]] = A[i - 1]
+            A = [q for q, b in zip(A, bad) if not b]
+        L = A; P = V[L]; n = len(L); a = 0; b = int(np.argmax(((P - P[0]) ** 2).sum(1))); keep = {a, b}
         def dp(i, j):
             st = [(i, j)]
             while st:
@@ -134,18 +144,36 @@ def thin_edges(V, T, tol, longest=.09):
         dp(a, b); dp(b, n); K = np.array(sorted(keep)); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.vstack([P, P[:1]]), axis=0), axis=1))]); tot = s[-1]
         for i in range(n):
             if i not in keep: dd = np.abs(s[K] - s[i]); dd = np.minimum(dd, tot - dd); mp[L[i]] = L[K[int(np.argmin(dd))]]
+    while (mp[mp] != mp).any(): mp = mp[mp]
     return compact(V, mp[T])
+def heal(V, T, F, lim=.55):
+    """thin triangles that ended up lying against the skin are folded away into a neighbour"""
+    for _ in range(12):
+        c = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); g = grad(F, V[T].mean(1)); bad = np.where((unit(c) * unit(g)).sum(1) < lim)[0]
+        if not len(bad): break
+        L = loops(T); B = np.zeros(len(V), bool); L and B.__setitem__(np.concatenate([np.array(l) for l in L]), True); mp = np.arange(len(V)); used = np.zeros(len(V), bool); done = 0
+        for f in bad:
+            t = T[f]; e = sorted(((np.linalg.norm(V[t[i]] - V[t[(i + 1) % 3]]), t[i], t[(i + 1) % 3]) for i in range(3)), key=lambda q: q[0])
+            for l, a, b in e:
+                if B[a]: a, b = b, a
+                if B[a] or used[a] or used[b]: continue
+                mp[a] = b; used[a] = used[b] = True; done += 1; break
+        if not done: break
+        V, T = compact(V, mp[T])
+    return V, T
 def fewer(V, T, F, n, tol=1.5e-4, longest=.09, agg=5):
     """same surface with about n triangles, more where it bends; edges kept"""
-    V, T = thin_edges(V, T, tol, longest)
+    v, t = thin_edges(V, T, tol, longest)
+    if len(t) < 4: v, t = thin_edges(V, T, tol / 4, longest)
+    V, T = v, t
     if n < len(T):
         c = V.mean(0); v, t = V, T
-        for g in (agg, agg + 2, agg + 4):
-            m = pyfqmr.Simplify(); m.setMesh((v - c) * 100, t.astype('i4')); m.simplify_mesh(target_count=int(n), aggressiveness=g, preserve_border=True, verbose=0); v, t, _ = m.getMesh(); v = np.array(v) / 100 + c; t = np.array(t)
-            if len(t) < n * 1.25: break
+        for g in (agg, agg + 2, agg + 4, agg + 6, agg + 8):
+            m = pyfqmr.Simplify(); m.setMesh((v - c) * 100, t.astype('i4')); m.simplify_mesh(target_count=max(int(n), 4), aggressiveness=g, preserve_border=True, verbose=0); v, t, _ = m.getMesh(); v = np.array(v) / 100 + c; t = np.array(t)
+            if len(t) < max(n, 4) * 1.25: break
         B = set(np.concatenate([np.array(l) for l in loops(t)]).tolist()) if len(t) else set(); inn = np.array([i not in B for i in range(len(v))])
         if inn.any(): v[inn] = onto(F, v[inn], 2)
-        V, T = compact(v, t)
+        V, T = heal(*compact(v, t), F)
     return V, T
 # ---------------------------------------------------------------- shaded meshes: every corner its own normal where it must be
 class Geo:
@@ -187,7 +215,7 @@ def roll(V, T, F, dfun, r=.0028, rows=3, flange=.018, more=()):
         G.append(Geo(W, T[:, ::-1], -N))
     return join(G)
 def offset(g, d): return Geo(g.V + g.N * d, g.T, g.N, g.U)
-def thick(V, T, F, h, r=.0012, rows=2):
+def thick(V, T, F, h, r=.0012, rows=1):
     """a pane with thickness h: outer face on the skin, ground round edge, inner face"""
     N = unit(grad(F, V)); G = [Geo(V, T, N), Geo(V - N * h, T[:, ::-1], -N)]
     for L in loops(T):
@@ -240,7 +268,7 @@ def plate(poly, h, r=.0015, rows=2, axis=2):
     for q in rings:
         c = np.array(q.coords)[:-1]; area = np.sum(c[:, 0] * np.roll(c[:, 1], -1) - np.roll(c[:, 0], -1) * c[:, 1]); c = c if (area > 0) == (q is A.exterior) else c[::-1]; e = unit(np.roll(c, -1, 0) - np.roll(c, 1, 0)); t = np.c_[e[:, 1], -e[:, 0]]; a = np.linspace(0, PI / 2, rows + 1); p = [np.c_[c + t * r * np.sin(x), np.full(len(c), h - r * (1 - np.cos(x)))] for x in a] + [np.c_[c + t * r, np.zeros(len(c))]]; n = [np.c_[t * np.sin(x), np.full(len(c), np.cos(x))] for x in a] + [np.c_[t, np.zeros(len(c))]]; G.append(Geo(np.concatenate(p), quads(len(p), len(c), cv=True), np.concatenate(n)))
     g = join(G); return g
-def rrect(w, h, r, n=5, c=(0, 0)): return [(c[0] + sx * (w / 2 - r) + r * np.cos(a), c[1] + sy * (h / 2 - r) + r * np.sin(a)) for sx, sy, a0 in ((1, 1, 0), (-1, 1, PI / 2), (-1, -1, PI), (1, -1, 1.5 * PI)) for a in a0 + np.linspace(0, PI / 2, n)]
+def rrect(w, h, r, n=4, c=(0, 0)): return [(c[0] + sx * (w / 2 - r) + r * np.cos(a), c[1] + sy * (h / 2 - r) + r * np.sin(a)) for sx, sy, a0 in ((1, 1, 0), (-1, 1, PI / 2), (-1, -1, PI), (1, -1, 1.5 * PI)) for a in a0 + np.linspace(0, PI / 2, n)]
 # ---------------------------------------------------------------- texture coordinates in metres
 def uv_box(g, scale=1.):
     """by the main direction of each connected panel's normals: metres, no stretch to speak of"""
