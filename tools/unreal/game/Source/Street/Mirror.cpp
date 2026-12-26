@@ -1,4 +1,5 @@
 #include "Mirror.h"
+#include "Glass.h"
 #include "Camera/CameraComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/LightComponent.h"
@@ -16,6 +17,8 @@
 #include "ImageUtils.h"
 #include "Interfaces/IPv4/IPv4Address.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "ProceduralMeshComponent.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
@@ -56,7 +59,7 @@ void AMirrorPawn::BeginPlay() {
     s.B->Init(s.N); TArray<int32> I; I.Reserve(s.N * 6); for (int32 q = 0; q < s.N; q++) for (int32 k : { 0, 1, 2, 0, 2, 3 }) I.Add(q * 4 + k); s.M->CreateMeshSection_LinearColor(0, s.B->P, I, s.B->N, s.B->U[0], s.B->U[1], s.B->U[2], s.B->U[3], s.B->C, TArray<FProcMeshTangent>(), false, false); if (auto* m = Mat(s.T)) s.M->SetMaterial(0, m); }
   if (auto* H = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Street/Dyn/hand.hand"))) for (int i = 0; i < 2; i++) { auto* c = NewObject<UPoseableMeshComponent>(this); c->SetupAttachment(Cam); c->SetSkinnedAssetAndUpdate(H); c->SetBoundsScale(50); c->FirstPersonPrimitiveType = EFirstPersonPrimitiveType::FirstPerson; c->SetLightingChannels(true, true, false); c->SetVisibility(false); c->RegisterComponent(); Hand.Add(c); } else UE_LOG(LogTemp, Error, TEXT("MIRROR no hands"));
   if (auto* Sp = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"))) if (auto* m = Mat(TEXT("M_Pulse"))) for (int i = 0; i < 2; i++) { auto* c = NewObject<UStaticMeshComponent>(this); c->SetupAttachment(RootComponent); c->SetUsingAbsoluteLocation(true); c->SetStaticMesh(Sp); auto* d = UMaterialInstanceDynamic::Create(m, this); c->SetMaterial(0, d); c->SetCastShadow(false); c->SetCollisionEnabled(ECollisionEnabled::NoCollision); c->SetVisibility(false); c->RegisterComponent(); Shell.Add(c); ShellMid.Add(d); }
-  auto* SS = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM); auto A = SS->CreateInternetAddr(); A->SetLoopbackAddress(); A->SetPort(7777); Listen = SS->CreateSocket(NAME_Stream, TEXT("mirror"), A->GetProtocolType()); Listen->SetReuseAddr(true); Listen->SetNonBlocking(true); const bool Ok = Listen->Bind(*A) && Listen->Listen(1); UE_LOG(LogTemp, Display, TEXT("MIRROR LISTEN %d"), Ok ? 1 : 0);
+  auto* SS = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM); auto A = SS->CreateInternetAddr(); int32 Port = 7777; FParse::Value(FCommandLine::Get(), TEXT("MirrorPort="), Port); A->SetLoopbackAddress(); A->SetPort(Port); Listen = SS->CreateSocket(NAME_Stream, TEXT("mirror"), A->GetProtocolType()); Listen->SetReuseAddr(!PLATFORM_WINDOWS); /* on Windows this would let another program share the port */ Listen->SetNonBlocking(true); const bool Ok = Listen->Bind(*A) && Listen->Listen(1); UE_LOG(LogTemp, Display, TEXT("MIRROR LISTEN %d"), Ok ? 1 : 0);
 }
 void AMirrorPawn::EndPlay(const EEndPlayReason::Type R) { auto* SS = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM); if (Peer) { Peer->Close(); SS->DestroySocket(Peer); Peer = nullptr; } if (Listen) { Listen->Close(); SS->DestroySocket(Listen); Listen = nullptr; } Super::EndPlay(R); }
 
@@ -85,6 +88,7 @@ void AMirrorPawn::Names(const FString& Json) {
 
 void AMirrorPawn::Net() {
   auto* SS = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM); bool Wait = false; if (Listen && Listen->HasPendingConnection(Wait) && Wait) { if (Peer) { Peer->Close(); SS->DestroySocket(Peer); } Peer = Listen->Accept(TEXT("game")); In.Reset(); At = 0; if (Peer) { Peer->SetNonBlocking(true); Peer->SetNoDelay(true); int32 Got = 0; Peer->SetReceiveBufferSize(4 << 20, Got); UE_LOG(LogTemp, Display, TEXT("MIRROR GAME CONNECTED")); } }
+  static const bool Lock = FCString::Strifind(FCommandLine::Get(), TEXT("MercerShell=")) != nullptr; if (Lock && Peer) Peer->Wait(ESocketWaitConditions::WaitForRead, FTimespan::FromMilliseconds(25)); // on one computer the page sets the pace: a frame begins the moment its state arrives, so none is drawn twice or late
   if (!Peer) return; for (;;) { uint32 Pend = 0; if (!Peer->HasPendingData(Pend) || !Pend) break; const int32 O = In.Num(); In.AddUninitialized(Pend); int32 R = 0; if (!Peer->Recv(In.GetData() + O, Pend, R) || R <= 0) { In.SetNum(O); break; } In.SetNum(O + R); }
   while (In.Num() - At >= 4) { uint32 N; FMemory::Memcpy(&N, In.GetData() + At, 4); if (N > (16u << 20)) { UE_LOG(LogTemp, Error, TEXT("MIRROR lost its place")); In.Reset(); At = 0; Peer->Close(); SS->DestroySocket(Peer); Peer = nullptr; return; } if (In.Num() - At - 4 < (int32)N) break; if (!Message(In.GetData() + At + 4, N)) UE_LOG(LogTemp, Warning, TEXT("MIRROR short message")); At += 4 + N; }
   if (At == In.Num()) { In.Reset(); At = 0; } else if (At > (1 << 20)) { In.RemoveAt(0, At); At = 0; }
@@ -170,7 +174,7 @@ void AMirrorPawn::Effects() {
   Flush(FxAdd, Add); Flush(FxSoft, Soft); Flush(FxViewAdd, VAdd); Flush(FxViewSoft, VSoft);
 }
 void AMirrorPawn::Tick(float Dt) {
-  Super::Tick(Dt); Net(); Frames++; Worst = FMath::Max(Worst, Dt); const double Now = FPlatformTime::Seconds(); if (Now - Noted > 1) { Note(FString::Printf(TEXT("{\"seq\":%u,\"fps\":%.1f,\"worst\":%.1f}"), Seq, Frames / (Now - Noted), Worst * 1000)); Noted = Now; Frames = 0; Worst = 0; } if (!Have) return;
+  Super::Tick(Dt); GlassTick(); Net(); Frames++; Worst = FMath::Max(Worst, Dt); const double Now = FPlatformTime::Seconds(); if (Now - Noted > 1) { Note(FString::Printf(TEXT("{\"seq\":%u,\"fps\":%.1f,\"worst\":%.1f}"), Seq, Frames / (Now - Noted), Worst * 1000)); Noted = Now; Frames = 0; Worst = 0; } if (!Have) return;
   const FVector F = WD(V3(C[3], C[4], C[5])), U = WD(V3(C[6], C[7], C[8])); SetActorLocationAndRotation(W(V3(C[0], C[1], C[2])), FRotationMatrix::MakeFromXZ(F, U).ToQuat());
   FVector2D V(1920, 1080); if (GEngine && GEngine->GameViewport) GEngine->GameViewport->GetViewportSize(V); const float As = V.Y > 0 ? V.X / V.Y : 1.7778f; auto Wide = [&](float v) { return FMath::RadiansToDegrees(2 * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(v) * .5f) * As)); }; Cam->SetFieldOfView(Wide(C[9])); Cam->SetEnableFirstPersonFieldOfView(true); Cam->SetFirstPersonFieldOfView(Wide(C[10])); { const float t = FMath::Tan(FMath::DegreesToRadians(C[10]) * .5f); for (auto& I : Items) if (I.Mid && I.Key.EndsWith(TEXT("_lens"))) I.Mid->SetVectorParameterValue(TEXT("Tan"), FLinearColor(t * As, t, 0, 0)); }
   // the Hesitation: cold and still, the red of the machines the one colour left
