@@ -3,7 +3,7 @@ const T = Math.PI / 180, ss = x => { x = Math.min(1, Math.max(0, x)); return x *
 export class Mission {
   constructor(G, layout) { this.G = G; this.L = layout; this.stage = -1; this.time = 0; this.deaths = 0; this.done = false; this.hold = 0; this.useT = 0; G.events.on('player:death', () => { this.deaths++; this.respawnT = 3.2; }); }
   start(i = 0) { this.holdAt = 0; this.power = undefined; this.time = i ? this.time : 0; this.jump = i > 0; this.enter(i); this.jump = false; }
-  spawn(name) { const S = this.L.squads[name], mode = Object.keys(S)[0]; for (const [x, z, yaw, path, kind = 'sentinel'] of S[mode]) this.queue.push({ pos: [x, 0, z], yaw: yaw * T, squad: name, mode, path, kind }); this.flush(); }
+  spawn(name) { const S = this.L.squads[name], mode = Object.keys(S)[0]; for (const [x, z, yaw, path, kind = 'sentinel', jobs] of S[mode]) this.queue.push({ pos: [x, 0, z], yaw: yaw * T, squad: name, mode, path, kind, jobs }); this.flush(); }
   // Never more than 7 alive, and never pop in where the player can see: queued spawns wait their turn.
   flush() {
     const G = this.G; for (let i = 0; i < this.queue.length && G.enemies.list.reduce((n, e) => n + (e.alive ? 1 : 0), 0) < (this.cap || 7); i++) {
@@ -18,6 +18,8 @@ export class Mission {
   oldNews(k) { const H = this.told0 ||= new Set(), id = this.stage + k, had = H.has(id); H.add(id); return had && this.tries > 0 && this.st < 14; }
   // a door is solid until it is mostly open. The level reads door.open (0 shut .. 1 open) to move the mesh
   setDoor(id, v) { const d = this.L.doors[id], P = this.G.physics, solid = v < .8; d.open = v; if (solid !== !!d.solid) { d.solid = solid; solid ? P.add(d) : P.remove(d); P.build(); } }
+  // the held breath before something bad: everything the city does stops for t seconds, then f. Twice, three times in a chapter at most
+  still(t, f, o = {}) { if (this.tries > 0) return this.later(t * .3, f); /* it only works once */ this.G.events.emit('still', { t, ...o }); this.later(t, () => { this.G.events.emit('still:end', {}); f(); }); }
   obj(text, p, r) { this.target = p ? { p, r } : null; if (p && this.marks) this.marks = []; this.G.events.emit('mission:objective', { text, p, r }); }
   later(t, f) { this.timers.push({ t, f }); }
   enter(i) {

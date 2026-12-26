@@ -1,7 +1,9 @@
 // Stacks the bays of city_facade.glb into buildings. A wall runs along local +x and looks to local +z; yaw 90 deg looks east.
 import { mat4 } from './build.js';
 const HP = Math.PI / 2, F = 3.4, GF = 5;
-export function createFacades({ S, B, rand, fires }) {
+const PANE = { f_fin: [2, .58, 3.18, -.24], f_bal: [2, .31, 3.17, -.36], f_arch: [1.45, .12, 3.12, -.34], f_glass: [2, .02, 3.38, -.03] }; // the glass of a bay: half width, sill, head, depth
+const ROOMS = { f_fin: { living: 49, bed: 13, kitchen: 7, study: 9 }, f_bal: { living: 8, bed: 4, kitchen: 29, study: 15 }, f_arch: { living: 4, bed: 24, kitchen: 3, study: 46 }, f_glass: { living: 1, bed: 19, kitchen: 6, study: 30 } }; // the seed that gives a bay this room and no blind
+export function createFacades({ S, B, rand, fires, homes = null }) {
   let seed = 48271; const pick = a => a[Math.floor(rand() * a.length)];
   // lot: {at: [x, z] start corner, yaw, n bays, w bay width, floors above the shops, style, stone tint, ground: [names], win: [fire, lit, broken], torn: {'bay,floor': kind}, y0, top, skip(bay, floor), chunk}
   function lot(o) {
@@ -11,7 +13,8 @@ export function createFacades({ S, B, rand, fires }) {
       const cx = (b + .5) * w; if (ground) { const g = ground[b % ground.length]; if (g && !o.skip?.(b, -1)) S.put(B[g], M(cx, 0), chunk, { tint, win: o.gwin || [.12, .3, .8] }); }
       for (let f = 0; f < floors; f++) {
         if (o.skip?.(b, f)) continue; const y = gf + f * F, t = o.torn?.[b + ',' + f], h = o.heat?.(b, f) || 0; if (t !== undefined) { S.put(B['f_torn' + t % 3], M(cx, y), chunk, { tint, win: [1, 0, 1] }); fires.push({ p: P(cx, y + .4, -.6), s: 1.5 + rand() * .8, yaw, n: [sn, cs] }); continue; }
-        const k = o.win || [.06, .1, .2]; S.put(B[style], M(cx, y), chunk, { tint, win: [Math.min(1, k[0] + h), k[1], Math.min(1, k[2] + h * .5)] });
+        const k = o.win || [.06, .1, .2], H = homes && o.homes?.[b + ',' + f], W = PANE[style]; S.put(B[style], M(cx, y), chunk, { tint, skip: H && ['win'], win: [Math.min(1, k[0] + h), k[1], Math.min(1, k[2] + h * .5)] });
+        if (H) { const p = P(cx, y + W[1], W[3]); /* somebody lives here: clear glass, and the painted room a step further in (homes.js) */ S.add(B[style].win, 'cglass', M(cx, y), chunk, [0, 1, 1]); const r = P(cx, y, -1); S.add(B[style].win, 'win', mat4(r[0], r[1], r[2], yaw, sx, 1, 1), chunk, [0, H.kind === 'torch' ? 0 : 1, 0], ROOMS[style][H.room || 'living']); homes.push({ ...H, at: mat4(p[0], p[1], p[2], yaw), w: W[0] * 2 * sx, h: W[2] - W[1], floor: W[1], zone: H.zone || (/plaza/.test(chunk) ? 'plaza' : 'avenue') }); }
       }
       const y = gf + floors * F; if (o.top && !o.skip?.(b, floors)) S.put(B[o.top === 'mix' ? pick(['p_stone', 'p_green']) : o.top], M(cx, y), chunk, { tint });
     }

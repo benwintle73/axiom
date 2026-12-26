@@ -110,7 +110,7 @@ export async function createLightSet(G, U, grids, metro) { // metro: chapter 3, 
     dead = Math.max(0, dead - dt); glow = .86 + .28 * vn(t * .8, 91); for (let i = 0; i < n; i++) {
       const l = L[i], a = row(2, i); let k = l.flicker ? FLICK[l.flicker](t, i) : 1; if (l.sweep) { sweepAt(l, t, l.dir); tab.set(l.dir, row(1, i)); }
       if (dead > 0 && l.zone === 'metro' && l.type !== 'screen' && !l.id.startsWith('cab')) k *= dead > .9 ? 0 : h1(Math.floor(dead * 19) + i) > .55 ? .8 : .05;
-      if (!l.ready) k = 0; if (l.dim !== undefined) k *= l.dim; l.k = k; const I = l.virtual ? 0 : l.I * k; tab[a] = l.color[0] * I; tab[a + 1] = l.color[1] * I; tab[a + 2] = l.color[2] * I;
+      if (!l.ready) k = 0; if (l.dim !== undefined) k *= l.dim; if (l.sick > .01) { const h = h1(Math.floor(t * (13 + l.sick * 9)) + i * 31), low = l.sick * .9; k *= 1 - low * (h < .30 + l.sick * .35 ? 1 : .25 * h); } /* something heavy is drinking from the same line: level/alive.js */ l.k = k; const I = l.virtual ? 0 : l.I * k; tab[a] = l.color[0] * I; tab[a + 1] = l.color[1] * I; tab[a + 2] = l.color[2] * I;
     }
     table.needsUpdate = true;
     wash.t = Math.max(0, wash.t - dt); fl.forEach((f, i) => { const k = f.t > 0 ? (f.t / f.d) : 0; f.t -= dt; const I = f.I * k; FP[i * 4] = f.pos.x; FP[i * 4 + 1] = f.pos.y; FP[i * 4 + 2] = f.pos.z; FP[i * 4 + 3] = f.r; FC[i * 4] = f.c.r * I; FC[i * 4 + 1] = f.c.g * I; FC[i * 4 + 2] = f.c.b * I; FC[i * 4 + 3] = k > 0 ? 1 : 0; });

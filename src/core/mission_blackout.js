@@ -20,7 +20,7 @@ export class BlackoutMission extends Mission {
     if (i === 1) { this.obj('Get down the avenue to the arcade', O.security.p, 1.3); this.spawn('ave1'); this.later(1, () => this.line('street')); this.later(9, () => this.line('scouts')); }
     if (i === 2) { this.obj('Search the security post', O.locker.p, O.locker.r); this.later(2.4, () => this.line('arcade')); if (G.emp.have = G.weapons.has?.('shotgun') || false) this.toShutter(); }
     if (i === 3) { this.obj('Cross the plaza to the metro', O.flood.p, 1.3); this.spawn('pla1'); this.later(1.5, () => this.line('plaza')); }
-    if (i === 4) { this.obj('Call the service elevator', O.call.p, O.call.r); this.later(1.6, () => this.line('metro')); this.later(4, () => { this.spawn('reaper'); this.line('reaper'); G.events.emit('mission:reaper', {}); }); }
+    if (i === 4) { this.obj('Call the service elevator', O.call.p, O.call.r); this.later(1.6, () => this.line('metro')); this.later(4.6, () => this.still(6.5, () => { this.spawn('reaper'); this.line('reaper'); G.events.emit('mission:reaper', {}); }, { pos: { x: 0, y: 1, z: -176 } })); }
     if (i === 5) { this.obj('Find a radio', O.radio.p, O.radio.r); this.later(3, () => this.line('quiet')); }
   }
   wake() { const O = this.L.objectives; this.obj('Find something to fight with', O.carbine.p, O.carbine.r); this.later(1.2, () => this.line('wake')); }
@@ -47,7 +47,7 @@ export class BlackoutMission extends Mission {
       this.gate(dt, 'ave', R.security, 2, F.b && this.left() < 2 || this.st > 150 * this.ease, 'Clear the street first');
     } else if (s === 2) {
       if (!G.emp.have && this.use(dt, O.locker.p, O.locker.r, 'Hold E to open the locker', .7)) { G.emp.have = true; G.emp.count = 3; G.weapons.give?.('shotgun'); G.events.emit('mission:pickup', { id: 'emp', p: O.locker.p }); this.line('emp'); this.toShutter(); }
-      if ((z < -64 || G.emp.have && this.st > 8) && !F.a) { F.a = 1; this.spawn('pack1'); this.line('hunters'); G.events.emit('mission:pack', {}); } if (z < -82 && !F.b) { F.b = 1; this.spawn('arc1'); }
+      if ((z < -64 || G.emp.have && this.st > 8) && !F.a) { F.a = 1; this.still(4.6, () => { this.spawn(G.player.pos.z < -76 ? 'pack2' : 'pack1'); /* whoever ran on hears them behind */ this.line('hunters'); G.events.emit('mission:pack', {}); }, { pos: { x: 0, y: 1, z: -96 } }); } if (z < -82 && !F.b) { F.b = 1; this.spawn('arc1'); }
       if (!F.w && G.emp.have && this.use(dt, O.shutter.p, O.shutter.r, 'Hold E to raise the shutter', 1.2)) { F.w = .001; G.events.emit('door:start', { id: 'shutter', pos: [0, 1.4, -98] }); this.spawn('pack2'); this.later(9, () => this.spawn('arc2')); this.obj('Hold on while the shutter opens', O.shutter.p, 0); this.line('shutter'); }
       if (F.w) { F.w += dt; this.holding = F.w < 18; this.hold = Math.min(1, F.w / 18); 
         if (F.w > JAM.at && F.w < 18) { this.L.doors.shutter.open = JAM.up * ss((F.w - JAM.at) / 1.1) + (F.w > JAM.at + 1.1 ? Math.sin(F.w * 31) * .004 : 0); if (!F.j && F.w > JAM.at + 1.1) { F.j = 1; this.jam(true); G.events.emit('door:start', { id: 'shutter', pos: [0, 1.4, -98] }); this.obj('It is stuck. Slide under it, or hold them off', O.shutter.p, 0); G.weapons.ammo?.drop({ kind: 'mercer' }, { x: 0, y: 0, z: -101.4 }); } if (F.j && z < -98.4) { this.under(); return; } }

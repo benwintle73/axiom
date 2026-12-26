@@ -20,6 +20,7 @@ const PALM_R = V(.082, -.002, -.031), PALM_L = V(.082, -.002, .034), AT_R = V(-.
 const wristOn = (qh, at, palm) => V().copy(palm).applyQuaternion(qh).negate().add(at);
 const W_R = wristOn(qGripR, AT_R, PALM_R), W_L = wristOn(qGripL, AT_L, PALM_L);
 const qBarL = Qn().setFromRotationMatrix(basis(V(0, .5, -.86).normalize(), V(1, 0, 0))), W_BAR = wristOn(qBarL, V(-.03, 0, .06), PALM_L); // the screen's handle
+const qLift = Qn().setFromRotationMatrix(basis(V(0, .1, -1).normalize(), V(-1, 0, 0)));
 const qMagL = Qn().setFromRotationMatrix(basis(V(.25, .35, -.9).normalize(), (() => { const u = V(.1, .93, .36); orth(V(.25, .35, -.9).normalize(), u); return u; })())), W_MAG = wristOn(qMagL, AT_MAG, V(.082, 0, .034));
 
 class Spring { constructor(k, c) { this.k = k; this.c = c; this.x = V(); this.v = V(); } reset() { this.x.set(0, 0, 0); this.v.set(0, 0, 0); } step(dt) { const n = Math.ceil(dt / .009), h = dt / n; for (let i = 0; i < n; i++) { this.v.addScaledVector(this.x, -this.k * h).multiplyScalar(Math.max(0, 1 - this.c * h)); this.x.addScaledVector(this.v, h); } } }
@@ -170,6 +171,7 @@ export class Animator {
       const onMag = ss(r, .10, .22) * (1 - ss(r, .74, .88)), away = ss(r, .26, .42) * (1 - ss(r, .54, .68)); t6.copy(W_MAG).applyQuaternion(qg).add(this.gunP); q3.copy(qg).multiply(qMagL).multiply(this.rig.handL); wl.lerp(t6, onMag); q2.slerp(q3, onMag);
       if (away > 0) { t6.set(-.17, .02, -.21).applyQuaternion(Q[B.hips]).add(P[B.hips]); t4.copy(t6).sub(wl).multiplyScalar(away); wl.add(t4); mp.add(t4); } // down to the belt pouch and back
     }
+    if (i.reach?.w > .001 && !this.screen) { t6.copy(i.reach.p).divideScalar(this.S); wl.lerp(t6, i.reach.w); q3.setFromAxisAngle(Y, i.yaw).multiply(qLift).multiply(this.rig.handL); q2.slerp(q3, i.reach.w); } // a hand off the rifle and under something heavy
     this.arm(this.armL, B.clavL, B.uarmL, B.farmL, B.handL, wl, q2, -1);
   }
   arm(L, cl, ua, fa, ha, T, qh, sd) {
