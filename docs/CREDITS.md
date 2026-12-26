@@ -48,5 +48,5 @@ Photo-scanned materials from Poly Haven (polyhaven.com), CC0: asphalt_02, large_
 
 ## Cars for the Unreal version (`tools/blender/ue_car_*.py`)
 - All shapes, the wheels, the tyre pictures and lettering, the number plates and the cabin screens: made for this game by the scripts. No real make, badge, tyre brand or state plate is shown; all names on them are invented. Lettering: Inter, SIL OFL 1.1, only the rendered pictures are shipped.
-- Surface scans, CC0, from Poly Haven (https://polyhaven.com): "Brown Leather" (`brown_leather`, seats and plastic grain), "Dirty Carpet" (`dirty_carpet`, floor and wheel-arch felt), "Fabric Pattern 07" (`fabric_pattern_07`, headlining weave), "Rusty Metal 04" (`rusty_metal_04`) and "Rust Coarse 01" (`rust_coarse_01`, burnt-out cars).
+- Surface scans, CC0, from Poly Haven (https://polyhaven.com): "Brown Leather" (`brown_leather`, seats and plastic grain), "Dirty Carpet" (`dirty_carpet`, floor and wheel-arch felt), "Fabric Pattern 07" (`fabric_pattern_07`, headlining weave).
 - Mesh thinning: pyfqmr (MIT, https://github.com/Kramer84/pyfqmr-Fast-Quadric-Mesh-Reduction), a tool only, not shipped.

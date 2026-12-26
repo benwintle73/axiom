@@ -42,6 +42,9 @@ def to_blend(C, path):
         if all(g.C is not None for g in G.values()): c = np.concatenate([g.C for g in G.values()]); a = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.c_[c, np.ones(len(c))].astype('f4').ravel())
         for m in G: me.materials.append(material(m))
         me.update(calc_edges=True); me.normals_split_custom_set_from_vertices((unit(N) @ B.T).astype('f4')); o = bpy.data.objects.new(n, me); o.location = B @ p['pivot']; o.parent = root; bpy.context.scene.collection.objects.link(o)
+    for n, p in C.parts.items():  # a side pane hangs in its door: open the door and the glass comes too
+        d = 'door' + n[5:]
+        if n[:6] in ('glass_',) and d in C.parts: o = bpy.data.objects[n]; o.parent = bpy.data.objects[d]; o.location = B @ (np.array(p['pivot']) - C.parts[d]['pivot'])
     bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
 
 def fbm(P, f, seed=0):
