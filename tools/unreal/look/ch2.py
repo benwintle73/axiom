@@ -13,6 +13,8 @@ SURF = {
     'si_wall': ('damaged_plaster', 1.85, 0, dict(Detail=.12, NormK=.2)), 'si_paper': ('decrepit_wallpaper', 2.5, 0, dict(Detail=.35, NormK=.4)),
     'sb_paint': ('green_metal_rust', 1.6, 0, dict(Detail=.7, NormK=.7, Rust=.75)), 'sb_metal': ('green_metal_rust', 1.6, 0, dict(Detail=.6, NormK=.6, Rust=.9)), 'si_coat': ('green_metal_rust', 1.6, 0, dict(Detail=.6, NormK=.6, Rust=.35)), 'si_steel': ('green_metal_rust', 1.6, 0, dict(Detail=.6, NormK=.6, Rust=.45)), 'city_metal': ('green_metal_rust', 1.6, 0, dict(Detail=.6, NormK=.6, Rust=.6)), 'city_paint': ('green_metal_rust', 1.6, 0, dict(Detail=.6, NormK=.6, Rust=.6)),
 }
+# average colour of each, linear: scans.py writes the same to means.json, but only where Pillow is installed
+MEANS = {'asphalt_04': (0.2379, 0.2221, 0.2102), 'bitumen': (0.0434, 0.0376, 0.0348), 'brown_mud_leaves_01': (0.1334, 0.0935, 0.0344), 'concrete_layers_02': (0.2066, 0.196, 0.1765), 'concrete_pavement': (0.2144, 0.1764, 0.1346), 'damaged_plaster': (0.3001, 0.2313, 0.1752), 'decrepit_wallpaper': (0.1846, 0.1472, 0.1123), 'dirty_concrete': (0.2521, 0.2307, 0.1907), 'exterior_wall_cladding_02': (0.1167, 0.0425, 0.0227), 'exterior_wall_cladding_03': (0.4171, 0.3859, 0.3268), 'green_metal_rust': (0.0498, 0.0739, 0.0342), 'laminate_floor_02': (0.33, 0.2179, 0.1264), 'leafy_grass': (0.3148, 0.2316, 0.1028), 'rusty_metal_04': (0.1045, 0.0718, 0.0543), 'sakura_bark': (0.202, 0.1426, 0.0998), 'wood_planks_grey': (0.0627, 0.0597, 0.0521)}
 MORE = ('brown_mud_leaves_01', 'rusty_metal_04'); SCANS = sorted({q[0] for q in SURF.values()} | set(MORE))
 if len(sys.argv) > 1 and sys.argv[1] == 'names': print(*SCANS); raise SystemExit
 import unreal as U
@@ -33,7 +35,7 @@ def pic(p, kind, wrap=True):
     if not wrap: a.set_editor_property('address_x', U.TextureAddress.TA_CLAMP); a.set_editor_property('address_y', U.TextureAddress.TA_CLAMP)
     return a
 imp([f'{PACK2}tex/{n}.png' for n in S['tex']], '/Game/Flood/Tex'); [pic('/Game/Flood/Tex/' + n, 'data' if n in ('city_noise', 'sb_ground') else k, n != 'sb_ground') for n, k in S['tex'].items()]
-MN = json.load(open(SCAN2 + 'means.json')); find = lambda n, k: next(f for f in (f'{SCAN2}{n}_{k}.jpg', f'{SCAN2}{n}_{k}.png') if os.path.exists(f)); imp([find(n, k) for n in SCANS for k in ('diff', 'nor', 'arm')], '/Game/Flood/Scan'); [pic(f'/Game/Flood/Scan/{n}_{k}', t) for n in SCANS for k, t in (('diff', 'map'), ('nor', 'normalMap'), ('arm', 'roughnessMap'))]
+MN = {k: list(v) for k, v in MEANS.items()}; find = lambda n, k: next(f for f in (f'{SCAN2}{n}_{k}.jpg', f'{SCAN2}{n}_{k}.png') if os.path.exists(f)); imp([find(n, k) for n in SCANS for k in ('diff', 'nor', 'arm')], '/Game/Flood/Scan'); [pic(f'/Game/Flood/Scan/{n}_{k}', t) for n in SCANS for k, t in (('diff', 'map'), ('nor', 'normalMap'), ('arm', 'roughnessMap'))]
 # ---- materials
 if not EA.does_directory_exist('/Game/Flood/Mat'): EA.make_directory('/Game/Flood/Mat')
 def fnew(n, **p): # rebuilt in place, so what wears it need not be told
