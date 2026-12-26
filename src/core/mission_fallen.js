@@ -16,7 +16,7 @@ export class FallenMission extends Mission {
   // lines one after another: [key, key, ...]
   talk(...ks) { let t = .1; for (const k of ks) { this.later(t, () => this.line(k)); t += LINES[k][2] + .35; } return t; }
   shape(o) { return this.G.axiom.shape(o); }
-  spawn(name) { const S = this.L.squads[name], mode = Object.keys(S)[0]; for (const [x, z, yaw, path, kind = 'sentinel', how] of S[mode]) this.queue.push({ pos: [x, 0, z], yaw: yaw * Math.PI / 180, squad: name, mode, path, kind, how }); this.flush(); }
+  spawn(name) { const S = this.L.squads[name], mode = Object.keys(S)[0]; for (const [x, z, yaw, path, kind = 'sentinel', how, jobs] of S[mode]) this.queue.push({ pos: [x, 0, z], yaw: yaw * Math.PI / 180, squad: name, mode, path, kind, how, jobs }); this.flush(); }
   help(pos) { if (this.stage < 1 || this.stage > 3 || (this.helpN = (this.helpN || 0) + 1) > 2) return; this.spawn(this.G.player.pos.z > -18 ? 'h3' : 's1'); this.line('called'); }
   lose() { if (this.respawnT > 0) return; this.line('lost'); this.G.player.frozen = true; this.G.events.emit('mission:lost', {}); this.respawnT = 3.4; } // somebody was carried off because nobody came: try again from the last checkpoint
   keep() { return { order: [...this.order], told: { ...this.told }, turned: !!this.turned }; }
@@ -65,7 +65,7 @@ export class FallenMission extends Mission {
     }
     // on the way to the school
     if (H.id === 'marrin' && !P.carried && teo.state !== 'safe' && teo.state !== 'pinned') { this.obj2('Pick Teo up again', teo.pos); if (this.use(dt, [teo.pos.x, 0, teo.pos.z], 1.7, 'Hold E to lift Teo', .4)) { P.lift(teo); this.obj2('Bring them to the school', null); } } else if (P.carried) this.obj2('Bring them to the school. Fire puts Teo down', null);
-    const s = 1 - Math.hypot(q.x, q.z + 44) / Math.hypot(D[0], D[2] + 44); if (s > .22 && !F.w1) { F.w1 = 1; this.spawn({ marrin: 'm2', haddad: 'h2', brandt: 's1' }[H.id]); if (H.id === 'marrin') this.later(5, () => this.line('m_way')); } if (s > .55 && !F.w2) { F.w2 = 1; this.spawn({ marrin: 'm3', haddad: 'h3', brandt: 'b3' }[H.id]); }
+    const s = 1 - Math.hypot(q.x, q.z + 44) / Math.hypot(D[0], D[2] + 44); if (s > .22 && !F.w1) { F.w1 = 1; const [w, at] = { marrin: ['m2', { x: -28, y: 0, z: 36 }], haddad: ['h2', { x: 25, y: 0, z: 12 }], brandt: ['s1', { x: 0, y: 0, z: -30 }] }[H.id]; this.still(3.6, () => { this.spawn(w); if (H.id === 'marrin') this.later(5, () => this.line('m_way')); }, { pos: at }); } /* the water goes flat, and the rats leave from where it is coming */ if (s > .55 && !F.w2) { F.w2 = 1; this.spawn({ marrin: 'm3', haddad: 'h3', brandt: 'b3' }[H.id]); }
     let all = true; for (const p of who) { if (p.state === 'safe' || p.state === 'walk') continue; if (p.pos.z < -45.2 && Math.abs(p.pos.x) < 13.6 || !p.held && p.id !== P.lame && !p.pin && q.z < -41 && p.pos.z < -36 && Math.abs(p.pos.x) < 10) { if (p.held) P.putDown(); const c = COTS[p.id]; P.walk(p, c[0], c[1], c[2]); p.then = r => P.set(r, 'safe'); if (p.id === P.lame) { p.pos.set(c[0], 0, c[1]); P.set(p, 'safe'); } } else all = false; }
     if (all && !F.in2) { F.in2 = 1; H.state = 3; this.order.push(H.id); G.events.emit('lamp:out', { id: H.id }); this.later(.2, () => { this.line({ marrin: H.last ? 'm_teo' : 'm_in', haddad: 'h_in', brandt: 'b_in' }[H.id]); }); this.later(3.4, () => this.next()); }
   }
