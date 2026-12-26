@@ -175,6 +175,48 @@ def fewer(V, T, F, n, tol=1.5e-4, longest=.09, agg=5):
         if inn.any(): v[inn] = onto(F, v[inn], 2)
         V, T = heal(*compact(v, t), F)
     return V, T
+def iso(V, T, g, lev):
+    """points where the function g crosses `lev` on the mesh, put in order along the longest line"""
+    d = g - lev; E = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); m = d[E[:, 0]] * d[E[:, 1]] < 0; E = np.unique(np.sort(E[m], 1), axis=0)
+    if len(E) < 8: return np.zeros((0, 3))
+    t = d[E[:, 0]] / (d[E[:, 0]] - d[E[:, 1]]); return V[E[:, 0]] + (V[E[:, 1]] - V[E[:, 0]]) * t[:, None]
+def even(V, T, F, tol, step, bend=.30, least=.10, fold=False):
+    """a light mesh of even, well shaped triangles on the same surface, finer where it bends: with normals from the body it shades without ripples"""
+    from shapely.geometry import Polygon; from scipy.spatial import cKDTree; import triangle as tr
+    ctr = V[T]; c = np.cross(ctr[:, 1] - ctr[:, 0], ctr[:, 2] - ctr[:, 0]); n = unit(c); a = unit(c.sum(0)); v, t = thin_edges(V, T, tol, step * 1.15)
+    if len(t) < 4: v, t = thin_edges(V, T, tol / 4, step)
+    if np.percentile(n @ a, 1) > .18: X = unit(np.cross((0, 1, 0), a)) if abs(a[1]) < .95 else np.array([1., 0, 0]); X = unit(X - a * (X @ a)); Y = np.cross(a, X); f = lambda P: np.c_[P @ X, P @ Y]
+    else: e = np.sign(V[:, 2].mean()); f = lambda P: np.c_[np.arctan2(P[:, 0], e * P[:, 2] - 1.15) * 1.0, P[:, 1]]  # unrolled round the corner of the car
+    for _ in range(7):  # an outline that would cross itself is kept closer
+        L = [l for l in loops(t) if len(l) > 2]; W = [v[l] for l in L]; u = [f(w) for w in W]; A = [abs(Polygon(q).area) for q in u]; o = int(np.argmax(A)) if A else 0
+        if A and Polygon(u[o], [q for i, q in enumerate(u) if i != o]).is_valid: break
+        tol *= .6; v, t = thin_edges(V, T, tol, step)
+    else: from shapely.validation import explain_validity as ev; print('  no clean outline', len(L), [round(q, 4) for q in A], ev(Polygon(u[o], [q for i, q in enumerate(u) if i != o])), V.min(0).round(2), V.max(0).round(2)); return fewer(V, T, F, 40, tol, step)
+    vs, sg, hs, k = [], [], [], 0
+    for i, q in enumerate(u):
+        vs.append(q); m = len(q); sg += [(k + j, k + (j + 1) % m) for j in range(m)]; k += m
+        if i != o: w = Polygon(q).buffer(0).representative_point(); hs.append((w.x, w.y))
+    d = dict(vertices=np.concatenate(vs), segments=np.array(sg)); hs and d.update(holes=np.array(hs)); area = step * step * .433; tree = cKDTree(f(V)); B = np.concatenate(W); nb = len(B)
+    def lift(q): dd, ii = tree.query(q, k=4); w = 1 / np.maximum(dd, 1e-6); w /= w.sum(1, keepdims=True); return onto(F, (V[ii] * w[..., None]).sum(1), 2)
+    if hasattr(F, 'folds') and (least < .3 or fold):  # rows of points along the folds, one row on each side and one in the middle
+        X_ = []; bd = cKDTree(np.concatenate([w + (np.roll(w, -1, 0) - w) * q for w in W for q in np.linspace(0, 1, 9)[:-1]])); vk = np.concatenate(W)
+        for g, k, end in F.folds():
+            gv = g(V); far = np.abs(gv) > 3 * k
+            for lv in (-.55 * k, 0., .55 * k):
+                I = iso(V, T, gv, lv); I = I[I[:, 2] * end > 1.0] if end else I
+                if len(I) < 8: continue
+                ax = 0 if np.ptp(I[:, 0]) > np.ptp(I[:, 2]) else 2; cells = np.round(I[:, ax] / (step * .62)); keep_ = [np.where(cells == c)[0][np.argmin(np.abs(I[cells == c, ax] - c * step * .62))] for c in np.unique(cells)]; X_.append(I[keep_])
+        if X_:
+            X_ = np.concatenate(X_); X_ = X_[bd.query(X_)[0] > step * .16]; ok = []
+            for i, p in enumerate(X_):
+                if not ok or np.linalg.norm(X_[ok] - p, axis=1).min() > min(.020, step * .2): ok.append(i)
+            q = f(X_[ok]); d['vertices'] = np.concatenate([d['vertices'], q])
+    r = tr.triangulate(d, f'pq12YYa{area:.7f}')
+    for _ in range(2):
+        q = r['vertices']; P = np.concatenate([B, lift(q[nb:])]) if len(q) > nb else B; N = unit(grad(F, P)); t = r['triangles']; an = np.arccos(np.clip(np.min([(N[t[:, i]] * N[t[:, (i + 1) % 3]]).sum(1) for i in range(3)], 0), -1, 1)); want = area * np.clip((bend / np.maximum(an, 1e-3)) ** 2, least, 1)
+        if _ == 1 or (an < bend).all(): break
+        r = tr.triangulate(dict(vertices=q, triangles=t, segments=d['segments'], triangle_max_area=want[:, None], **({'holes': d['holes']} if hs else {})), 'rpq12YYa')
+    c = np.cross(P[t[:, 1]] - P[t[:, 0]], P[t[:, 2]] - P[t[:, 0]]); fl = (c * N[t].sum(1)).sum(1) < 0; t = np.where(fl[:, None], t[:, ::-1], t); return compact(P, t)
 # ---------------------------------------------------------------- shaded meshes: every corner its own normal where it must be
 class Geo:
     """V, N (per vertex, split where needed), U, T, C (r dirt, g wear, b shade)"""
@@ -202,6 +244,9 @@ def roll(V, T, F, dfun, r=.0028, rows=3, flange=.018, more=()):
     """a cut piece of skin -> its face, the rolled edge, and the edge folded inwards by `flange`"""
     N = unit(grad(F, V)); G = [Geo(V, T, N)]
     if flange <= 0: return G[0]
+    if rows == 1:  # light: one turned-in strip
+        for L in loops(T): p = V[L]; d, t, n = dfun(p); G.append(Geo(np.concatenate([p, p + t * r - n * flange]), quads(2, len(L), cv=True), np.concatenate([n, unit(t + n * .3)])))
+        return join(G)
     tail = []
     for L in loops(T):
         p = V[L]; d, t, n = dfun(p); e = unit(np.roll(p, -1, 0) - np.roll(p, 1, 0)); t2 = unit(np.cross(e, n)); t = np.where(((t * t2).sum(1) > .3)[:, None], t, t2); t = unit(t + .5 * np.roll(t, 1, 0) + .5 * np.roll(t, -1, 0)); t = unit(t - n * (t * n).sum(1)[:, None])

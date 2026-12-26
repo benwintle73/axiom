@@ -13,14 +13,14 @@ class Skin:
     FLOOR = [(-2.5, .32), (-2.1, .20), (-1.7, .165), (0, .160), (1.7, .165), (2.1, .185), (2.5, .27)]
     ROOF = [(-2.7, .40), (-2.2, .735), (-1.8, .990), (-1.45, 1.178), (-1.08, 1.300), (-.7, 1.344), (-.3, 1.352), (.10, 1.340), (.44, 1.274), (.78, 1.115), (1.18, .900), (1.7, .63), (2.3, .33)]; SWEEP = (.17, -.12); RCROWN = .085
     CAB = [(-2.5, .44), (-2.0, .58), (-1.5, .72), (-1.0, .800), (-.5, .832), (.2, .838), (.8, .815), (1.3, .755), (2.0, .62)]; TUMBLE = (.40, .30, .87)
-    KN = .10; KS, KE, KR, KF = .075, .19, .035, .06  # bonnet to nose; fillets: shoulder, corners of the ends, tail edge, floor
+    KC = (.0022, .008); KN = .10; KS, KE, KR, KF = .075, .19, .035, .06  # bonnet to nose; fillets: shoulder, corners of the ends, tail edge, floor
     KG, KB = .10, (.022, .11)  # greenhouse edge; greenhouse to body, sides and rear pillar
     def __init__(s): s.w, s.c, s.lo, s.t, s.n, s.tl, s.fl, s.rf, s.cb = [Crv(q) for q in (s.WID, s.CREASE, s.LOW, s.TOP, s.NOSE, s.TAIL, s.FLOOR, s.ROOF, s.CAB)]
     def rho(s, P, a): return np.hypot(P[:, 2] - s.AX[a], P[:, 1] - s.R)
     def side(s, P):
         x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]; yc = s.c(z); u = y - yc; up = np.where(u > 0, .21 * u + .50 * u * u, .21 * u); q = -u / np.maximum(yc - .185, .1); lo = s.lo(q)
         # the crease is crisp over the rear haunch and softens towards the nose
-        k = .0022 + .008 * sstep(-.2, 1.5, z); inw = smax(up, lo, k); fl = 0
+        k = s.KC[0] + s.KC[1] * sstep(-.2, 1.5, z); inw = smax(up, lo, k); fl = 0
         for a in (0, 1): r = s.rho(P, a); fl = fl + .017 * (1 - sstep(s.ARCH + .012, s.ARCH + .20, r))
         return (x - (s.w(z) - inw + fl)) / np.sqrt(1 + s.w.slope(z) ** 2)
     def lid(s, P):
@@ -38,4 +38,8 @@ class Skin:
     def cab(s, P): return smax(smax(s.roof(P), s.pane(P), s.KG), s.t(P[:, 2]) - .14 + .4 * (sstep(-1.80, -2.15, P[:, 2]) + sstep(1.35, 1.8, P[:, 2])) - P[:, 1], .02)
     def kb(s, P): return s.KB[0] + (s.KB[1] - s.KB[0]) * sstep(-.95, -1.55, P[:, 2])
     def __call__(s, P): return smin(s.low(P), s.cab(P), s.kb(P))
+    def folds(s):
+        """the lines along which the body bends: a light mesh gets its points on them"""
+        lid = s.lid; f = [(lambda P: s.nose(P) - lid(P), s.KN, 1), (lambda P: s.tail(P) - lid(P), s.KR, -1), (lambda P: s.side(P) - lid(P), s.KS, 0), (lambda P: P[:, 1] - s.c(P[:, 2]), .10, 0), (lambda P: s.roof(P) - s.pane(P), s.KG, 0)]
+        return f
     def mesh(s, step=.0085): return base_grid(s, s.CYC, s.ZF, s.ZR, s.HALF, s.name, step)
