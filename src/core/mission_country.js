@@ -12,7 +12,7 @@ export class CountryMission extends Mission {
     E.on('titan:listen', ({ on, first }) => { if (this.stage !== 3 || first) return; if (this.titan.near() < 30) { if (on) { this.once('t_rule') || (this.stillN = (this.stillN || 0) + 1) < 4 && this.line('t_still'); } else if ((this.moveN = (this.moveN || 0) + 1) < 4) this.line('t_move'); } }); E.on('titan:heard', () => this.line('t_heard'));
     E.on('alarm:raise', () => { if (this.stage === 3) this.quiet = false; if (this.stage === 1) this.once('w_seen', .8); }); E.on('scout:call', () => { if (this.stage === 1 && this.count() < 6 && !this.flags.call) { this.flags.call = 1; this.queue.push({ pos: [-34, 0, -74], yaw: -90 * T, squad: 'call', mode: 'alert', kind: 'hunter' }); } });
   }
-  line(k) { const [who, text, dur] = LINES[k]; this.G.events.emit('mission:radio', { who, text, dur, line: k }); }
+  line(k) { if (this.oldNews(k)) return; const [who, text, dur] = LINES[k]; this.G.events.emit('mission:radio', { who, text, dur, line: k }); }
   once(k, wait = 0) { if ((this.told ||= {})[k]) return false; this.told[k] = 1; wait ? this.later(wait, () => this.line(k)) : this.line(k); return true; }
   talk(...ks) { let t = .1; for (const k of ks) { this.later(t, () => this.line(k)); t += LINES[k][2] + .4; } return t; }
   shape(o) { return this.G.axiom.shape(o); }

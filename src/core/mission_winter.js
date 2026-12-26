@@ -15,7 +15,7 @@ export class WinterMission extends Mission {
   }
   // ---- words, doors, cuts (as in chapters 8 and 9)
   place(who) { const C = this.G.folk?.cast, f = C?.[{ JUNO: 'juno', OKORO: 'okoro', REYES: 'reyes', RANA: 'rana', LENA: 'lena', IDRIS: 'idris', ILSE: 'ilse', TEO: 'teo', PIP: 'pip', WEN: 'wen', SENTRY: 'sentry', GRACE: 'grace', JOSS: 'joss', MAREN: 'maren', 'MR. OYELARAN': 'oyelaran' }[who]]; if (f?.here) return [f.x, f.y + 1.45, f.z]; if (who === 'ECHO') { const j = C?.juno; return j?.here ? [j.x, j.y + 1.1, j.z] : undefined; } if (/^AXIOM/.test(who)) return this.L.speakers[this.mouth]; if (who === 'TIN MAN') { const e = this.tin; return e ? [e.pos.x, e.pos.y + 1.6, e.pos.z] : undefined; } }
-  line(k, at) { const L = LINES[k]; if (!L) return; const [who, text, dur] = L; this.talking = this.G.time.t + dur; this.G.events.emit('mission:radio', { who, text, dur, line: k, at: at || this.place(who) }); }
+  line(k, at) { if (this.oldNews(k)) return; const L = LINES[k]; if (!L) return; const [who, text, dur] = L; this.talking = this.G.time.t + dur; this.G.events.emit('mission:radio', { who, text, dur, line: k, at: at || this.place(who) }); }
   get busy() { return this.G.time.t < (this.until || 0); }
   once(k, wait = 0) { if (!k || this.told[k]) return false; this.told[k] = 1; const go = () => { if (this.talking > this.G.time.t) return this.later(this.talking - this.G.time.t + .3, go); this.line(k); }; wait ? this.later(wait, go) : go(); return true; }
   talk(...ks) { let t = .1; for (const k of ks) { if (!k) continue; if (typeof k === 'number') { t += k; continue; } this.told[k] = 1; this.later(t, () => this.line(k)); t += LINES[k][2] + .45; } this.until = Math.max(this.until || 0, this.G.time.t + t); return t; }

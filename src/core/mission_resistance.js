@@ -13,7 +13,7 @@ export class ResistanceMission extends Mission {
     const E = G.events; E.on('player:death', () => { this.back = true; }); E.on('scout:call', e => { if (this.stage === 2 && (this.helpN = (this.helpN || 0) + 1) < 2) this.spawn('b2'); }); E.on('enemy:death', p => { if ((p.enemy.role0 || p.enemy.kind) === 'stalker') this.later(1.2, () => this.once('l_kill')); }); E.on('stalker:step', () => this.stage === 0 && this.once('l_steps'));
     E.on('post:down', ({ p }) => this.line(LINES['x_down_' + p?.id] ? 'x_down_' + p.id : 'x_down_other')); E.on('post:out', () => this.line('x_out')); E.on('post:break', e => e.pad.what === 'bar' && this.line('x_break')); E.on('craft:made', () => { this.madeOne = true; this.once('h_made'); });
   }
-  line(k) { const [who, text, dur] = LINES[k]; this.G.events.emit('mission:radio', { who, text, dur, line: k }); }
+  line(k) { if (this.oldNews(k)) return; const [who, text, dur] = LINES[k]; this.G.events.emit('mission:radio', { who, text, dur, line: k }); }
   once(k) { if ((this.told ||= {})[k]) return; this.told[k] = 1; this.line(k); }
   talk(...ks) { let t = .1; for (const k of ks) { this.later(t, () => this.line(k)); t += LINES[k][2] + .35; } return t; }
   shape(o) { return this.G.axiom.shape(o); }
