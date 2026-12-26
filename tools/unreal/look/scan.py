@@ -15,7 +15,8 @@ u*=.01; float2 q=u/DSize; float3 a=Texture2DSample(SA,SASampler,q).rgb, o=Textur
 float l=dot(a,.333)/max(SMean,.001), l2=dot(Texture2DSample(SA,SASampler,float2(q.y,-q.x)*.41+.37).rgb,.333)/max(SMean,.001); l=lerp(l,l2,.35);
 float w=1-smoothstep(.35,.75,an.z); float st=dot(Texture2DSample(TT,TTSampler,u/7.3+.21).rgb,.333)/.495; float ss=lerp(1,clamp(st,.3,1.2),StainK*w);
 float3 c=lerp(Base*lerp(1,clamp(l,.4,1.9),DetailOn),a*Gain*lerp(1,o.r,.8),Full)*ss;
-float3 ru=Texture2DSample(RT,RTSampler,u/1.7).rgb; float red=saturate((ru.r-ru.b)/(ru.r+.02)*1.7-.4), nm=Texture2DSampleLevel(Noi,NoiSampler,u*.19+.3,0).r*.6+Texture2DSampleLevel(Noi,NoiSampler,u*.83,0).g*.4; Rs=red*smoothstep(.53,.64,nm+smoothstep(180,0,P.z)*w*.08)*RustK;
+float zz=P.y*.01, dry=saturate(step(28,zz)+step(zz,-51)*step(-98,zz)+step(zz,-151)); // under a roof rust starts at the floor and stays small
+float3 ru=Texture2DSample(RT,RTSampler,u/1.7).rgb; float red=saturate((ru.r-ru.b)/(ru.r+.02)*1.7-.4), nm=Texture2DSampleLevel(Noi,NoiSampler,u*.19+.3,0).r*.6+Texture2DSampleLevel(Noi,NoiSampler,u*.83,0).g*.4; Rs=red*smoothstep(.53,.64,nm+smoothstep(180,0,P.z)*w*.08-dry*.17)*RustK*lerp(1,.8,dry);
 Dn=(U3*dn.x+V3*dn.y)*lerp(DetailOn,1,Full); Dr=lerp(lerp(1,o.g*1.3,DetailOn),o.g,Full)*lerp(1,1.12,saturate(1-ss)); return lerp(c,ru*1.1,Rs);
 '''
 def tpar(m, n, t, st, y): return node(m, U.MaterialExpressionTextureObjectParameter, -2300, y, parameter_name=n, texture=t, sampler_type=st)
