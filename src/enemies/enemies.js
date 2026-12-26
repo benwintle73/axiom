@@ -10,7 +10,7 @@ import { Scout, ScoutBody, ScoutWreck } from './scout.js';
 import { Hunter } from './hunter.js';
 import { QuadAnim, QuadWreck, QUAD_POINTS } from './quad.js';
 import { Reaper, CAPS as RCAPS } from './reaper.js';
-import { Charges } from './charges.js';
+import { Charges } from './charges.js'; import { Adapt } from './adapt.js';
 const LOD_NEAR = 13, MAX_WRECKS = 8, hash = n => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
 const BASE = { sentinel: [12, Enemy, Animator, Ragdoll, PARTICLES], scout: [5, Scout, ScoutBody, ScoutWreck, 1], hunter: [7, Hunter, QuadAnim, QuadWreck, QUAD_POINTS], reaper: [1, Reaper, Animator, Ragdoll, PARTICLES] };
 // [from bone, to bone, radius from, radius to, part]. Model space
@@ -25,21 +25,21 @@ export async function createEnemies(G) {
     const rig = rigs[k], body = new (k === 'stalker' ? S3.StalkBody : Body)(rig, G.scene), anim = new A(rig, body); anim.plates = new Plates(rig, body, G.physics); const doll = new W(rig, anim), e = new C(dir, body, anim, doll); e.pool = k; e.prev = Array.from({ length: pts }, V); e.id = id++; pool.push(e);
     e.kitUp({ kit: { shield: 1, plate: 1, thrower: 1 } }); e.pos.set(-6 + (e.id % 9) * 1.4, 0, 30 - (e.id / 9 | 0) * 1.6); anim.reset(e.pos, 0); anim.update(e.inp, 1 / 60); body.commit(e.pos); body.show(i & 1); // parked in front of the start camera so that warm-up compiles every shader; hidden again on the first update
   } }
-  const charges = new Charges(G); let warm = true, calm = 0, seq = 0; for (const o of charges.mesh) o.visible = true; for (const e of pool) { if (e.beam) e.beam.cone.visible = e.beam.pool.visible = true; if (e.line) { e.line.o.visible = true; } }
+  const charges = new Charges(G), adapt = new Adapt(G); let warm = true, calm = 0, seq = 0; for (const o of charges.mesh) o.visible = true; for (const e of pool) { if (e.beam) e.beam.cone.visible = e.beam.pool.visible = true; if (e.line) { e.line.o.visible = true; } }
   const warmDone = () => { if (!warm) return; warm = false; charges.clear(); dir.x?.warmDone(); for (const e of pool) { if (e.free) e.body.show(-1); e.beam?.hide(); e.line?.hide?.(); e.bolt?.hide(); } };
   dir.list = list; const rm = e => { dir.x?.gone(e); const i = list.indexOf(e); if (i >= 0) list.splice(i, 1); e.free = true; e.alive = false; e.leaveCover(); dir.shoot.delete(e); e.body.show(-1); e.goal = null; e.cancelPath(); e.req.dead = e.req.live; e.beam?.hide(); e.line?.hide?.(); e.bolt?.hide(); if (dir.pack) { if (dir.pack.leaper === e) dir.pack.leaper = null; if (dir.pack.bait === e) dir.pack.bait = null; } };
   // The Hesitation. Every light goes back to the white it was built with, every trigger lets go; when it ends the red seeps back
   G.events.on('hesitate', () => { calm = 1; for (const e of list) if (e.alive) { e.burst = e.charge = 0; e.aimT = -.5; dir.release(e, .6); e.halt?.(); e.body.glow(4); e.body.boost(boostOf(e), 1); } });
   const boostOf = e => 1 + 4.5 * Math.min(1, Math.max(0, (cam.distanceTo(e.pos) - 9) / 20));
   // which of a squad carry what. Even spread, not dice: two in a row never both hide behind a screen at level 1
-  const carry = m => { const n = ++seq, u = (n * .618034) % 1, w = (n * .754878 + .31) % 1, shield = u < KIT.shield.share[m.shield || 0]; return { shield, plate: w < KIT.plate.share[m.plate || 0], thrower: !shield && (n * .569840 + .1) % 1 < KIT.flush.share[m.flush || 0] * 1.3 }; };
+  const carry = m => { const n = ++seq, u = (n * .618034) % 1, w = (n * .754878 + .31) % 1, shield = u < KIT.shield.share[m.shield || 0]; return { shield, plate: w < KIT.plate.share[m.plate || 0], thrower: !shield && (n * .569840 + .1) % 1 < KIT.flush.share[m.flush || 0] * 1.3, greave: (n * .438579 + .55) % 1 < KIT.greave.share[m.greave || 0], tuned: m.gun && (n * .688 + .2) % 1 < KIT.tune.share[m.tune || 0] ? m.gun : null }; };
   const put = e => { const y = e.pos.y; e.body.base = e.base || 0; if (e.base) e.pos.y = Math.max(0, y - e.base); e.body.commit(e.pos, e.sink); e.pos.y = y; }; // P and Q are flat: the height of the floor is added last
   const extra = new Set(), X = G.chapter > 1 ? (await import('./fallen.js')).createFallen(G, { dir, nav, pool, list, rm, boostOf, cam }) : null; dir.x = X; const X3 = G.layout.foes ? await G.layout.foes(G, { dir, nav, list, pool, rm, X, cam }) : G.chapter === 9 ? (await import('./evolution.js')).createEvolution(G, { dir, nav, list, pool, rm, rigs, boostOf, cam }) : G.chapter === 8 ? (await import('./garden.js')).createOld(G, { dir, nav, list, pool }) : G.chapter === 7 ? (await import('./signal.js')).createSignal(G, { dir, nav, list, pool }) : S6 ? (await import('./foundry.js')).createFoundry(G, { dir, nav, list, pool }) : S3 ? (await import('./resistance.js')).createResistance(G, { dir, nav, pool, list, rm, X }) : S4 ? (await import('./country.js')).createCountry(G, { dir, list }) : G.layout.decks ? (await import('./riders.js')).createRiders(G, { dir, nav, pool, list, rm, X }) : null;
   const api = {
-    list, dir, nav, rigs, rig: rigs.sentinel, pool, charges, perf: { ai: 0, anim: 0, doll: 0 },
+    adapt, list, dir, nav, rigs, rig: rigs.sentinel, pool, charges, perf: { ai: 0, anim: 0, doll: 0 },
     spawn(o) {
       warmDone(); const kind = o.kind || 'sentinel', which = kind === 'broken' ? 'sentinel' : o.look && KINDS[o.look] && kind === 'sentinel' ? o.look : KINDS[kind] ? kind : 'sentinel', own = pool.filter(q => q.pool === which); let e = own.find(q => q.free && !q.req.live) || own.find(q => q.free); if (!e) { e = list.filter(q => !q.alive && q.pool === which).sort((x, y) => y.bodyT - x.bodyT)[0] || list.find(q => q.pool === which); rm(e); }
-      const p = G.player.pos, mods = o.mods || {}; dir.player.x = p.x; dir.player.z = p.z; if (mods.spread !== undefined) dir.spreadL = mods.spread; e.init({ ...o, kind, kit: (which === 'sentinel' || which === 'week' || which === 'old') && kind !== 'broken' ? o.kit || carry(mods) : {} }); e.calm = 0; e.wreckPos = null; X?.init(e, o); X3?.init(e, o); list.push(e); e.anim.update(e.inp, 1 / 60); e.doll.anchors(e.prev); put(e); e.body.show(1); this.sweep(o, mods); return e;
+      const p = G.player.pos, mods = o.mods || {}; dir.player.x = p.x; dir.player.z = p.z; if (mods.spread !== undefined) { dir.spreadL = mods.spread; dir.mods = mods; } e.init({ ...o, kind, kit: (which === 'sentinel' || which === 'week' || which === 'old') && kind !== 'broken' ? o.kit || carry(mods) : {} }); e.calm = 0; e.wreckPos = null; X?.init(e, o); X3?.init(e, o); list.push(e); e.anim.update(e.inp, 1 / 60); e.doll.anchors(e.prev); put(e); e.body.show(1); this.sweep(o, mods); return e;
     },
     // AXIOM noticed that you hide indoors: a squad inside brings a lamp to look for you
     sweep(o, mods) { const z = o.pos.z ?? o.pos[2], x = o.pos.x ?? o.pos[0]; if (!mods.sweep || o.kind === 'scout' || o.kind === 'reaper' || extra.has(o.squad)) return; const Z = G.layout.zones.find(q => x >= q.x0 && x <= q.x1 && z >= q.z0 && z < q.z1); if (!Z?.indoor || Z.id === 'metro' || Z.id === 'platform' || Z.id === 'lobby') return; extra.add(o.squad); if (list.filter(e => e.alive).length < 7) this.spawn({ ...o, kind: 'scout', path: null, pos: [x, 0, z] }); },
@@ -75,7 +75,7 @@ export async function createEnemies(G) {
         e.body.boost(boostOf(e), Math.max(e.alive ? Math.max(calm, e.white || 0) : 0, e.kind === 'broken' && e.alive ? e.calm || 0 : 0)); // far away a light is thinner than a pixel: keep it readable
         const near = (G.mobile ? 6 : LOD_NEAR) * (kh > 1 ? 1.6 : e.pool === 'scout' ? .8 : 1) + (e.body.lod === 0 ? 1.5 : 0); e.body.show(d < near ? 0 : 1);
       }
-      X?.draw(dt, zoom); api.perf.ai += (T1 - T - api.perf.ai) * .05; api.perf.anim += (performance.now() - T1 - api.perf.anim) * .05;
+      adapt.draw(list); X?.draw(dt, zoom); api.perf.ai += (T1 - T - api.perf.ai) * .05; api.perf.anim += (performance.now() - T1 - api.perf.anim) * .05;
     },
   };
   // ray vs tapered capsule (radius interpolated at the closest axis point). leaves hp = hit point, b = axis point
