@@ -7,11 +7,11 @@ def side_pt(s, y, z): y, z = np.broadcast_arrays(np.atleast_1d(y), np.atleast_1d
 def end_pt(s, x, y, e): x, y = np.broadcast_arrays(np.atleast_1d(x), np.atleast_1d(y)); return ray(s, np.c_[x, y, np.full(len(y), e * 2.6)], (0, 0, -e), 1.8)
 class Round:
     """a level line round the front (e 1) or tail (e -1) corner at height y(u): P(u), u = |x| + distance back from the end"""
-    def __init__(s, F, yf, e, z0=1.45): s.F, s.y, s.e, s.z0 = F, yf, e, z0
+    def __init__(s, F, yf, e): s.F, s.y, s.e = F, yf, e; s.E = F.END[e < 0]; s.z0 = s.E - .80
     def __call__(s, u):
         u = np.atleast_1d(np.array(u, float)); y = s.y(u); a = np.linspace(-.10, PI / 2 + .06, 70); out = []
         for uu, yy in zip(u, y):
-            D = np.c_[np.sin(a), 0 * a, s.e * np.cos(a)]; c = np.array([.0, yy, s.e * s.z0]); P = ray(s.F, c + D * 1.2, -D, 1.2, 90); w = P[:, 0] + 2.25 - s.e * P[:, 2]; k = np.argsort(w); out.append([np.interp(uu, w[k], P[k, j]) for j in range(3)])
+            D = np.c_[np.sin(a), 0 * a, s.e * np.cos(a)]; c = np.array([.0, yy, s.e * s.z0]); P = ray(s.F, c + D * 1.2, -D, 1.2, 90); w = P[:, 0] + s.E - s.e * P[:, 2]; k = np.argsort(w); out.append([np.interp(uu, w[k], P[k, j]) for j in range(3)])
         return np.array(out)
 def nrm(s, P): return unit(grad(s, P))
 # ================================================================ wheels: made round the x axis, outside towards +x, centre at 0
@@ -45,16 +45,17 @@ def lathe_x(p, seg, ang=35, arc=None):
 def lathe_uv(p, seg, W, R, ang=40): return tyre_uv(lathe_x(p, seg, ang), W, R)
 class Dish:
     """the outer face of the rim: x = h(radius), with a little crown over each spoke"""
-    H = [(0, -.030), (.03, -.030), (.06, -.031), (.09, -.026), (.13, -.014), (.17, -.004), (.21, .003), (.235, .004), (.27, .004)]; N = 5; DUTY = .5
-    def __init__(s): s.h = Crv(s.H)
+    H = [(0, -.030), (.03, -.030), (.06, -.031), (.09, -.026), (.13, -.014), (.17, -.004), (.21, .003), (.235, .004), (.27, .004)]; N = 5
+    def __init__(s, N=5): s.N = N; s.h = Crv(s.H)
     def fold(s, P): p = T_ / s.N; return (np.arctan2(P[:, 2], P[:, 1]) + p / 2 + 20 * PI) % p - p / 2
     def __call__(s, P): r = np.hypot(P[:, 1], P[:, 2]); t = r * s.fold(P); return P[:, 0] - s.h(r) + .0045 * np.clip(1 - (r - .20) / .03, 0, 1) * sstep(.05, .09, r) * (t / .05) ** 2 / (1 + (t / .05) ** 2)
-def rim(hi=True, dens=1.):
-    F = Dish(); C = []; rr = lambda P: np.hypot(P[:, 1], P[:, 2]); p = T_ / F.N; mid = lambda P: rr(P) * (p / 2 - np.abs(F.fold(P)))  # distance from the middle of the gap between two spokes
-    t = lambda P: rr(P) * np.abs(F.fold(P)); gap = Edge(F, lambda P: .2165 - rr(P), lambda P: rr(P) - .084, lambda P: (p / 2 - .15) * rr(P) - .004 - mid(P) + .16 * np.maximum(rr(P) - .15, 0), rad=.016); slot = Edge(F, lambda P: .2165 - rr(P), lambda P: rr(P) - .110, lambda P: .0105 + .035 * (rr(P) - .11) - t(P), rad=.008); nut = Edge(F, lambda P: .0135 - np.hypot(*(lambda q: (rr(P) * np.cos(q) - .0572, rr(P) * np.sin(q)))(F.fold(P))), rad=.004); hub = Edge(F, lambda P: .031 - rr(P))
+def rim(hi=True, dens=1., N=5, half=(.15, .004, .16), slot=True, lugs=5):
+    """N spokes, each `half` = (a, b, c) wide: a r + b - c (r - .15) to either side of its middle; slot: split down the middle"""
+    F = Dish(N); C = []; rr = lambda P: np.hypot(P[:, 1], P[:, 2]); p = T_ / F.N; mid = lambda P: rr(P) * (p / 2 - np.abs(F.fold(P)))  # distance from the middle of the gap between two spokes
+    t = lambda P: rr(P) * np.abs(F.fold(P)); gap = Edge(F, lambda P: .2165 - rr(P), lambda P: rr(P) - .084, lambda P: (p / 2 - half[0]) * rr(P) - half[1] - mid(P) + half[2] * np.maximum(rr(P) - .15, 0), rad=.016); L_ = Dish(lugs); split = slot; slot = Edge(F, lambda P: .2165 - rr(P), lambda P: rr(P) - .110, lambda P: .0105 + .035 * (rr(P) - .11) - t(P), rad=.008); nut = Edge(F, lambda P: .0135 - np.hypot(*(lambda q: (rr(P) * np.cos(q) - .0572, rr(P) * np.sin(q)))(L_.fold(P))), rad=.004); hub = Edge(F, lambda P: .031 - rr(P))
     r = np.linspace(.0, .2335, 78 if hi else 40)[1:]; a = np.linspace(0, T_, 400 if hi else 200, endpoint=False); q = np.stack([np.zeros((len(r), len(a))), r[:, None] * np.cos(a), r[:, None] * np.sin(a)], 2).reshape(-1, 3); q[:, 0] -= F(q); T = quads(len(r), len(a), cv=True)
-    e = All(Not(gap), Not(slot), Not(nut), Not(hub)) if hi else Not(gap)
-    for v, t_ in biggest(*cut(q, T, e, F, .0025)): v, t_ = fewer(v, t_, F, (1600 if hi else 200) * dens, 3e-4 if hi else 3.5e-3, .05 if hi else .2); C.append(roll(v, t_, F, e, .0025, 2 if hi else 1, .030))
+    e = All(Not(gap), *([Not(slot)] if split else []), Not(nut), Not(hub)) if hi else Not(gap)
+    for v, t_ in biggest(*cut(q, T, e, F, .0025)): v, t_ = fewer(v, t_, F, (1600 if hi else 200) * dens, 3e-4 if hi else 3.5e-3 if N < 7 else 6e-3, .05 if hi else .2); C.append(roll(v, t_, F, e, .0025, 2 if hi else 1, .030))
     # lip, barrel, back of the face
     if hi: prof = [(.2335, .004), (.2375, .0055), (.2400, .0085), (.2460, .0100), (.2505, .0090), (.2525, .0060), (.2520, .0010), (.2470, -.0030), (.2420, -.0040)]
     else: prof = [(.2335, .004), (.2420, .0095), (.2520, .0060), (.2420, -.0040)]
@@ -62,7 +63,7 @@ def rim(hi=True, dens=1.):
     if hi:
         cap = join([lathe_x([(.0305, -.034), (.0305, -.0275), (.0295, -.0262), (.0240, -.0255), (.0232, -.0265), (.0215, -.0268), (.0200, -.0252), (.0001, -.0245)][::-1], 40)]); C.append(lathe_x([(.0335, -.031), (.0335, -.050), (.0005, -.050)][::-1], 32))
         nuts = []
-        for i in range(5): a = i * T_ / 5; c = np.array([0, .0572 * np.cos(a), .0572 * np.sin(a)]); nuts += [lathe_x([(.0001, -.032), (.006, -.032), (.0095, -.0345), (.0095, -.052)], 6, ang=20).move(c), lathe_x([(.0160, -.052), (.0001, -.052)][::-1], 12).move(c)]
+        for i in range(lugs): a = i * T_ / lugs; c = np.array([0, .0572 * np.cos(a), .0572 * np.sin(a)]); nuts += [lathe_x([(.0001, -.032), (.006, -.032), (.0095, -.0345), (.0095, -.052)], 6, ang=20).move(c), lathe_x([(.0160, -.052), (.0001, -.052)][::-1], 12).move(c)]
         return join(C), cap, join(nuts)
     return join(C), None, None
 def brake(front=True, hi=True):
@@ -76,7 +77,7 @@ def brake(front=True, hi=True):
         o2 = [(np.cos(t) * (r + .016), np.sin(t) * (r + .016)) for t in np.linspace(a0 + .15, a1 - .15, 12)]; cal.append(tube([(-.074, x, y) for x, y in o2], 1, 16, sq=(.013, .046))); cal += [lathe_x([(.0001, -.028), (.007, -.029), (.0075, -.034)], 6, 20).move((0, np.cos(t) * .128, np.sin(t) * .128)) for t in (a0 + .2, a1 - .2)]
     return dict(disc=join(D), hub=bell, caliper=join(cal))
 def wheels(s, C, tex=True):
-    ty, (ri, cap, nuts) = tyre(s.R), rim(); hubx = .8255  # middle of the tyre; its outer wall ends flush inside the arch
+    ty, (ri, cap, nuts) = tyre(s.R, s.TW), rim(**s.WHEEL); hubx = s.HUBX  # middle of the tyre; its outer wall ends flush inside the arch
     for i, a in enumerate(s.AX):
         b = brake(i == 0)
         for sd, sg in (('l', 1), ('r', -1)):
@@ -85,11 +86,11 @@ def wheels(s, C, tex=True):
             for m, g in (('disc', b['disc']), ('hub', b['hub']), ('caliper', b['caliper'])): q = g.copy().move((.092, 0, 0)); q = q if sg > 0 else q.mirror(); C.add(f'hub_{"fr"[i]}{sd}' if m == 'caliper' else n, m, q.move(piv))
 def liners(s, C):
     """the plastic house round each wheel"""
-    r = s.ARCH - .004
+    r = s.ARCH - .004; xi, xo = s.LIN; g0 = xi - .52
     for a in s.AX:
-        an = np.linspace(-.42, PI + .42, 40); P = np.array([[(x, s.R + (r - (.007 if i % 2 and .56 < x < .84 else 0)) * np.sin(t), a + (r - (.007 if i % 2 and .56 < x < .84 else 0)) * np.cos(t)) for x in (.52, .56, .60, .80, .84, .902)] for i, t in enumerate(an)]); C.both('body', 'liner', grid(P, flip=True, ang=50))
-        w = [(.52, s.R + r * np.sin(t), a + r * np.cos(t)) for t in an]; C.both('body', 'liner', Geo(np.array(w + [(.52, .2, a)]), np.array([[i + 1, i, len(w)] for i in range(len(w) - 1)]), np.repeat([[1., 0, 0]], len(w) + 1, 0)))
-        C.both('body', 'under', join([tube([(.80, s.R, a), (.50, s.R, a)], .024, 14), tube([(.72, s.R - .10, a), (.40, s.R - .11, a + .10)], .019, 10), tube([(.72, s.R - .10, a), (.40, s.R - .11, a - .12)], .019, 10), rbox((.715, s.R, a), (.055, .24, .10), .02, 4), tube([(.66, s.R - .02, a - .02), (.60, s.R + .30, a - .03)], .026, 14)]))
+        an = np.linspace(-.42, PI + .42, 40); P = np.array([[(x, s.R + (r - (.007 if i % 2 and xi + .05 < x < xo - .07 else 0)) * np.sin(t), a + (r - (.007 if i % 2 and xi + .05 < x < xo - .07 else 0)) * np.cos(t)) for x in (xi, xi + .04, xi + .08, xo - .10, xo - .06, xo)] for i, t in enumerate(an)]); C.both('body', 'liner', grid(P, flip=True, ang=50))
+        w = [(xi, s.R + r * np.sin(t), a + r * np.cos(t)) for t in an]; C.both('body', 'liner', Geo(np.array(w + [(xi, .2, a)]), np.array([[i + 1, i, len(w)] for i in range(len(w) - 1)]), np.repeat([[1., 0, 0]], len(w) + 1, 0)))
+        C.both('body', 'under', join([tube([(.80, s.R, a), (.50, s.R, a)], .024, 14), tube([(.72, s.R - .10, a), (.40, s.R - .11, a + .10)], .019, 10), tube([(.72, s.R - .10, a), (.40, s.R - .11, a - .12)], .019, 10), rbox((.715, s.R, a), (.055, .24, .10), .02, 4), tube([(.66, s.R - .02, a - .02), (.60, s.R + .30, a - .03)], .026, 14)]).move((g0, 0, 0)))
 # ================================================================ lamps
 def bucket(s, v, t, depth, mat, C, name, two=True):
     N = nrm(s, v); W = v - N * depth; G = [Geo(W, t, N)]
@@ -135,7 +136,7 @@ def jambs(s, C, Q, take):
         for L in loops(t):
             p = v[L]; _, o, m = e(p); S = [(.0, .020), (.0, .030), (-.004, .092), (-.018, .096), (-.018, .125)]; P = np.array([p + o * a - m * b for a, b in S]); up = (p[:, 1] > .80) & (np.abs(o[:, 2]) < .6); k = len(L); T = quads(len(S), k, cv=True); j = T % k; T = T[~(up[j].all(1))]; g = smooth_N(*compact(P.reshape(-1, 3), T), ang=35); C.both('body', 'paint', g)
             w = np.array([p + o * .001 - m * .094, p - o * .012 - m * .088, p - o * .020 - m * .098, p - o * .014 - m * .106]); T = quads(4, k, cu=True, cv=True); T = T[~(up[T % k].all(1))]; C.both('body', 'rubber', smooth_N(*compact(w.reshape(-1, 3), T), ang=80))
-    y = np.r_[np.linspace(.27, .84, 7), np.linspace(.93, 1.262, 6)]; z = np.interp(y, [.2, .5, .8, .95, 1.3], [-.264, -.287, -.320, -.320, -.320]); p = side_pt(s, y, z); m = nrm(s, p); m[:, 2] = 0; m = unit(m); up = y > .9; W = lambda S, d: np.array([[p[i] + (0, 0, a) - m[i] * (b + (.010 if up[i] else 0)) for i in range(len(y))] for a, b in S])
+    y = np.r_[np.linspace(.27, .84, 7), np.linspace(.93, s.POST, 6)]; z = np.interp(y, [.2, .5, .8, .95, 1.3], [-.264, -.287, -.320, -.320, -.320]); p = side_pt(s, y, z); m = nrm(s, p); m[:, 2] = 0; m = unit(m); up = y > .9; W = lambda S, d: np.array([[p[i] + (0, 0, a) - m[i] * (b + (.010 if up[i] else 0)) for i in range(len(y))] for a, b in S])
     C.both('body', 'paint', grid(W([(.012, .090), (.017, .040), (.015, .033), (-.015, .033), (-.017, .040), (-.012, .090)], 0), ang=40)); q = W([(.014, .088), (.030, .092), (.034, .108), (.026, .124), (-.026, .124), (-.034, .108), (-.030, .092), (-.014, .088)], 0); g = grid(q, ang=50); C.both('body', 'interior_soft', Geo(*compact(g.V, g.T, g.N)[:2], N=compact(g.V, g.T, g.N)[2]))
     C.both('body', 'interior_plastic', rbox((.712, .52, .965), (.030, .66, .26), .008, 2)); C.both('body', 'interior_plastic', rbox((.700, .50, -1.17), (.035, .62, .20), .008, 2)); C.both('body', 'trim', b2((.70, .246, -1.10), (.800, .262, .88), .003))
 def mirrors(s, C):
@@ -178,7 +179,7 @@ def underside(s, C):
     f = float(s.fl(0.)); C.add('body', 'under', rbox((0, f - .002, 0), (1.30, .035, 1.72), .012)); [C.add('body', 'under', rbox((x, f - .021, 0), (.05, .012, 1.66), .004)) for x in np.linspace(-.55, .55, 7)]; [C.add('body', 'under', lathe([(.0001, -.010), (.008, -.010), (.009, -.004), (.009, .002)], 8, at=(sx * .60, f - .012, z))) for sx in (-1, 1) for z in np.linspace(-.8, .8, 9)]
     for z in (1.06, -1.02): C.add('body', 'under', join([tube([(-.56, f - .012, z), (.56, f - .012, z)], 1, 6, sq=(.012, .004))] + [lathe([(.0001, -.009), (.007, -.009), (.012, -.004), (.012, .003)], 8, at=(x, f - .008, z + q)) for x in np.linspace(-.5, .5, 6) for q in (-.03, .03)]))
     for x in (.66, -.66): [C.add('body', 'rubber', b2((x - .03, f - .024, z - .04), (x + .03, f + .004, z + .04), .004)) for z in (.78, -.80)]
-    for a in s.AX: C.add('body', 'under', rbox((0, .265, a), (.84, .10, .34), .03, 4)); C.add('body', 'under', tube([(-.5, .23, a + .2), (0, .22, a + .24), (.5, .23, a + .2)], .013, 8))
+    for a in s.AX: C.add('body', 'under', rbox((0, s.R - .08, a), (.84, .10, .34), .03, 4)); C.add('body', 'under', tube([(-.5, s.R - .115, a + .2), (0, s.R - .125, a + .24), (.5, s.R - .115, a + .2)], .013, 8))
 # ================================================================ cabin
 def seam(P, n, lift=.0012, dash=.0105, gap=.0055, r=.00085):
     """a row of stitches along a line that lies on a surface with normals n"""
@@ -211,7 +212,7 @@ def bench(C, z=-.93, y=.265, xw=1.24):
     b, sb = cushion(.64, xw, .12, .012, (.36, .92), n=(36, 20)); C.add(n, 'interior_leather', f(b.move(m, ax))); C.add(n, 'interior_stitch', f(sb.move(m, ax)))
     for x in (-.40, 0, .40): q = m + up * .385 + (x, 0, 0) + ax[:, 1] * .02; h, sh = cushion(.13, .24 if x else .20, .075, .006, (.7,), n=(22, 18)); C.add(n, 'interior_leather', f(h.move(q, ax))); C.add(n, 'interior_leather', ellip((0, 0, 0), (.112 if x else .095, .035, .062), (.5, .5), (20, 12)).move(q, ax).flip())
 def belt(C, name, s):  # hangs from the pillar down to the sill
-    a = np.array([.655, 1.105, -.325]); b = np.array([.735, .36, -.36]); P = bez([a, a + (.018, -.10, .01), (a + b) / 2 + (.016, 0, .015), b + (0, .1, 0), b], 14); C.both(name, 'belt', tube(P, 1, 8, sq=(.0009, .0235))); C.both(name, 'interior_plastic', rbox(a + (.006, .012, 0), (.022, .05, .070), .008, 4)); C.both(name, 'chrome', rbox(P[7] + (-.004, 0, 0), (.003, .055, .040), .001)); C.both(name, 'interior_plastic', rbox(b, (.03, .06, .07), .008))
+    a = np.array([.655, s.BELT, -.325]); b = np.array([.735, .36, -.36]); P = bez([a, a + (.018, -.10, .01), (a + b) / 2 + (.016, 0, .015), b + (0, .1, 0), b], 14); C.both(name, 'belt', tube(P, 1, 8, sq=(.0009, .0235))); C.both(name, 'interior_plastic', rbox(a + (.006, .012, 0), (.022, .05, .070), .008, 4)); C.both(name, 'chrome', rbox(P[7] + (-.004, 0, 0), (.003, .055, .040), .001)); C.both(name, 'interior_plastic', rbox(b, (.03, .06, .07), .008))
 def dash(s, C):
     X = np.linspace(-.755, .755, 45); bow = lambda x: -.075 * (x / .75) ** 2; ed = lambda x: 1 - .0 * x
     def loft(pts, mat, lim=None, ang=55):
@@ -232,7 +233,7 @@ def dash(s, C):
     for x, w in ((.42, .055), (.30, .10)): C.add('body', 'interior_plastic', rbox((x, .335, .86), (w, .10, .012), .004, 2, Rx(-.45))); C.add('body', 'under', tube([(x, .38, .885), (x, .56, .95)], .008, 8))
     # between the seats
     con = bez([(.245, 0), (.56, 0), (.605, .0), (.61, .012)], 8); C.add('body', 'interior_plastic', rbox((0, .40, .16), (.205, .30, .92), .03, 4)); C.add('body', 'interior_leather', rbox((0, .565, -.13), (.200, .055, .33), .024, 6)); C.add('body', 'interior_stitch', join([seam([(x, .5925, z) for z in np.linspace(-.27, .01, 12)], (0, 1, 0)) for x in (-.070, .070)])); C.add('body', 'interior_trim', rbox((0, .5525, .28), (.165, .006, .42), .002)); [C.add('body', 'interior_plastic', lathe([(.0001, -.045), (.036, -.045), (.038, .004), (.042, .0065), (.045, .004), (.045, 0)][::-1], 28, at=(.0, .556, z)).flip()) for z in (.16, .27)]; C.add('body', 'gloss', rbox((0, .557, .42), (.12, .006, .085), .002))
-def lining(s, C, Q, take, doors=True):
+def lining(s, C, Q, take, saloon=True):
     """floor, door cards, pillars and headlining"""
     C.add('body', 'interior_carpet', rbox((0, .205, .02), (1.44, .03, 1.95), .004)); C.add('body', 'interior_carpet', rbox((0, .40, 1.02), (1.40, .45, .03), .01, 2, Rx(.35))); C.both('body', 'interior_plastic', rbox((.735, .235, -.12), (.10, .07, 2.0), .012))
     E = lambda *r, rad=.01: Edge(s, *r, rad=rad); Yp = lambda P: P[:, 1]
@@ -244,14 +245,14 @@ def lining(s, C, Q, take, doors=True):
         z = np.linspace(za + .13, zb - (.24 if n == 'f' else .10), 14); p = side_pt(s, .60, z); k = np.linspace(0, 1, 14); P = p - np.c_[.150 + .018 * np.sin(PI * k), 0 * k + .0, 0 * k] + np.c_[0 * k, .006 * k, 0 * k]; C.both(d, 'interior_leather', tube(P, 1, 18, sq=(.044, .024))); C.both(d, 'interior_stitch', seam(P + (.012, .0245, 0), (0, 1, 0))); C.both(d, 'gloss', rbox(P[9] + (-.010, .025, 0), (.050, .005, .13), .002)); [C.both(d, 'interior_plastic', rbox(P[9] + (-.010 + o, .030, w), (.014, .006, .022), .002)) for o in (-.011, .011) for w in (-.03, .015)]; h = side_pt(s, .765, z[-3:])[0] - (.128, 0, 0); C.both(d, 'interior_trim', tube([h, h + (-.002, .002, .11)], 1, 10, sq=(.006, .010)))
         if n == 'f': c = side_pt(s, .37, np.array([.52, .52]))[0] - (.117, 0, 0); C.both(d, 'interior_trim', lathe([(.0001, .004), (.066, .003), (.074, .006), (.080, .002), (.080, 0)][::-1], 40).move(R=Rz(PI / 2)).move(c)); C.both(d, 'interior_plastic', rbox((c[0] + .01 - .03, .33, .10), (.07, .11, .52), .02, 4))
     # inner sheet of pillars and roof edge
-    e = All(Q['left'], Not(Grow(Q['dlo'], .004)), Not(Q['screen']), Not(Q['roofg']), Not(Q['backl']), E(lambda P: s.low(P) - .004))
-    for v, t in take(e, ((0, .8, -2.0), (1.2, 1.5, 1.4)), .001, 2): v, t = fewer(v, t, s, 1500, 5e-4, .08); N = nrm(s, v); g = smooth_N(v - N * .026, t[:, ::-1], 60); G = [g] + [grid(np.array([v[L] - N[L] * .026, v[L] - N[L] * .006]), cv=True).flip() for L in loops(t)]; C.both('body', 'interior_head', join(G))
-    for x0, x1 in ((-.60, .60),):  # shelf behind the seats, cross members at the glass edges
+    e = All(Q['left'], Not(Grow(Q['dlo'], .004)), Not(Q['screen']), Not(Q['roofg']), Not(Grow(Q['backl' if saloon else 'boot'], 0 if saloon else .030)), E(lambda P: s.low(P) - .004))
+    for v, t in take(e, s.PILB, .001, 2): v, t = fewer(v, t, s, 1500, 5e-4, .08); N = nrm(s, v); g = smooth_N(v - N * .026, t[:, ::-1], 60); G = [g] + [grid(np.array([v[L] - N[L] * .026, v[L] - N[L] * .006]), cv=True).flip() for L in loops(t)]; C.both('body', 'interior_head', join(G))
+    if saloon:  # shelf behind the seats
         C.add('body', 'interior_carpet', rbox((0, .905, -1.50), (1.18, .02, .46), .006)); C.add('body', 'interior_carpet', rbox((0, .58, -1.42), (1.30, .66, .02), .004, 2, Rx(-.44)))
-    for v, t in take(Q['roofg'], ((-1, 1, -1.4), (1, 1.5, .7)), .001): v, t = fewer(v, t, s, 700, 8e-4, .10); N = nrm(s, v); C.add('body', 'interior_head', Geo(v - N * .030, t[:, ::-1], -N))
+    for v, t in take(Q['roofg'], s.ROOFB, .001): v, t = fewer(v, t, s, 700, 8e-4, .10); N = nrm(s, v); C.add('body', 'interior_head', Geo(v - N * .030, t[:, ::-1], -N))
     p = top_pt(s, np.array([0., 0.]), .36)[0]; C.add('body', 'interior_plastic', rbox(p + (0, -.055, .045), (.09, .05, .10), .014, 4)); m = plate(rrect(.245, .062, .022, 7), .010, .004, 3).move(p + (0, -.105, .012), Ry(PI - .12) @ Rx(-.12)); C.add('body', 'gloss', m); [C.add('body', 'interior_head', rbox(p + (x, -.040, -.105), (.36, .016, .145), .007, 2, Rx(-.06))) for x in (-.29, .29)]
     X = np.linspace(-.58, .58, 25)
-    for z, w in ((.34, .045), (-.99, .055)): P = np.array([top_pt(s, X, np.array([zz_inv(s, x, z + o) for x in X])) - (0, .020, 0) for o in np.linspace(-w, w, 5)]); C.add('body', 'interior_head', grid(P, flip=True)); C.add('body', 'interior_head', grid(P + (0, .012, 0), flip=False))
+    for z, w in ((s.HEAD, .045), (-.99, .055))[:1 + saloon]: P = np.array([top_pt(s, X, np.array([zz_inv(s, x, z + o) for x in X])) - (0, .020, 0) for o in np.linspace(-w, w, 5)]); C.add('body', 'interior_head', grid(P, flip=True)); C.add('body', 'interior_head', grid(P + (0, .012, 0), flip=False))
 def zz_inv(s, x, zz):
     z = zz
     for _ in range(12): z = z - (s.zz(np.array([[x, 1., z]]))[0] - zz)

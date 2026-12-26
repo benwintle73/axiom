@@ -3,7 +3,7 @@ from ue_car_lib import *
 import bpy
 def lin(h): c = np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)]) / 255; return tuple(np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)) + (1.,)
 # colour, metal, rough, then extras
-MATS = dict(paint=('#2f4550', .55, .32, dict(coat=1.)), gloss=('#050506', 0, .06, dict(coat=.5)), trim=('#17181a', 0, .55, {}), rubber=('#0d0d0e', 0, .7, {}), glass=('#e4f1ea', 0, .0, dict(glass=1, tint='#e4f1ea')), glass_dark=('#4a5254', 0, .0, dict(glass=1, tint='#59625f')), frit=('#020202', 0, .6, {}), frit_dots=('#020202', 0, .6, {}), lamp_back=('#8a1a14', .3, .35, {}), lamp_clear=('#ffffff', 0, .0, dict(glass=1)), lamp_red=('#c01010', 0, .02, dict(glass=1, tint='#ff4a38')), chrome=('#d8dadc', 1, .14, {}), lamp_in=('#060607', .2, .35, {}), lamp_white=('#eef4ff', 0, .3, {}), lamp_led=('#dfe6ee', .2, .25, {}), lamp_amber=('#d98a2b', 0, .25, {}), lamp_glow=('#f0584a', 0, .3, {}), lamp_block=('#d8352a', 0, .2, {}), under=('#101112', 0, .8, {}), liner=('#0c0d0e', 0, .95, {}),
+MATS = dict(paint=('#2f4550', .55, .32, dict(coat=1.)), gloss=('#050506', 0, .06, dict(coat=.5)), trim=('#17181a', 0, .55, {}), rubber=('#0d0d0e', 0, .7, {}), glass=('#e4f1ea', 0, .0, dict(glass=1, tint='#e4f1ea')), glass_dark=('#4a5254', 0, .0, dict(glass=1, tint='#59625f')), frit=('#020202', 0, .6, {}), frit_dots=('#020202', 0, .6, {}), lamp_back=('#8a1a14', .3, .35, {}), lamp_clear=('#ffffff', 0, .0, dict(glass=1)), lamp_red=('#c01010', 0, .02, dict(glass=1, tint='#ff4a38')), chrome=('#d8dadc', 1, .14, {}), lamp_in=('#060607', .2, .35, {}), lamp_white=('#eef4ff', 0, .3, {}), lamp_led=('#dfe6ee', .2, .25, {}), lamp_amber=('#d98a2b', 0, .25, {}), lamp_glow=('#f0584a', 0, .3, {}), lamp_block=('#d8352a', 0, .2, {}), under=('#101112', 0, .8, {}), liner=('#1b1c1e', 0, .95, {}),
     tyre=('#141414', 0, .82, {}), wheel=('#8e9296', .9, .30, dict(coat=.6)), wheel_cap=('#1a1b1d', .6, .3, {}), disc=('#8b8a88', 1, .34, {}), hub=('#4a4947', .8, .55, {}), caliper=('#3a3d40', .5, .45, {}), plate=('#e8e6dc', 0, .4, {}), interior_leather=('#3b3733', 0, .52, {}), interior_stitch=('#a39a8c', 0, .8, {}), interior_plastic=('#2d2e30', 0, .6, {}), interior_soft=('#333437', 0, .7, {}), interior_trim=('#6f7276', .85, .35, {}), interior_carpet=('#1c1c1e', 0, .98, {}), interior_head=('#b5b1a8', 0, .95, {}), belt=('#18191b', 0, .75, {}), screen=('#08090b', 0, .08, {}))
 TEXD = WORK + '/tex/'  # material -> (colour, normal, rough), metres of cloth in one picture
 PICS = dict(tyre=('tyre_c.jpg', 'tyre_n.png', 'tyre_r.jpg', 1), plate=('plate_c.jpg', 'plate_n.png', None, 1), screen=('screen_c.jpg', None, None, 1), interior_leather=('leather_c.jpg', 'leather_n.jpg', None, .32), interior_soft=(None, 'leather_n.jpg', None, .16), interior_plastic=(None, 'leather_n.jpg', None, .10), trim=(None, 'leather_n.jpg', None, .12), interior_carpet=('carpet_c.jpg', 'carpet_n.jpg', None, .45), liner=(None, 'carpet_n.jpg', None, .4), interior_head=('cloth_c.jpg', 'cloth_n.jpg', None, .10))
@@ -62,7 +62,8 @@ def to_blend(C, path):
         me.update(calc_edges=True); me.normals_split_custom_set_from_vertices((unit(N) @ B.T).astype('f4')); o = bpy.data.objects.new(n, me); o.location = B @ p['pivot']; o.parent = root; bpy.context.scene.collection.objects.link(o)
     for n, p in C.parts.items():  # a side pane hangs in its door: open the door and the glass comes too
         d = 'door' + n[5:]
-        if n[:6] in ('glass_',) and d in C.parts: o = bpy.data.objects[n]; o.parent = bpy.data.objects[d]; o.location = B @ (np.array(p['pivot']) - C.parts[d]['pivot'])
+        d = p.get('parent', d)
+        if (n[:6] == 'glass_' or 'parent' in p) and d in C.parts: o = bpy.data.objects[n]; o.parent = bpy.data.objects[d]; o.location = B @ (np.array(p['pivot']) - C.parts[d]['pivot'])
     bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
 
 def fbm(P, f, seed=0):
@@ -87,7 +88,7 @@ def finish(s, C, film=1.):
             else:
                 d = .78 * np.exp(-np.maximum(y - .19, 0) / .105) + .05 + .04 * np.maximum(g.N[:, 1], 0)
                 for a in s.AX:  # thrown up and back behind each wheel, widening and thinning as it goes
-                    b = (a - .37) - P[:, 2]; h = .20 + .42 * np.maximum(b, 0); d = d + .62 * sstep(-.06, .05, b) * np.exp(-np.maximum(b, 0) / .34) * np.exp(-(np.maximum(y - .20 - .22 * np.maximum(b, 0), 0) / h) ** 2) * sstep(.55, .80, ax)
+                    b = (a - s.ARCH + .015) - P[:, 2]; h = .20 + .42 * np.maximum(b, 0); d = d + .62 * sstep(-.06, .05, b) * np.exp(-np.maximum(b, 0) / .34) * np.exp(-(np.maximum(y - .20 - .22 * np.maximum(b, 0), 0) / h) ** 2) * sstep(.55, .80, ax)
                     rr = np.hypot(P[:, 2] - a, y - s.R); d = d + .28 * np.exp(-np.maximum(rr - s.ARCH, 0) / .030) * sstep(.55, .80, ax)
                 d = d + .34 * sstep(-1.95, -2.20, P[:, 2]) * np.exp(-(np.maximum(y - .30, 0) / .30) ** 2); d = d * soft
                 front = sstep(1.55, 2.15, P[:, 2]); corner = front * sstep(.52, .78, ax) + sstep(-1.75, -2.10, P[:, 2]) * sstep(.55, .80, ax)

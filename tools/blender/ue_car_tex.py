@@ -76,4 +76,4 @@ def grime():
     for i, (c, q) in enumerate(((.10, .135), (.32, .105), (.54, .078), (.74, .054), (.91, .034))):
         for k in range(-1, 7): a = np.maximum(a, np.clip((q - np.hypot(x - (k + .5 * (i % 2)) * .25, y - c)) * n / 1.5 + .5, 0, 1))
     a = np.maximum(a, np.clip((.05 - y) * n, 0, 1)); q = np.zeros((*a.shape, 4)); q[..., 3] = a; Image.fromarray((q * 255).astype('u1')).save(O + '/frit_a.png')
-if __name__ == '__main__': grime(); tyre(); plate('plate', 'BKR 4172'); screens(); scans(); print(sorted(os.listdir(O)))
+if __name__ == '__main__': grime(); tyre(); plate('plate', 'BKR 4172'); plate('plate_b', 'CLV 7306', '04', '66'); plate('plate_c', 'T62 918K', '11', '65'); plate('plate_d', 'C83 047N', '02', '66'); screens(); scans(); print(sorted(os.listdir(O)))

@@ -1,6 +1,5 @@
 """The sedan for Unreal. /opt/bl/v/bin/python tools/blender/ue_car_a.py [out.blend | out.glb]  (x > 0 is the driver's side, left)"""
-from ue_car_parts import *
-G_, R_ = .0021, .0028  # half a shut line; radius of the rolled edge
+from ue_car_cut import *
 def lines(s):
     """regions of the skin (Edge), all named by what they are"""
     X, Y, Z = (lambda P: P[:, 0]), (lambda P: P[:, 1]), (lambda P: P[:, 2]); ax = lambda P: np.abs(P[:, 0]); E = lambda *r, rad=.02: Edge(s, *r, rad=rad); q = {}
@@ -29,21 +28,9 @@ def lines(s):
     tt, tb = Crv([(0, .902), (.5, .902), (.9, .898), (1.3, .880)]), Crv([(0, .772), (.45, .772), (.7, .768), (.9, .772), (1.1, .790), (1.3, .820)]); q['tail'] = E(lambda P: tt(ur(P)) - Y(P), lambda P: Y(P) - tb(ur(P)), lambda P: ax(P) - bx(P[:, 1]) - .001, lambda P: 1.215 - ur(P), X, lambda P: -Z(P), rad=.014); q['tailc'] = E(lambda P: tt(ur(P)) - Y(P), lambda P: Y(P) - tb(ur(P)), lambda P: bx(P[:, 1]) - .012 - ax(P), lambda P: ur(P) - .455 - .45 * (P[:, 1] - .772), X, lambda P: -Z(P), rad=.016)
     q['nump_r'] = E(lambda P: .205 - ax(P), lambda P: .085 - np.abs(Y(P) - .722), lambda P: -Z(P), rad=.03); rc = Crv([(.2, -1.62), (.45, -1.715), (.58, -1.775), (.72, -1.85), (.85, -1.95), (1.0, -2.0)]); q['bump_r'] = E(lambda P: rc(P[:, 1]) - Z(P), lambda P: tb(ur(P)) + .012 - Y(P), rad=.002); q['diff'] = E(lambda P: .385 - .13 * sstep(.45, .85, ax(P)) - Y(P), lambda P: -1.9 - Z(P)); q['refl'] = E(lambda P: .011 - np.abs(Y(P) - .400), lambda P: .075 - np.abs(ur(P) - .66), X, lambda P: -Z(P), rad=.008)
     q['left'] = E(X); q['well'] = E(lambda P: ax(P) - .655, lambda P: A - np.minimum(ro0(P), ro1(P)), rad=.03); q['_'] = dict(lt=lt, lb=lb, tt=tt, tb=tb, bx=bx); return q
-shell = ((.004, .024), (.016, .030), (.024, .085))  # a door is a box: its edge goes on (inset, depth) to the inner sheet
 def skins(s, C, Q, base, dens=1., web=None):
     """cuts the skin into its panels"""
-    V, T = base; N0 = unit(grad(s, V)); ctr = V[T].mean(1)
-    lo = bool(web and web.get('lo'))
-    def take(e, box, off=G_ + R_, k=1, amin=4e-4):
-        lo, hi = np.array(box, float); m = ((ctr > lo) & (ctr < hi)).all(1); v, t = compact(V, T[m]); return biggest(*cut(v, t, e, s, off), k=k, amin=amin)
-    def panel(name, mat, e, box, n, fl=.018, r=R_, rows=2, tol=3.5e-4, gap=G_, k=1, two=False, long=.09):
-        if lo and mat != 'paint': return
-        if web: r, rows, fl = max(r, .0035), 1, min(fl, .010) * (mat == 'paint') * (not lo)
-        for v, t in take(e, box, (.001 if box[0][0] == -2 else -.004) if lo else gap + r, k):
-            v, t = (even(v, t, s, web['tol'], web['step'] * ((.8 if lo else .62) if name == 'boot' else 1 if n > 1000 or lo else .7), web['bend'], web['least'], name == 'boot' and not lo) if mat == 'paint' else fewer(v, t, s, n * .1, 3e-3, .3)) if web else fewer(v, t, s, n * dens, tol, long); g = roll(v, t, s, e, r, rows, fl, shell if name[:4] == 'door' and n > 1000 and not web else ()); (C.both if two else C.add)(name, mat, g)
-    def pane(name, e, box, n, h=.0042, gap=G_, two=False, mat='glass'):
-        for v, t in take(e, box, -.008 if lo else gap): v, t = even(v, t, s, web['tol'], web['step'] * 1.6, web['bend'], web['least']) if web else fewer(v, t, s, n * dens, 2.5e-4, .08); m = unit(grad(s, v)); g = Geo(v - m * .004 * lo, t, m) if web else thick(v, t, s, h); (C.both if two else C.add)(name, mat, g)
-        return v, t
+    K = Cutter(s, C, base, dens, web); lo, panel, pane, frit = K.lo, K.panel, K.pane, K.frit
     A = 9; full = ((-A, -A, -A), (A, A, A)); L = ((-.02, -A, -A), (A, A, A)); N = Not; q = Q
     panel('bonnet', 'paint', q['hood'], ((-1, .5, .3), (1, 1.2, 2.3)), 3800, .024); panel('body', 'trim', All(q['cowl'], N(q['screen'])), ((-1, .5, .3), (1, 1.2, 2.3)), 700, .03, .002, 1)
     for n in 'fr' if not lo else '': panel(f'door_{n}%s', 'paint', All(q['door_' + n], N(q['han_' + n])), ((.3, .1, -1.6), (2, 1.1, 1.2)), 1500, .020, two=True); panel(f'door_{n}%s', 'paint', q['han_' + n], ((.3, .5, -1.6), (2, 1.1, 1.2)), 260, .012, .0025, gap=.0022, two=True)
@@ -58,31 +45,15 @@ def skins(s, C, Q, base, dens=1., web=None):
     for n, d in (('pil_bf', 'door_f%s'), ('pil_br', 'door_r%s'), ('pil_c', 'door_r%s'), ('sail', 'door_f%s')): panel(d, 'gloss', q[n], ((.3, .7, -1.7), (2, 1.5, 1.3)), 160, .006, .001, 1, gap=.0008, two=True)
     panel('body', 'trim', All(Grow(q['dlo'], .0085), N(Grow(q['dlo'], -.0005)), rad=.001), ((.3, .7, -1.7), (2, 1.5, 1.3)), 1200, .008, .0015, 2, gap=.0003, two=True)
     pane('glass_front', q['screen'], ((-1, .7, .1), (1, 1.5, 1.7)), 900, .0050); panel('body', 'paint', q['roofg'], ((-1, 1, -1.4), (1, 1.5, .7)), 1500, .022); pane('glass_rear', q['backl'], ((-1, .7, -2.2), (1, 1.5, -.7)), 700, .0042)
-    def frit(name, e, box, w, dep, n, two=False):  # the printed black edge on the inside of the glass
-        if lo: return
-        for v, t in take(All(e, N(Grow(e, -w)), rad=.001), box, .0002, 2): v, t = fewer(v, t, s, n * dens * (.12 if web else 1), 3e-3 if web else 4e-4, .3 if web else .08); m = unit(grad(s, v)); g = Geo(v - m * .003, t, m) if web else join([Geo(v - m * dep, t, m), Geo(v - m * (dep + .0004), t[:, ::-1], -m)]); (C.both if two else C.add)(name, 'frit', g)
-        if web or w < .02: return
-        for v, t in take(Grow(e, -w), box, 0.):  # the dots that thin out towards the clear glass
-            v, t = fewer(v, t, s, n * dens, 3e-4, .05)
-            for L in loops(t): p = v[L]; o = Grow(e, -w)(p)[1]; l = np.r_[0, np.cumsum(np.linalg.norm(np.roll(p, -1, 0) - p, axis=1))]; l = l / l[-1] * round(l[-1] / .020); k = np.r_[np.arange(len(L)), 0]; R = [onto(s, p - o * a, 2) for a in (0, .008, .016)]; M_ = [unit(grad(s, q)) for q in R]; m = len(k); C.add(name, 'frit_dots', Geo(np.concatenate([(q - n_ * dep)[k] for q, n_ in zip(R, M_)]), quads(3, m, flip=True), np.concatenate([n_[k] for n_ in M_]), np.concatenate([np.c_[l, np.full(m, b)] for b in (1., .5, 0.)])))
     frit('glass_front', Grow(q['screen'], -.003), ((-1, .7, .1), (1, 1.5, 1.7)), .034, .0054, 700); frit('glass_rear', Grow(q['backl'], -.003), ((-1, .7, -2.2), (1, 1.5, -.7)), .040, .0046, 700)
     for n, d in (('gl_f', 'glass_f%s'), ('gl_r', 'glass_r%s'), ('gl_q', 'body')): frit(d, Grow(q[n], -.002), ((.3, .7, -1.7), (2, 1.5, 1.3)), .012, .0046, 240, True)
     lens = {}
     for n, b in (('lamp', ((0, .5, 1.5), (1.2, .9, 2.4))), ('tail', ((0, .7, -2.4), (1.2, 1.1, -1.5))), ('refl', ((0, .3, -2.4), (1.2, .5, -1.5)))): lens[n] = None if lo and n == 'refl' else pane('body', q[n], b, 380 if n != 'refl' else 60, .003, .0012, True, 'lamp_clear' if n == 'lamp' else 'lamp_red')
     lens['tailc'] = pane('boot', q['tailc'], ((0, .7, -2.4), (1.2, 1.1, -1.5)), 260, .003, .0012, True, 'lamp_red')
-    return lens, take, panel
-def mirror(e):
-    def f(P): d, t, n = e(P * (-1, 1, 1)); return d, t * (-1, 1, 1), n * (-1, 1, 1)
-    return f
-def panels(s, C, Q, base, dens=1., web=None):
-    """the cut skin; kept on disk until its recipe changes"""
-    import hashlib, pickle; here = os.path.dirname(os.path.abspath(__file__)); h = hashlib.md5(b''.join(open(f'{here}/{f}.py', 'rb').read() for f in ('ue_car_lib', 'ue_car_skin', 'ue_car_a')) + repr((s.name, dens, web)).encode()).hexdigest()[:12]; f = f'{WORK}/{s.name}_{h}.pkl'
-    if os.path.exists(f): C.parts, lens = pickle.load(open(f, 'rb'))
-    else: lens, _, _ = skins(s, C, Q, base, dens, web); pickle.dump((C.parts, lens), open(f, 'wb'))
     return lens
 def build(s, base):
     """all parts of the car, whole and closed"""
-    C = Car(); Q = lines(s); lens = panels(s, C, Q, base); V, T = base; ctr = V[T].mean(1)
+    C = Car(); Q = lines(s); lens = panels(s, C, Q, base, skins, (lines,)); V, T = base; ctr = V[T].mean(1)
     def take(e, box, off, k=1, amin=4e-4): lo, hi = np.array(box, float); m = ((ctr > lo) & (ctr < hi)).all(1); v, t = compact(V, T[m]); return biggest(*cut(v, t, e, s, off), k=k, amin=amin)
     for sd, sg in (('l', 1), ('r', -1)):  # hinges
         for n, p in (('door_f', (.86, .60, .915)), ('door_r', (.86, .60, -.315)), ('glass_f', (.80, .87, .3)), ('glass_r', (.80, .87, -.7))): C.part(n + sd); C.parts[n + sd]['pivot'] = np.array(p) * (sg, 1, 1)
