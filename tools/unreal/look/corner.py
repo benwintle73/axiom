@@ -29,7 +29,7 @@ def put(n, x, y, z, yaw=0, s=1, roll=0, pit=0):  # yaw: 0 the front looks along 
     a = ACT.spawn_actor_from_object(pmesh(n), P(x, y, z), U.Rotator(roll=roll, pitch=pit, yaw=yaw)); a.set_actor_label(f'PR_{CNT[0]}_{n}'); CNT[0] += 1; a.set_actor_scale3d(U.Vector(s, s, s)); c = a.static_mesh_component; c.set_mobility(U.ComponentMobility.STATIC); c.set_collision_enabled(U.CollisionEnabled.NO_COLLISION); return a
 W = -18; E = -90  # the back wall, and looking out from it
 # back wall: the building's own clutter
-put('utility_box_02', W + .26, 0, 20.0, E); put('power_box_01', W + .08, 1.35, 23.35, E); put('fire_alarm', W + .02, 1.5, 22.95, E); put('security_camera_01', W + .3, 3.35, 21.4, E)
+put('utility_box_02', W + .26, 0, 20.0, E); put('power_box_01', W + .08, 1.35, 23.35, E); put('fire_alarm', W + .02, 1.5, 23.75, E); put('security_camera_01', W + .3, 3.35, 21.4, E)
 for i, y in enumerate((0, 1.95, 3.9)): put('modular_industrial_pipes_01_pipe02', W + .13, y, 19.22, 0)
 put('modular_industrial_pipes_01_pipe02', W + .13, 0, 19.5, 0); put('modular_industrial_pipes_01_pipe07', W + .16, 1.95, 19.5, 0)
 # rubbish in the corner by the south wall
@@ -46,10 +46,6 @@ put('fire_hydrant_b', -10.9, 0, 17.2, E); put('WetFloorSign_01', -9.75, 0, 27.0,
 for i in range(16):
     k = RN.choice(('can_rusted', 'can_rusted', 'can_rusted')); a = put(k, RN.uniform(-17.2, -7), .055, RN.uniform(13, 27), 0, RN.uniform(.75, 1)); a.set_actor_rotation(U.Rotator(roll=90, pitch=0, yaw=RN.uniform(0, 360)), False)
 for i in range(9): put('dry_branches_medium_01_' + 'abc'[i % 3], RN.uniform(-14.5, -9.2), .0, RN.uniform(22.4, 27), RN.uniform(0, 360), RN.uniform(.45, .9))
-# inside the two bare shop windows
-for z in (19.75, 20.9): put('wooden_display_shelves_01', W - 1.7, .12, z, 90, 1.15)
-for x, y, z in ((-1.65, .3, 19.6), (-1.65, .3, 20.8), (-1.65, .78, 19.9), (-1.65, .78, 20.7), (-1.65, 1.26, 19.75), (-1.65, 1.26, 21.0)): put(RN.choice(('plastic_crate_03', 'cardboard_box_01', 'potted_plant_04')), W + x, y, z, RN.uniform(70, 110), .8)
-put('cardboard_box_01', W - .8, .12, 20.3, 25, 1.2); put('cardboard_box_01', W - .75, .12, 21.2, 70, 1.1)
 # overhead
 put('exterior_aircon_unit_b', W + .24, 3.05, 25.9, E, 1.05); put('fire_escape', W + .85, 5.3, 23.4, E)
 print('CORNER', CNT[0], len(PM), LV.save_current_level(), EA.save_directory(PG, only_if_is_dirty=True), 'CORNER DONE')
