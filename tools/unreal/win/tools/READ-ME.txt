@@ -1,0 +1,16 @@
+MERCER, chapter 1 (test version)
+
+1. If there is more than one zip, unzip them all into the same place. You should end up with one MERCER folder.
+2. Open the MERCER folder and double-click MERCER.exe.
+3. If Windows says it protected your PC, click "More info", then "Run anyway". The game is new and not signed yet.
+4. Type your code.
+
+You need Windows 10 or 11 and a gaming graphics card with 6 GB of memory or more (8 GB is better).
+The game does not use the internet and installs nothing. To remove it, delete the folder.
+
+Esc pauses. Quit is in the pause menu. Alt+F4 also closes everything.
+Graphics and Picture size are in the pause menu. Lower them if it is not smooth.
+If you see only black but can hear the game, close it and start "If the screen is black".
+
+If it closes with a message, please send a photo of the message, and the file mercer.log.
+To find it: press the Windows key and R, type %APPDATA%\MERCER and press Enter.

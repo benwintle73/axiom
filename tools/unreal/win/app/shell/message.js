@@ -1,0 +1,4 @@
+const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s); $('h1').textContent = Q.get('title'); $('p').textContent = Q.get('text'); $('small').textContent = Q.get('note') || '';
+if (Q.has('bar')) $('.bar').hidden = false; window.bar = k => { $('.bar i').style.width = k * 100 + '%'; };
+for (const [k, t] of JSON.parse(Q.get('keys') || '[]')) { const a = document.createElement('a'); a.href = 'answer?' + k; a.textContent = t; $('nav').append(a); } const all = [...document.querySelectorAll('a')]; all.at(-1)?.focus();
+addEventListener('keydown', e => { if (e.code === 'Escape') all.at(-1)?.click(); else if (e.code === 'Space') document.activeElement.click?.(); else if (/Arrow(Left|Right)/.test(e.code)) all[(all.indexOf(document.activeElement) + 1) % all.length]?.focus(); });

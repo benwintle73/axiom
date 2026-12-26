@@ -1,0 +1,11 @@
+app/web/
+dl/
+out/
+unreal/
+node_modules/
+rig/out/
+rig/home/
+rig/root/
+rig/pids
+rig/xpids
+*.exe

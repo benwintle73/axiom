@@ -1,0 +1,1 @@
+{"name":"winapp-tools","private":true,"type":"module","dependencies":{"@electron/asar":"^4.3.4","@electron/fuses":"^2.1.3","@fontsource/barlow":"^5.3.1","@fontsource/barlow-condensed":"^5.3.1","resedit":"^3.1.1","ws":"^8.23.4"}}

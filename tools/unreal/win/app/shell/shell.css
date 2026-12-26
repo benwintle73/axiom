@@ -1,0 +1,6 @@
+/* the page is glass: Unreal's window shows through it. Until Unreal has a picture it is the usual near-black. */
+html,body{background:transparent!important}body::before{content:"";position:fixed;inset:0;z-index:-1;background:#05080a;transition:opacity .5s;pointer-events:none}body.seen::before{opacity:.004}
+#ue{background:transparent!important}#chapters,#next,#full,#gpu,#mute{display:none!important}
+#leave{z-index:60;position:fixed;inset:0;display:none}body.leaving #leave{display:flex}body.leaving main,body.leaving section:not(#leave){display:none!important}
+#back{display:none}body.early #back{display:block}body.early #pause :is(#resume,#restart,.quit){display:none!important}
+@media(min-width:1000px){#pause .set{width:min(1060px,100%);grid-template-columns:1fr 1fr;column-gap:64px}}.set label.card{display:block;grid-column:1/-1;opacity:.7}
