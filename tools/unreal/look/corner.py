@@ -82,5 +82,5 @@ for side, z, y, own in ((-1, -37.1, 2.75, 1), (-1, -44, 3.72, 1), (-1, -16.2, 2.
     g = at(side, z); g('industrial_wall_lamp', .5 if y < 3 else .3, y) if own else 0; w = wall(side, z) - side * (.95 if y < 3 else .75); a = ACT.spawn_actor_from_class(U.SpotLight, P(w, y - .03, z), U.Rotator(roll=0, pitch=-72, yaw=0 if side < 0 else 180)); a.set_actor_label(f'PR_lamp_{side}_{z}')
     c = a.spot_light_component; c.set_mobility(U.ComponentMobility.MOVABLE)
     c.set_editor_property('intensity_units', U.LightUnits.CANDELAS); c.set_intensity(46); c.set_light_color(U.LinearColor(1, .66, .36, 1)); c.set_outer_cone_angle(74); c.set_inner_cone_angle(30); c.set_attenuation_radius(1100); c.set_source_radius(6); c.set_editor_property('volumetric_scattering_intensity', .6)
-for a in actors('L_avShop'): a.set_actor_location(P(-13, 2.4, -30.5), False, False); lc(a).set_intensity(110) # the shop fire stood a hand from the wall and burnt it white
+for a in actors('L_avShop'): a.set_actor_location(P(-13, 2.4, -30.5), False, False); lc(a).set_intensity(70) # the shop fire stood a hand from the wall and burnt it white
 print('CORNER', CNT[0], len(PM), LV.save_current_level(), EA.save_directory(PG, only_if_is_dirty=True), 'CORNER DONE')
