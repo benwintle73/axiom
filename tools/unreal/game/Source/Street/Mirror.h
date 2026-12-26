@@ -11,7 +11,7 @@ UCLASS() class STREET_API AMirrorMode : public AGameModeBase { GENERATED_BODY() 
 
 struct FBody { TArray<UStaticMeshComponent*> Part[3]; UMaterialInstanceDynamic* Mid[3] = { nullptr, nullptr, nullptr }; TArray<uint8> Gone; };
 // what bends: people, cables, a sleeve. One component per level of detail, one of them shown; J: every joint as last sent, in the space of the whole
-struct FBend { TArray<UPoseableMeshComponent*> Lod; TArray<TArray<int32>> Map; TArray<FTransform> J; FTransform Root = FTransform::Identity; int32 Shown = -1; };
+struct FBend { TArray<UPoseableMeshComponent*> Lod; TArray<TArray<int32>> Map; TArray<FTransform> J; FTransform Root = FTransform::Identity; int32 Shown = -1; bool View = false; /* carried: hangs on the camera like the gun */ };
 struct FMirrorItem { uint8 Kind = 0; FString Key; bool View = false; UStaticMeshComponent* Mesh = nullptr; UMaterialInstanceDynamic* Mid = nullptr; UInstancedStaticMeshComponent* Inst = nullptr; FBody* Body = nullptr; int32 Part = 0; FBend* Bend = nullptr; };
 struct FLamp { ULightComponent* C = nullptr; float I0 = 0; FVector D0 = FVector::ZeroVector; bool Sweeps = false; FVector Sent = FVector::ZeroVector; };
 struct FPoolCopy { int32 Floats = 0; TArray<float> V; };

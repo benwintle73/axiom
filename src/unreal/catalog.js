@@ -16,9 +16,11 @@ export function catalog(G) {
   for (const e of bodies) { const B = e.body, kind = B.rig.kind; B.lods[0].forEach((o, i) => skins.push({ o, body: B, kind, part: i, key: `bot_${kind}_${['shell', 'glow', 'heat'][i]}`, mat: o.material })); }
   const skip = o => up(o, p => p === level || p.name === 'fixtures' || p.name === 'enemy' || p === G.camera);
   G.scene.traverse(o => { if (!o.isMesh || skip(o) || o.name === 'folk' || took.has(o)) return; const m = [].concat(o.material)[0]; if (o.isInstancedMesh) insts.push({ o, key: key('i_', o) }); else if (!m.isShaderMaterial) movers.push({ o, key: key('w_', o), at: 'world' }); });
-  G.viewScene.traverse(o => { if (!o.isMesh) return; const m = [].concat(o.material)[0]; if (o.isSkinnedMesh) return hands.push({ o, right: hands.length === 1, key: 'hand' }); if (/_lens$/.test(o.name)) return movers.push({ o, key: key('v_', o), at: 'view', lens: true }); if (!m.isShaderMaterial) movers.push({ o, key: key('v_', o, hospital && cold.held(o)), at: 'view' }); });
+  G.viewScene.traverse(o => { if (!o.isMesh) return; const m = [].concat(o.material)[0]; if (o.isSkinnedMesh && o.name === 'folk') return joints.push(carried(G, o)); if (o.isSkinnedMesh) return hands.push({ o, right: hands.length === 1, key: 'hand' }); if (/_lens$/.test(o.name)) return movers.push({ o, key: key('v_', o), at: 'view', lens: true }); if (!m.isShaderMaterial) movers.push({ o, key: key('v_', o, hospital && cold.held(o)), at: 'view' }); });
   return { movers, skins, insts, hands, joints, state: hospital ? cold.state(G) : [] };
 }
+// somebody carried is drawn with the gun: the finest of their own meshes, before the camera
+function carried(G, o) { const id = Object.keys(G.folk.all).find(k => G.folk.all[k].b.view === o); return { o, view: true, key: 'folk_' + clean(id), n: o.skeleton.bones.length, lods: [o.geometry], mat: o.material, lod: () => up(o, p => !p.visible) ? -1 : 0, root: t => t.copy(o.matrixWorld), joint: (j, t) => t.fromArray(o.skeleton.boneMatrices, j * 16) }; }
 // people: one skinned mesh per level of detail, all on the same bones, one of them shown
 function people(G) {
   const by = new Map(), names = new Map(Object.entries(G.folk?.all || {}).map(([id, f]) => [f.b?.skel, id])); G.scene.traverse(o => { if (o.name === 'folk' && o.isSkinnedMesh) by.has(o.skeleton) ? by.get(o.skeleton).push(o) : by.set(o.skeleton, [o]); });
