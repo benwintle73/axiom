@@ -68,16 +68,19 @@ def plants(side, z):
 def chairs(side, z):
     g = at(side, z); g('plastic_monobloc_chair_01', .45, 0, 0, 8); g('plastic_monobloc_chair_01', .47, .11, .01, 11); g('plastic_monobloc_chair_01', .6, 0, .95, -35)
 def box(side, z):
-    g = at(side, z); g('utility_box_01', .24); g('power_box_01', .08, 1.45, .75)
+    g = at(side, z); g('utility_box_01', .24)
 for f, side, z in ((rubbish, -1, 7.2), (plants, -1, 1.2), (boxes, -1, -11.6), (barrels, -1, -21.6), (rubbish, -1, -24.2), (plants, -1, -31.6), (crates, -1, -37.2), (rubbish, -1, -43.2),
-                   (box, 1, 7.6), (plants, 1, 4.6), (crates, 1, .6), (rubbish, 1, -4.6), (chairs, 1, -9.0), (barrels, 1, -13.5), (boxes, 1, -18.4), (crates, 1, -23.0), (rubbish, 1, -26.6), (box, 1, -30.6), (boxes, 1, -36.4), (chairs, 1, -42.6)): f(side, z)
+                   (box, 1, 7.6), (plants, 1, 4.6), (crates, 1, .6), (rubbish, 1, -4.6), (chairs, 1, -9.0), (barrels, 1, -13.5), (boxes, 1, -18.4), (crates, 1, -23.0), (rubbish, 1, -26.6), (boxes, 1, -36.4), (chairs, 1, -42.6)): f(side, z)
 at(-1, -28.6)('standing_chalkboard_01', 1.05, 0, 0, 22); at(1, 2.4)('standing_chalkboard_01', 1.05, 0, 0, -20); at(-1, -33.6)('painted_wooden_bench', .3); at(1, -39.4)('painted_wooden_bench', .3); at(1, -20.6)('painted_wooden_bench', .3)
 put('fire_hydrant_b', 10.9, 0, -6.2, 90); put('fire_hydrant_b', -10.9, 0, -28.4, E); put('wheelchair_01', 10.9, 0, -24.4, 150)
 def lie(n, x, z, y=.055, s=1): put(n, x, y, z, 0, s).set_actor_rotation(U.Rotator(roll=90, pitch=0, yaw=RN.uniform(0, 360)), False)
 for i in range(54):
     x = RN.choice((-1, 1)) * RN.uniform(6.5, 16.5 if i % 2 else 11); lie(RN.choice(('can_rusted', 'can_rusted', 'plastic_bottle_gallon', 'wine_bottles_01_burgundy')) if i % 6 else 'can_rusted', x, RN.uniform(-44, 11), .05, RN.uniform(.7, 1))
 for i in range(30): put('dry_branches_medium_01_' + 'abc'[i % 3], RN.choice((-1, 1)) * RN.uniform(9.3, 14.5), 0, RN.uniform(-44, 11), RN.uniform(0, 360), RN.uniform(.4, .9))
-for side, z in ((-1, -12.4), (-1, -23.2), (-1, -38.6), (-1, -44), (1, -5.6), (1, -11.4), (1, -22), (1, -28.2), (1, -43.6)): # wall lamps that work
-    g = at(side, z); g('industrial_wall_lamp', .08, 2.75); w = wall(side, z) - side * .34; a = ACT.spawn_actor_from_class(U.SpotLight, P(w, 2.72, z), U.Rotator(roll=0, pitch=-72, yaw=0 if side < 0 else 180)); a.set_actor_label(f'PR_lamp_{side}_{z}'); c = a.spot_light_component; c.set_mobility(U.ComponentMobility.MOVABLE)
+# wall lamps that work: on the bare piers and on the bands over the windows; the last number 0 = the lamp is already there, it only lacked light
+for side, z, y, own in ((-1, -37.1, 2.75, 1), (-1, -44, 3.72, 1), (-1, -16.2, 2.75, 0), (-1, -25.0, 2.75, 0), (1, -6.05, 2.75, 1), (1, -10.5, 2.75, 0), (1, -19.5, 2.75, 0), (1, -23.8, 2.75, 1), (1, -43.6, 3.72, 1)):
+    g = at(side, z); g('industrial_wall_lamp', .5 if y < 3 else .3, y) if own else 0; w = wall(side, z) - side * (.95 if y < 3 else .75); a = ACT.spawn_actor_from_class(U.SpotLight, P(w, y - .03, z), U.Rotator(roll=0, pitch=-72, yaw=0 if side < 0 else 180)); a.set_actor_label(f'PR_lamp_{side}_{z}')
+    c = a.spot_light_component; c.set_mobility(U.ComponentMobility.MOVABLE)
     c.set_editor_property('intensity_units', U.LightUnits.CANDELAS); c.set_intensity(46); c.set_light_color(U.LinearColor(1, .66, .36, 1)); c.set_outer_cone_angle(74); c.set_inner_cone_angle(30); c.set_attenuation_radius(1100); c.set_source_radius(6); c.set_editor_property('volumetric_scattering_intensity', .6)
+for a in actors('L_avShop'): a.set_actor_location(P(-13, 2.4, -30.5), False, False); lc(a).set_intensity(110) # the shop fire stood a hand from the wall and burnt it white
 print('CORNER', CNT[0], len(PM), LV.save_current_level(), EA.save_directory(PG, only_if_is_dirty=True), 'CORNER DONE')
