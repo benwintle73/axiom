@@ -61,14 +61,14 @@ export function createWater(G, U, grids, HAZE) {
   function walk(key, x, z, big, dt) { let s = seen.get(key); if (!s) seen.set(key, s = { x, z, d: 0, f: 1 }); const ax = x - s.x, az = z - s.z, d = Math.hypot(ax, az); s.x = x; s.z = z; if (d > 2 || d < 1e-5 || !wet(x, z)) return; const v = d / Math.max(dt, 1e-3); s.d += d; if (v < .15) return;
     ripple(x + ax / d * .1, z + az / d * .1, .24 * big, -.0011 * Math.min(v, 6) * big); if (s.d > .74 * big) { s.d = 0; s.f = -s.f; ripple(x - az / d * .13 * s.f, z + ax / d * .13 * s.f, .2 * big, .010 * Math.min(2.2, .5 + v * .35) * big); } } // a hollow that follows the body makes the wake, each foot a ring
   const api = {
-    top, low, ripple, wet, rt, sim: () => rt[cur],
+    top, low, ripple, wet, rt, sim: () => rt[cur], LOW: LOW_WATER, grid: { N, size: SIZE, c: G.mobile ? .10 : .075 }, tap: null, // tap: told of every step of the waves (src/unreal/ch2.js)
     update(dt, zone, beacons) {
       const roof = zone === 'roof'; top.visible = !roof; low.visible = roof; for (let i = 0; i < 6; i++) { eyes.uEP.value[i].copy(beacons.near[i].p); eyes.uEC.value[i].copy(beacons.near[i].c); }
       if (roof) return; const C = G.camera.position, P = G.player; walk(P, P.pos.x, P.pos.z, 1, dt); for (const e of G.enemies?.list || []) if (e.alive && !e.off && e.kind !== 'scout') walk(e, e.pos.x, e.pos.z, e.kind === 'hunter' ? 1.1 : 1.2, dt); for (const p of G.people?.list || []) if (p.kind !== 'scout' && p.state !== 'gone' && !p.held) walk(p, p.pos.x, p.pos.z, .95, dt);
       if ((rnd -= dt) < 0) { rnd = .22 + Math.random() * .5; const a = Math.random() * 6.28, r = 1.5 + Math.random() * 9, x = C.x + Math.cos(a) * r, z = C.z + Math.sin(a) * r; if (wet(x, z)) ripple(x, z, .12, .004 + Math.random() * .005); } // drops from the trees
       acc = Math.min(acc + dt, SIM * 2.01); let first = true; while (acc >= SIM || (first && dt < 0)) {
         acc -= SIM; const u = sim.uniforms, e = G.camera.matrixWorld.elements, h = Math.hypot(e[8], e[10]) || 1, nx = Math.round((C.x - e[8] / h * SIZE * .24) / dx) * dx, nz = Math.round((C.z - e[10] / h * SIZE * .24) / dx) * dx; u.uShift.value.set((nx - uO.value.x) / SIZE, (nz - uO.value.y) / SIZE); uO.value.set(nx, nz); let n = 0; for (const q of Q) if (q.a !== 0) { if ((q.t -= SIM) > 0) continue; if (n < ND) { drops[n++].set(q.x, q.z, q.r, q.a); q.a = 0; } }
-        u.uN.value = n; u.tD.value = rt[cur].texture; cur ^= 1; drawFS(R, rt[cur], sim); uSim.value = rt[cur].texture; first = false; }
+        u.uN.value = n; api.tap?.(nx, nz, n, drops); u.tD.value = rt[cur].texture; cur ^= 1; drawFS(R, rt[cur], sim); uSim.value = rt[cur].texture; first = false; }
     },
   };
   return api;

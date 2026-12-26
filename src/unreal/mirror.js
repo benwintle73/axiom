@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { catalog } from './catalog.js'; import { Writer, KIND as K } from './wire.js';
+import { catalog } from './catalog.js'; import { Writer, KIND as K } from './wire.js'; import { Flood, shown } from './ch2.js';
 // Turns the state of the running game into one small message per frame. Unreal draws from that; rules, controls, sound and the display on top stay here.
 const ORDER = { sparks: 'aP aV aT aC', puffs: 'aP aV aT aC aK', tracers: 'aA aB aC', flashes: 'aP aT', discs: 'aP aN aT aC', glows: 'aP aT aC', vp: 'aP aV aT aC aK', arcs: 'aA aB aC' }, POOLS = Object.keys(ORDER);
 const ZERO = new Float32Array(16); // the menu has no hands in it
@@ -8,16 +8,17 @@ export class Mirror {
     this.G = G; this.w = new Writer(); this.seq = 0; G.level.update(0); /* doors get their real shape on the level's first frame; listed before that, Unreal never heard of them */ this.cat = catalog(G); this.fx = G.weapons.fx; const c = this.cat; let id = 0; this.keys = [];
     const name = (kind, e) => { e.id = id++; this.keys.push([kind, e.key, e.at || '']); }; c.movers.forEach(e => name('m', e)); c.skins.forEach(e => name('s', e)); c.insts.forEach(e => { name('i', e); });
     // every write into an effect pool is noted once, so a spark is sent when it is born and never again
-    this.pools = this.fx.pools.map((p, i) => { const q = { p, i, new: new Set(), a: ORDER[POOLS[i]].split(' ').map(k => p.a[k]) }, next = p.next.bind(p); if (q.a.some(a => !a)) throw new Error('pool ' + POOLS[i]); p.next = () => { const n = next(); q.new.add(n); return n; }; return q; });
+    this.pools = this.fx.pools.slice(0, POOLS.length).map((p, i) => this.watch(p, ORDER[POOLS[i]], i)); this.flood = G.chapter === 2 ? new Flood(this) : null;
     this.m = new THREE.Matrix4(); this.m2 = new THREE.Matrix4(); this.v = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3(); this.inv = new THREE.Matrix4(); this.reset();
   }
+  watch(p, order, i) { const q = { p, i, new: new Set(), a: order.split(' ').map(k => p.a[k]) }, next = p.next.bind(p); if (q.a.some(a => !a)) throw new Error('pool ' + i); p.next = () => { const n = next(); q.new.add(n); return n; }; return q; }
   reset() { // a new connection knows nothing
-    this.fresh = true; this.seq = 0; this.hadFlash = this.hadPulse = true; this.lampK = []; this.airK = ''; this.pics = {}; for (const e of [...this.cat.movers, ...this.cat.skins]) { e.last = null; e.was = undefined; e.tint = ''; } for (const e of this.cat.insts) e.last = null; for (const q of this.pools) { q.new.clear(); const T = q.p.a.aT, now = this.fx.U.uT.value; for (let i = 0; i < q.p.n; i++) if (!T || T.array[i * 4] + T.array[i * 4 + 1] > now) q.new.add(i); }
+    this.fresh = true; this.seq = 0; this.hadFlash = this.hadPulse = true; this.lampK = []; this.airK = ''; this.pics = {}; for (const e of [...this.cat.movers, ...this.cat.skins]) { e.last = null; e.was = undefined; e.tint = ''; } for (const e of this.cat.insts) e.last = null; this.flood?.reset(); for (const q of [...this.pools, ...this.flood ? [this.flood.pool] : []]) { q.new.clear(); const T = q.p.a.aT, now = this.fx.U.uT.value; for (let i = 0; i < q.p.n; i++) if (!T || T.array[i * 4] + T.array[i * 4 + 1] > now) q.new.add(i); }
   }
-  shown(e) { if (e.at === 'view' && !this.G.started) return false; if (e.at === 'level') return e.o.visible; for (let p = e.o; p; p = p.parent) if (!p.visible) return false; return true; }
+  shown(e) { if (e.at === 'view' && !this.G.started) return false; if (e.at === 'part') return shown(e); if (e.at === 'level') return e.o.visible; for (let p = e.o; p; p = p.parent) if (!p.visible) return false; return true; }
   mat(e) { const w = this.w; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) w.f(e[c * 4 + r]); }
   frame(dt) {
-    const { G, w, cat } = this, B4 = G.lighting.U.uBlast.value, C = G.camera, VC = G.viewCamera, L = G.lighting, set = L.set, fx = this.fx; w.start(this.seq++); C.updateMatrixWorld(); VC.updateMatrixWorld(); G.scene.updateMatrixWorld(); G.viewScene.updateMatrixWorld(); for (const l of set.L) l.ready = true; set.update(dt, L.U.uTime.value = (L.U.uTime.value + dt) % 3600); L.zones.update(dt, false); L.sky.update(dt);
+    const { G, w, cat } = this, B4 = G.lighting.U.uBlast.value, C = G.camera, VC = G.viewCamera, L = G.lighting, set = L.set, fx = this.fx; w.start(this.seq++); C.updateMatrixWorld(); VC.updateMatrixWorld(); G.scene.updateMatrixWorld(); G.viewScene.updateMatrixWorld(); for (const l of set.L) l.ready = true; this.flood?.before(dt); set.update(dt, L.U.uTime.value = (L.U.uTime.value + dt) % 3600); L.zones.update(dt, false); L.sky.update(dt);
     if (this.fresh) { w.open(K.reset); w.close(); w.open(K.names); w.bytes(new TextEncoder().encode(JSON.stringify({ chapter: G.chapter, keys: this.keys, lamps: set.L.map(l => l.id) }))); w.close(); }
     { const e = C.matrixWorld.elements, z = L.zones.eye || {}, ws = set.wash, k = ws.t > 0 ? ws.k * (ws.t / ws.d) ** 2 * .7 : 0; w.open(K.cam); // place, forward, up, field of view of the eye and of the gun, clock, step, hesitation, exposure wish, wash, resolution, aim, sky flash
       for (const v of [e[12], e[13], e[14], -e[8], -e[9], -e[10], e[4], e[5], e[6], C.fov, VC.fov, fx.U.uT.value, dt, G.hesT > 0 ? 1 : 0, z.exp || 1, ws.c.r * k, ws.c.g * k, ws.c.b * k, innerWidth, innerHeight, G.player.ads || 0, B4.w, B4.x, B4.y, B4.z, G.started ? 1 : 0]) w.f(v); w.close(); }
@@ -35,8 +36,8 @@ export class Mirror {
     w.open(K.lamps); w.count(); set.L.forEach((l, i) => { const k = l.k, d = l.dir, key = `${k.toFixed(3)}|${l.sweep ? d.map(v => v.toFixed(4)) : ''}`; if (key === this.lampK[i]) return; this.lampK[i] = key; w.u8(i); w.f(k); w.f(d[0]); w.f(d[1]); w.f(d[2]); w.n++; }); w.n ? w.close() : w.drop();
     { const FP = L.U.uFP.value, FC = L.U.uFC.value, n = FP.length >> 2; w.open(K.flash); w.count(); for (let i = 0; i < n; i++) if (FC[i * 4 + 3] > 0) { for (let j = 0; j < 3; j++) w.f(FP[i * 4 + j]); for (let j = 0; j < 3; j++) w.f(FC[i * 4 + j]); w.f(FP[i * 4 + 3]); w.n++; } const on = w.n; if (on || this.hadFlash) w.close(); else w.drop(); this.hadFlash = on; }
     w.open(K.tint); w.count(); const tint = (e, m) => { const E = m.emissive && m.emissiveIntensity > 0 && !m.isMeshBasicMaterial, c = E ? m.emissive : m.color, k = E ? m.emissiveIntensity : 1, t = [c.r * k, c.g * k, c.b * k, m.opacity ?? 1], key = t.map(v => v.toFixed(3)).join(); if (key === e.tint) return; e.tint = key; w.u16(e.id); for (const v of t) w.f(v); w.n++; };
-    for (const e of cat.skins) if (e.part && e.body.lod >= 0) tint(e, e.mat); for (const e of cat.movers) { const m = [].concat(e.o.material)[0]; if (e.was && m.isMeshBasicMaterial) tint(e, m); } w.n ? w.close() : w.drop();
-    this.quads(); this.air(); this.pulse(); this.readouts(); this.fresh = false; return w.done();
+    for (const e of cat.skins) if (e.part && e.body.lod >= 0) tint(e, e.mat); for (const e of cat.movers) { const m = [].concat(e.o.material)[0]; if (e.was && (m.isMeshBasicMaterial || e.lit)) tint(e, m); } w.n ? w.close() : w.drop();
+    this.quads(); this.air(); this.pulse(); this.flood?.write(w, dt, this.inv); this.readouts(); this.fresh = false; return w.done();
   }
   // the flash at the muzzle and the wisp of smoke after it: a few quads that move with the gun. kind 0 star, 1 jet, 2 smoke. v: four corners, then four numbers per kind, then four more
   quads() {
