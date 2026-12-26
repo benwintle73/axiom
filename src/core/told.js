@@ -7,7 +7,7 @@ export class Told extends Mission {
   constructor(G, L) { super(G, L); this.marks = []; this.told = {}; this.S = {}; this.moves = []; this.ask = new Ask(G); this.look0 = story(); G.events.on('player:death', () => this.ask.close(true)); }
   land(x, z) { return this.L.land ? this.L.land.at(x, z) : 0; }
   place(who) { const f = this.G.folk?.cast?.[this.WHO?.[who]]; if (f?.here) return [f.x, f.y + (f.pose && /sit|chair|kneel|huddle|low/.test(f.pose) ? .95 : 1.45), f.z]; return this.voice?.(who); }
-  line(k, at) { const L = LINES[k]; if (!L || !L[1]) return; const [who, text, dur] = L; this.talking = this.G.time.t + dur; this.G.events.emit('mission:radio', { who, text, dur, line: k, at: at || this.place(who) }); }
+  line(k, at) { if (this.oldNews(k)) return; const L = LINES[k]; if (!L || !L[1]) return; const [who, text, dur] = L; this.talking = this.G.time.t + dur; this.G.events.emit('mission:radio', { who, text, dur, line: k, at: at || this.place(who) }); }
   get busy() { return this.G.time.t < (this.until || 0); }
   once(k, wait = 0) { if (!k || this.told[k]) return false; this.told[k] = 1; const go = () => { if (this.talking > this.G.time.t) return this.later(this.talking - this.G.time.t + .3, go); this.line(k); }; wait ? this.later(wait, go) : go(); return true; }
   // numbers are pauses; a missing line is left out

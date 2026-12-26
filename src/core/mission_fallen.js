@@ -11,7 +11,7 @@ export class FallenMission extends Mission {
     super(G, L); for (const k in L.doors) L.doors[k].open = 0; for (const k in L.rides) L.rides[k].id = k; this.home = {}; this.order = []; this.marks = [];
     const E = G.events; E.on('scout:call', e => this.help(e.pos)); E.on('hack:slip', () => this.once('hk_slip')); E.on('hack:turn', () => { this.turned = true; }); E.on('person:pin', () => { this.line('pin'); }); E.on('person:lost', () => this.lose()); E.on('person:board', ({ p }) => { this.aboard = (this.aboard || 0) + 1; });
   }
-  line(k) { const [who, text, dur] = LINES[k]; this.G.events.emit('mission:radio', { who, text, dur, line: k }); }
+  line(k) { if (this.oldNews(k)) return; const [who, text, dur] = LINES[k]; this.G.events.emit('mission:radio', { who, text, dur, line: k }); }
   once(k) { if ((this.told ||= {})[k]) return; this.told[k] = 1; this.line(k); }
   // lines one after another: [key, key, ...]
   talk(...ks) { let t = .1; for (const k of ks) { this.later(t, () => this.line(k)); t += LINES[k][2] + .35; } return t; }

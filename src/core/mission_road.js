@@ -11,7 +11,7 @@ export class RoadMission extends Mission {
     E.on('hunter:land', ({ enemy }) => { if (enemy.pos.z < -6 && enemy.pos.z > -21) this.once('r_in', .4); });
   }
   // ---- shared words
-  line(k) { const [who, text, dur] = LINES[k]; this.G.events.emit('mission:radio', { who, text, dur, line: k }); }
+  line(k) { if (this.oldNews(k)) return; const [who, text, dur] = LINES[k]; this.G.events.emit('mission:radio', { who, text, dur, line: k }); }
   once(k, wait = 0) { if ((this.told ||= {})[k]) return false; this.told[k] = 1; wait ? this.later(wait, () => this.line(k)) : this.line(k); return true; }
   talk(...ks) { let t = .1; for (const k of ks) { this.later(t, () => this.line(k)); t += LINES[k][2] + .35; } return t; }
   shape(o) { return this.G.axiom.shape(o); }

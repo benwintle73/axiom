@@ -14,7 +14,7 @@ export class FoundryMission extends Mission {
     E.on('goliath:stab', ({ n }) => { this.line('x_s' + n); if (n === 3) this.later(5, () => this.phase(1)); }); E.on('goliath:arc', ({ n }) => { this.line(n === 1 ? 'x_c1' : 'x_c2'); }); E.on('goliath:slip', () => { if (this.stage === 6) this.once('x_slip', .4); }); E.on('goliath:field', () => { if (this.stage === 6) { this.once('x_field') && this.later(3.2, () => this.line(this.name('x_coil', 'x_coil_i'))); } });
   }
   // ---- shared words
-  line(k) { const [who, text, dur] = LINES[k]; this.G.events.emit('mission:radio', { who, text, dur, line: k }); }
+  line(k) { if (this.oldNews(k)) return; const [who, text, dur] = LINES[k]; this.G.events.emit('mission:radio', { who, text, dur, line: k }); }
   once(k, wait = 0) { if ((this.told ||= {})[k]) return false; this.told[k] = 1; wait ? this.later(wait, () => this.line(k)) : this.line(k); return true; }
   talk(...ks) { let t = .1; for (const k of ks) { if (!k) continue; this.later(t, () => this.line(k)); t += LINES[k][2] + .4; } return t; }
   name(a, b) { return this.taken === 'lena' && !this.freed ? b : a; } // who is at the crane: Lena, or Idris when she is the one who was taken and nobody has opened that door

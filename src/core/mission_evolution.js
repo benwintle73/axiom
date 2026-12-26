@@ -12,7 +12,7 @@ export class EvolutionMission extends Mission {
   }
   // ---- words, doors, cuts (as in chapter 8)
   place(who) { const F = this.G.folk?.cast, j = F?.juno; if (who === 'JUNO') return j?.here ? [j.x, j.y + 1.5, j.z] : [120, 5, -62]; if (who === 'MERCER') { const b = this.foe()?.boss; return b?.pos ? [b.pos.x, b.pos.y + 1.55, b.pos.z] : undefined; } if (/^AXIOM|ECHO/.test(who)) return this.L.speakers[this.mouth]; }
-  line(k, at) { const [who, text, dur] = LINES[k]; this.talking = this.G.time.t + dur; this.G.events.emit('mission:radio', { who, text, dur, line: k, at: at || this.place(who) }); }
+  line(k, at) { if (this.oldNews(k)) return; const [who, text, dur] = LINES[k]; this.talking = this.G.time.t + dur; this.G.events.emit('mission:radio', { who, text, dur, line: k, at: at || this.place(who) }); }
   get busy() { return this.G.time.t < (this.until || 0); }
   once(k, wait = 0) { if (this.told[k]) return false; this.told[k] = 1; wait ? this.later(wait, () => this.line(k)) : this.line(k); return true; }
   talk(...ks) { let t = Math.max(.1, this.queueTalk ? (this.until || 0) - this.G.time.t : .1); for (const k of ks) { if (!k) continue; if (typeof k === 'number') { t += k; continue; } this.told[k] = 1; this.later(t, () => this.line(k)); t += LINES[k][2] + .45; } this.until = Math.max(this.until || 0, this.G.time.t + t); return t; }

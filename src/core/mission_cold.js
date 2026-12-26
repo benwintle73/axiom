@@ -10,7 +10,7 @@ export class ColdMission extends Mission {
     G.torch ||= { on: 0, pos: new G.THREE.Vector3(), dir: new G.THREE.Vector3(0, 0, -1) }; G.torch.manual = true; // the headlamp of chapter 3, held in a hand and switched by hand
     G.events.on('porter:take', () => this.taken()); G.events.on('porter:see', e => { if (!e.porter?.rush) this.once('p_light'); });
   }
-  line(k) { const [who, text, dur] = LINES[k]; this.G.events.emit('mission:radio', { who, text, dur, line: k }); }
+  line(k) { if (this.oldNews(k)) return; const [who, text, dur] = LINES[k]; this.G.events.emit('mission:radio', { who, text, dur, line: k }); }
   once(k) { if (this.told[k]) return; this.told[k] = 1; this.line(k); }
   talk(...ks) { let t = .1; for (const k of ks) { this.later(t, () => this.line(k)); t += LINES[k][2] + .35; } return t; }
   light(on) { if (this.torch === on) return; this.torch = on; this.G.torch.want = on; this.G.torch.on = on ? 1 : 0; this.G.events.emit(on ? 'torch:on' : 'torch:off', {}); }

@@ -17,7 +17,7 @@ export class GardenMission extends Mission {
   // the one you follow is where the marker is; without them it is where they would have gone
   follow(text, end) { this.obj(text, end, 3); this.guide = this.target; }
   place(who) { const F = this.G.folk.cast, f = F?.[WHO[who]]; if (f?.here) return [f.x, f.y + (f.seat ? 1.15 : 1.55), f.z]; if (this.stage === 8 && WHO[who]) return [1.4, 2, 77.6]; if (who === 'AXIOM') return this.L.speakers[this.mouth]; if (who === 'STREETCAR') return this.stage === 0 ? this.L.speakers.car : this.L.speakers.stop; if (who === 'ASSISTANT') return this.aside; if (this.one) return [this.one.x, 1.5, this.one.z]; }
-  line(k, at) { const [who, text, dur] = LINES[k]; this.talking = this.G.time.t + dur; this.G.events.emit('mission:radio', { who, text, dur, line: k, at: at || this.place(who) }); }
+  line(k, at) { if (this.oldNews(k)) return; const [who, text, dur] = LINES[k]; this.talking = this.G.time.t + dur; this.G.events.emit('mission:radio', { who, text, dur, line: k, at: at || this.place(who) }); }
   get busy() { return this.G.time.t < (this.until || 0); }
   once(k, wait = 0) { if (this.told[k]) return false; this.told[k] = 1; wait ? this.later(wait, () => this.line(k)) : this.line(k); return true; }
   // one after another. Numbers are silences. Returns when it will be over

@@ -9,7 +9,7 @@ export class BlackoutMission extends Mission {
     G.events.on('scout:call', e => this.help(e.pos)); // a Scout finished its call
     G.events.on('hesitate', () => { if (!this.told) { this.told = true; this.later(1.4, () => this.line('hesitate')); } });
   }
-  line(k) { const [who, text, dur] = LINES[k]; this.G.events.emit('mission:radio', { who, text, dur, line: k }); }
+  line(k) { if (this.oldNews(k)) return; const [who, text, dur] = LINES[k]; this.G.events.emit('mission:radio', { who, text, dur, line: k }); }
   // everything AXIOM has learned goes into the machines it sends: see axiom.js
   shape(o) { return this.G.axiom.shape(o); }
   help(pos) { if (this.stage < 1 || this.stage > 3 || (this.helpN = (this.helpN || 0) + 1) > 3) return; const P = this.G.player.pos; if (this.stage === 1) this.spawn(P.z > -20 ? 'help1' : 'help2'); else if (this.stage === 2) this.spawn('arc2'); else this.spawn('pla3'); this.line('called'); }

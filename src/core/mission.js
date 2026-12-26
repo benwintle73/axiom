@@ -14,6 +14,8 @@ export class Mission {
   left(...s) { return this.count(...s) + this.queue.length; }
   count(...s) { return this.G.enemies.list.filter(e => e.alive && !e.turned && (!s.length || s.includes(e.squad))).length; }
   say(who, text, dur = 4.2) { this.G.events.emit('mission:radio', { who, text, dur }); }
+  // back after dying: what was said on the way in is not said again. Warnings in the middle of a fight still are
+  oldNews(k) { const H = this.told0 ||= new Set(), id = this.stage + k, had = H.has(id); H.add(id); return had && this.tries > 0 && this.st < 14; }
   // a door is solid until it is mostly open. The level reads door.open (0 shut .. 1 open) to move the mesh
   setDoor(id, v) { const d = this.L.doors[id], P = this.G.physics, solid = v < .8; d.open = v; if (solid !== !!d.solid) { d.solid = solid; solid ? P.add(d) : P.remove(d); P.build(); } }
   obj(text, p, r) { this.target = p ? { p, r } : null; if (p && this.marks) this.marks = []; this.G.events.emit('mission:objective', { text, p, r }); }

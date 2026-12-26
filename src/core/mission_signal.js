@@ -13,7 +13,7 @@ export class SignalMission extends Mission {
     E.on('stalker:step', p => { if (p.last && p.snow && this.stage < 6) this.once(this.told.m_one ? 'm_ankle' : 'm_one', .9); }); E.on('signal:sit', () => { if (this.stage === 8) this.talkOver(); }); E.on('signal:out', () => { this.gone = true; G.one.set('off'); });
     E.on('weapon:fire', () => { if (this.stage === 8 && this.flags.wait) this.fired(); }); }
   // ---- shared words
-  line(k, at) { const [who, text, dur] = LINES[k]; this.G.events.emit('mission:radio', { who, text, dur, line: k, at }); }
+  line(k, at) { if (this.oldNews(k)) return; const [who, text, dur] = LINES[k]; this.G.events.emit('mission:radio', { who, text, dur, line: k, at }); }
   spk(k, id) { this.lit = id; this.G.events.emit('signal:speaker', { id, pos: this.L.speakers[id] }); this.line(k, this.L.speakers[id]); }
   once(k, wait = 0) { if (this.told[k]) return false; this.told[k] = 1; wait ? this.later(wait, () => this.line(k)) : this.line(k); return true; }
   // 'k' or ['k', speaker]
