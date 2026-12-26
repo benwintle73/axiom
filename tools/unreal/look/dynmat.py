@@ -8,7 +8,7 @@ def dtex(n, ch):
     if ch == 'normalMap': a.set_editor_property('compression_settings', C.TC_NORMALMAP); a.set_editor_property('srgb', False); a.set_editor_property('flip_green_channel', False)
     elif ch in ('roughnessMap', 'metalnessMap', 'aoMap'): a.set_editor_property('compression_settings', C.TC_MASKS); a.set_editor_property('srgb', False)
     elif ch in ('noise', 'grain', 'book'): a.set_editor_property('srgb', False); a.set_editor_property('compression_settings', C.TC_BC7 if ch != 'noise' else C.TC_VECTOR_DISPLACEMENTMAP); ch == 'book' and a.set_editor_property('mip_gen_settings', U.TextureMipGenSettings.TMGS_NO_MIPMAPS)
-[dtex(n, ch) for n, ch in DJ['tex'].items()]
+[dtex(n, ch) for n, ch in DJ['tex'].items()]; ORM0 = '/Game/Street/Tex/city_stone_o' if EA.does_asset_exist('/Game/Street/Tex/city_stone_o') else '/Game/Street/Tex/' + next(n for n, ch in S['tex'].items() if ch == 'roughnessMap')
 def dfresh(n): # the C++ side asks for these by name, so they are rebuilt in place
     p = f'{DP}/{n}'; m = EA.load_asset(p) if EA.does_asset_exist(p) else AT.create_asset(n, DP, U.Material, U.MaterialFactoryNew()); ME.delete_all_material_expressions(m); return m
 CO = lambda m, e, o, p: ME.connect_material_property(e, o, p) or print('NOCONNECT', m.get_name(), o, p)
@@ -21,7 +21,7 @@ else if(Kind>.5){ float3 a=Texture2DSample(GM,GMSampler,u*3.3).rgb-.5, b=Texture
 Ro=clamp(lerp(1,Orm.g,HasOrm)*Rough+gr,.05,1); Me=Metal*lerp(1,Orm.b,HasOrm); Ao=lerp(1,Orm.r,HasOrm); Nn=normalize(float3(N.xy*NK+float2(g.x,-g.y),N.z)); return max(c,0);'''
 def body(name, kind):
     m = dfresh(name); m.set_editor_property('used_with_nanite', True); m.set_editor_property('used_with_instanced_static_meshes', True); m.set_editor_property('used_with_skeletal_mesh', True); uv0 = UV(m, 0); uv = custom(m, 'return float2(uv.x,lerp(uv.y,1-uv.y,FlipV));', dict(uv=(uv0, ''), FlipV=(scalar(m, 'FlipV', 0, 50), '')), F2, x=-1250)
-    base = dtexp(m, 'Base', BASE_W, ST.SAMPLERTYPE_COLOR, uv, -600); orm = dtexp(m, 'Orm', '/Game/Street/Tex/city_stone_o', ST.SAMPLERTYPE_MASKS, uv, 100); nrm = dtexp(m, 'Normal', '/Engine/EngineMaterials/FlatNormal', ST.SAMPLERTYPE_NORMAL, uv, 600); emi = dtexp(m, 'Glow', BASE_W, ST.SAMPLERTYPE_COLOR, uv, 900); vc = node(m, U.MaterialExpressionVertexColor, -1100, 1200)
+    base = dtexp(m, 'Base', BASE_W, ST.SAMPLERTYPE_COLOR, uv, -600); orm = dtexp(m, 'Orm', ORM0, ST.SAMPLERTYPE_MASKS, uv, 100); nrm = dtexp(m, 'Normal', '/Engine/EngineMaterials/FlatNormal', ST.SAMPLERTYPE_NORMAL, uv, 600); emi = dtexp(m, 'Glow', BASE_W, ST.SAMPLERTYPE_COLOR, uv, 900); vc = node(m, U.MaterialExpressionVertexColor, -1100, 1200)
     ps = {k: (scalar(m, k, v, 1400 + 70 * i), '') for i, (k, v) in enumerate(dict(Rough=1, Metal=0, HasOrm=0, HasVC=0, NK=1, Kind=0).items())}
     s = custom(m, GRAIN, dict(uv=(uv, ''), Base=(base, 'RGB'), Tint=(vec(m, 'Color', (1, 1, 1, 1), -900), ''), VC=(vc, ''), Orm=(orm, 'RGB'), N=(nrm, 'RGB'), GL=(tobj(m, 'grain_leather'), ''), GC=(tobj(m, 'grain_cloth'), ''), GM=(tobj(m, 'grain_metal'), ''), **ps), more=(('Ro', F1), ('Me', F1), ('Ao', F1), ('Nn', F3)))
     CO(m, s, 'return', MP.MP_BASE_COLOR); CO(m, s, 'Ro', MP.MP_ROUGHNESS); CO(m, s, 'Me', MP.MP_METALLIC); CO(m, s, 'Nn', MP.MP_NORMAL); CO(m, s, 'Ao', MP.MP_AMBIENT_OCCLUSION)

@@ -1,8 +1,9 @@
 // Everything that moves in the chapter, one mesh per name the live link uses. Machines are cut into their rigid parts, one per bone; hands keep their skin weights.
-import fs from 'fs'; const D = process.env.UE_DIR || '/tmp/claude-0/s/231039325608/scratchpad/unreal/', O = D + 'dyn/'; fs.rmSync(O, { recursive: true, force: true }); fs.mkdirSync(O, { recursive: true });
+// CHAPTER as for export.mjs. People, cables and sleeves (joints) are written with their weights, one file per level of detail; steam, snow and dust as their seeds: prep_dyn.py makes cards of them
+import fs from 'fs'; import { CH, D } from './where.mjs'; const O = D + 'dyn/'; fs.rmSync(O, { recursive: true, force: true }); fs.mkdirSync(O, { recursive: true });
 export default async ({ ev }) => {
-  const info = await ev(async () => {
-    const { catalog } = await import('/src/unreal/catalog.js'), G = __G; G.test.start(1); G.test.step(.3); const C = catalog(G), L = [], blobs = window.__blobs = []; let off = 0;
+  const info = await ev(async CH => {
+    const { catalog } = await import('/src/unreal/catalog.js'), G = __G; if (G.chapter !== CH) throw new Error(`the page has chapter ${G.chapter}, CHAPTER says ${CH}`); G.test.start(CH === 1 ? 1 : 0); G.test.step(.3); const C = catalog(G), L = [], blobs = window.__blobs = []; let off = 0;
     const put = a => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); blobs.push(u); const r = [off, a.length]; off += u.length; return r; }, url = t => t?.image?.src || t?.image?.currentSrc || '';
     const raw = t => t?.image?.data && t.image.width ? { px: put(new Uint8Array(t.image.data)), w: t.image.width, h: t.image.height } : null, mat = m => ({ name: m.name, type: m.type, color: m.color?.toArray(), emissive: m.emissive?.toArray(), ei: m.emissiveIntensity, rough: m.roughness, metal: m.metalness, opacity: m.opacity, transparent: m.transparent, additive: m.blending === 2, alphaTest: m.alphaTest, side: m.side, vc: !!m.vertexColors, clearcoat: m.clearcoat, normalScale: m.normalScale?.toArray(), flipY: m.map?.flipY, rawMap: raw(m.map), rawNrm: raw(m.normalMap), tex: Object.fromEntries(['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'].filter(k => m[k]).map(k => [k, url(m[k]).replace(/.*\/assets\//, '').replace(/\?.*/, '')])) });
     const full = (a, n) => { const f = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) for (let j = 0; j < n; j++) f[i * n + j] = j < a.itemSize ? a.getComponent(i, j) : 1; return f; };
@@ -13,9 +14,11 @@ export default async ({ ev }) => {
     const seen = new Set(), once = (k, f) => { if (!seen.has(k)) { seen.add(k); f(); } };
     for (const e of [...C.movers, ...C.insts]) once(e.key, () => emit(e.key, e.o.geometry, [].concat(e.o.material)[0], { lens: !!e.lens }));
     for (const e of C.skins) once(e.key, () => { const si = e.o.geometry.attributes.skinIndex; for (let b = 0; b < e.body.n; b++) emit(`${e.key}_b${b}`, e.o.geometry, e.mat, { bone: b }, v => si.getX(v) === b); });
+    for (const e of C.joints) e.lods.forEach((g, l) => { const a = g.attributes, W = full(a.skinWeight, 4); for (let i = 0; i < W.length; i += 4) { const s = W[i] + W[i + 1] + W[i + 2] + W[i + 3] || 1; for (let k = 0; k < 4; k++) W[i + k] /= s; } emit(`${e.key}_l${l}`, g, e.mat, { joints: e.n, skin: put(new Uint8Array(full(a.skinIndex, 4))), weight: put(W) }); });
+    const cards = {}; if (CH === 0) for (const [n, k, w] of [['steam', 'aS', 4], ['snow', 'aS', 4], ['motes', 'position', 3], ['motes', 'sd', 4]]) { const o = G.scene.getObjectByName(n), a = o.geometry.attributes[k]; (cards[n] ||= {})[k] = put(full(a, w)); if (n === 'steam') cards[n].gaps = o.material.uniforms.mcG.value.map(v => v.toArray()); }
     const h = C.hands[0].o, a = h.geometry.attributes; emit('hand', h.geometry, h.material, { skin: put(new Uint8Array(full(a.skinIndex, 4))), weight: put(full(a.skinWeight, 4)) });
-    const noise = raw(G.weapons.fx.U.uN.value); return { noise, bytes: off, list: L, spots: G.weapons.fx.air.spots.map(v => v.toArray()), bones: Object.fromEntries(C.skins.map(e => [e.kind, e.body.rig.names])) };
-  });
+    const noise = raw(G.weapons.fx.U.uN.value); return { noise, bytes: off, list: L, spots: (G.weapons.fx.air.spots || []).map(v => v.toArray()), ...(CH === 0 ? { cards } : {}), bones: Object.fromEntries(C.skins.map(e => [e.kind, e.body.rig.names])) };
+  }, CH);
   const buf = Buffer.alloc(info.bytes); let at = 0; for (;;) { const s = await ev(k => { let r = ''; const B = __blobs.splice(0, 24); if (!B.length) return null; const n = B.reduce((a, b) => a + b.length, 0), u = new Uint8Array(n); let o = 0; for (const b of B) { u.set(b, o); o += b.length; } for (let i = 0; i < n; i += 32768) r += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(r); }, 0); if (s === null) break; const b = Buffer.from(s, 'base64'); b.copy(buf, at); at += b.length; }
   fs.writeFileSync(O + 'dyn.bin', buf); fs.writeFileSync(O + 'dyn.json', JSON.stringify(info)); console.log('DYN', info.list.length, 'meshes', at, info.bytes, 'fires', info.spots.length);
 };

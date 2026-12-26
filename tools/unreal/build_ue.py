@@ -2,7 +2,7 @@
 glTF metres (x, y up, z) -> Unreal centimetres (x, z, y): the same rule the importer uses, so lamps and pieces agree. Checked first on one piece (see check_axes)."""
 import unreal as U, json, os, math
 PACK = os.environ.get('PACK', '/work/pack'); S = json.load(open(PACK + '/scene.json')); AT = U.AssetToolsHelpers.get_asset_tools(); EA = U.EditorAssetLibrary; ME = U.MaterialEditingLibrary; ACT = U.get_editor_subsystem(U.EditorActorSubsystem); LV = U.get_editor_subsystem(U.LevelEditorSubsystem)
-P = lambda x, y, z: U.Vector(x * 100, z * 100, y * 100)
+P = lambda x, y, z: U.Vector(x * 100, z * 100, y * 100); CH = S.get('chapter', 1); MAP = '/Game/Street/Avenue' if CH == 1 else '/Game/Street/Hospital'
 def imp(files, dest, **o):
     ts = []
     for f in files:
@@ -59,7 +59,7 @@ for q in S['mats']:
         if q['name'].startswith(k): V('Wet', w)
     ME.update_material_instance(i)
 # ---- pieces
-LV.new_level('/Game/Street/Avenue'); imp([f"{PACK}/mesh/{p['file']}.glb" for p in S['pieces']], '/Game/Street/Mesh')
+LV.new_level(MAP); imp([f"{PACK}/mesh/{p['file']}.glb" for p in S['pieces']], '/Game/Street/Mesh')
 found = {}; [found.setdefault(a.asset_name.__str__(), a) for a in U.AssetRegistryHelpers.get_asset_registry().get_assets_by_path('/Game/Street/Mesh', recursive=True) if str(a.asset_class_path.asset_name) == 'StaticMesh']
 def check_axes(sm, p):
     b = sm.get_bounding_box(); want = [p['min'][0] * 100, p['min'][2] * 100, p['min'][1] * 100]; got = [b.min.x, b.min.y, b.min.z]; bad = max(abs(a - c) for a, c in zip(want, got)); print('AXES', p['file'], 'want', want, 'got', got, 'OK' if bad < 5 else 'WRONG'); return bad < 5
@@ -73,17 +73,20 @@ for p in S['pieces']:
 # ---- lamps: candela in the game, candela here
 def col(h): return U.Color(int(h[5:7], 16), int(h[3:5], 16), int(h[1:3], 16), 255)
 TY = {'moon': (0, 21), 'fire': (60, 88), 'screen': (120, 78), 'search': (9000, 5.2), 'strip': (26, 74), 'work': (95, 50), 'shaft': (260, 17), 'glow': (6, 89), 'wall': (34, 80), 'flood': (420, 58)}
-for l in S['lights']:
+for l in S['lights'] if CH == 1 else ():
     a, t = P(*l['p']), P(*l['t']); rot = U.MathLibrary.find_look_at_rotation(a, t); I, o = TY[l['type']]; I = l.get('I', I); o = l.get('o', o)
     if l['type'] == 'moon': A = ACT.spawn_actor_from_class(U.DirectionalLight, a, rot); c = A.light_component; c.set_intensity(3.2); c.set_editor_property('light_source_angle', .6)
     elif l['type'] == 'fire': A = ACT.spawn_actor_from_class(U.PointLight, a, rot); c = A.point_light_component; c.set_editor_property('intensity_units', U.LightUnits.CANDELAS); c.set_intensity(I * 4); c.set_attenuation_radius(l.get('r', 24) * 100); c.set_source_radius(40)
     else: A = ACT.spawn_actor_from_class(U.SpotLight, a, rot); c = A.spot_light_component; c.set_editor_property('intensity_units', U.LightUnits.CANDELAS); c.set_intensity(I * 4); c.set_outer_cone_angle(min(o, 80)); c.set_inner_cone_angle(l.get('i', o * .6)); c.set_attenuation_radius(l.get('r', 30) * 100); c.set_source_radius(20)
     c.set_mobility(U.ComponentMobility.MOVABLE); c.set_light_color(U.LinearColor(*[(int(l['color'][i:i + 2], 16) / 255) ** 2.2 for i in (1, 3, 5)])); c.set_editor_property('volumetric_scattering_intensity', 2.0); A.set_actor_label('L_' + l['id'])
+for l in S['lights'] if CH != 1 else (): # the other chapters send every number of a lamp (lights.mjs), so nothing is looked up here
+    a = P(*l['p']); A = ACT.spawn_actor_from_class(U.SpotLight, a, U.MathLibrary.find_look_at_rotation(a, a + P(*l['dir']))); c = A.spot_light_component; deg = lambda k: math.degrees(math.acos(max(-1, min(1, l[k])))); c.set_editor_property('intensity_units', U.LightUnits.CANDELAS); c.set_intensity(l['I'] * 4); c.set_outer_cone_angle(min(deg('cosO'), 80)); c.set_inner_cone_angle(min(deg('cosI'), 79)); c.set_attenuation_radius(l['range'] * 100); c.set_source_radius(max(l['rad'] * 100, 3))
+    c.set_mobility(U.ComponentMobility.MOVABLE); c.set_light_color(U.LinearColor(*l['color'])); c.set_editor_property('volumetric_scattering_intensity', l['vol']); A.set_actor_label('L_' + l['id'])
 sky = ACT.spawn_actor_from_class(U.SkyLight, U.Vector(0, 0, 3000)); sky.light_component.set_mobility(U.ComponentMobility.MOVABLE); sky.light_component.set_editor_property('real_time_capture', True); sky.light_component.set_intensity(.6); ACT.spawn_actor_from_class(U.SkyAtmosphere, U.Vector(0, 0, 0))
 fog = ACT.spawn_actor_from_class(U.ExponentialHeightFog, U.Vector(0, 0, 0)); f = fog.component; f.set_fog_density(.035); f.set_fog_height_falloff(.06); f.set_volumetric_fog(True); f.set_editor_property('volumetric_fog_scattering_distribution', .55); f.set_editor_property('volumetric_fog_distance', 12000)
 pp = ACT.spawn_actor_from_class(U.PostProcessVolume, U.Vector(0, 0, 0)); pp.set_editor_property('unbound', True); s = pp.get_editor_property('settings')
 for k, v in dict(dynamic_global_illumination_method=U.DynamicGlobalIlluminationMethod.LUMEN, reflection_method=U.ReflectionMethod.LUMEN, auto_exposure_method=U.AutoExposureMethod.AEM_MANUAL, auto_exposure_bias=9.0, bloom_intensity=.55, vignette_intensity=.35, lumen_scene_lighting_quality=2.0, lumen_final_gather_quality=2.0, lumen_reflection_quality=2.0).items(): s.set_editor_property('override_' + k, True); s.set_editor_property(k, v)
 pp.set_editor_property('settings', s)
-for n, e, y, pit, fov in (('avenue', (0, 1.7, 16), 0, 2, 78), ('lobby', (4.6, 1.7, 39.6), 60, 0, 78), ('gate', (3, 1.7, -20), 5, 6, 70), ('kerb', (-8, .8, 14), -28, 4, 60)): # yaw as in the game: 0 looks down -z, positive turns left
+for n, e, y, pit, fov in (('avenue', (0, 1.7, 16), 0, 2, 78), ('lobby', (4.6, 1.7, 39.6), 60, 0, 78), ('gate', (3, 1.7, -20), 5, 6, 70), ('kerb', (-8, .8, 14), -28, 4, 60)) if CH == 1 else (): # yaw as in the game: 0 looks down -z, positive turns left
     d = math.radians(y); tgt = P(e[0] - math.sin(d) * 10, e[1] + math.tan(math.radians(pit)) * 10, e[2] - math.cos(d) * 10); C_ = ACT.spawn_actor_from_class(U.CineCameraActor, P(*e), U.MathLibrary.find_look_at_rotation(P(*e), tgt)); C_.set_actor_label('CAM_' + n); C_.camera_component.set_editor_property('current_focal_length', 36 / (2 * math.tan(math.radians(fov * 1.35) / 2))); C_.camera_component.set_editor_property('current_aperture', 8.0)
 LV.save_current_level(); EA.save_directory('/Game/Street', only_if_is_dirty=False); print('BUILD DONE', len(S['pieces']))
