@@ -89,7 +89,7 @@ export class Player {
     this.eyePos.x += cs * Math.sin(st) * 0.014 * this.bob; this.eyePos.z += -sn * Math.sin(st) * 0.014 * this.bob;
     camera.position.copy(this.eyePos); camera.rotation.order = 'YXZ';
     camera.rotation.set(THREE.MathUtils.clamp(this.pitch + this.recoil.x, -1.54, 1.54) + this.kick.x + this.land * 0.05 + T * 0.05 * Math.sin(q * 1.3), this.yaw + this.recoil.y + this.kick.y + T * 0.045 * Math.sin(q * 1.7 + 2), this.roll + this.kick.z + T * 0.05 * Math.sin(q * 1.1 + 4) + Math.sin(st) * 0.0028 * this.bob + de * 0.75);
-    const base = this.G.settings.fov, zoom = 1 - this.ads * (1 - 0.78 * this.adsFov); // adsFov<1 = more zoom
+    const base = this.G.settings.fov * (this.lens || 1), zoom = 1 - this.ads * (1 - 0.78 * this.adsFov); // adsFov<1 = more zoom
     const f = base * zoom + (this.sprinting ? 3.5 : down ? 6 : 0) * (1 - this.ads); this.fov = this.ads > 0.01 ? f : damp(this.fov, f, 9, dt || 1); if (Math.abs(camera.fov - this.fov) > 0.01) { camera.fov = this.fov; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld(); this.forward.set(0, 0, -1).applyQuaternion(camera.quaternion);
   }

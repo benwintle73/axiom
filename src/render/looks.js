@@ -71,6 +71,8 @@ LOOKS.limes = LOOKS.crag = look({ out: 1 });
 LOOKS.blank = LIT.blank = look({ amb: [.036, .039, .045], sky: [0, 0, 0], gloss: .16, fog: [.0014, .0014, .2, 1.4], room: [.030, .033, .040], vol: .9, exp: 1.34, rim: [.80, .84, .92], fill: [.44, .47, .54] });
 LOOKS.way = LIT.way = look({ amb: [.046, .052, .062], gloss: .5, fog: [.0026, .0026, .2, 1.35], room: [.040, .045, .056], vol: 1, exp: 1.42, rim: [.72, .78, .90], fill: [.38, .42, .52] });
 LOOKS.roll = LIT.roll = LOOKS.works = LIT.works = look({ amb: [.056, .052, .048], sky: [.10, .10, .10], gloss: .2, fog: [.0018, .0018, .3, 1.35], room: [.046, .040, .032], vol: .9, exp: 1.40, rim: [.92, .78, .58], fill: [.44, .42, .40] });
+LOOKS.elms = look({ out: 1 }); LOOKS.ferrers = look({ amb: [.030, .034, .044], gloss: .7, fog: [.0022, .0022, .2, 1.35], room: [.016, .019, .027], vol: 1.2, exp: 1.86, rim: [.44, .46, .54], fill: [.22, .25, .32] }); LIT.ferrers = look({ amb: [.066, .060, .050], sky: [.12, .10, .08], gloss: .75, fog: [.0018, .0018, .2, 1.35], room: [.070, .058, .040], vol: 1, exp: 1.22, rim: [1.0, .80, .54], fill: [.48, .45, .40] });
+LOOKS.seventh = look({ amb: [.034, .036, .044], gloss: .2, fog: [.0016, .0016, .3, 1.35], room: [.020, .022, .030], vol: 1, exp: 1.84, rim: [.46, .48, .56], fill: [.23, .25, .32] }); LIT.seventh = look({ amb: [.058, .052, .044], sky: [.11, .09, .07], gloss: .24, fog: [.0016, .0016, .3, 1.35], room: [.052, .042, .029], vol: 1, exp: 1.36, rim: [.98, .74, .48], fill: [.42, .39, .35] });
 LOOKS.konbini = LIT.konbini = look({ amb: [.090, .096, .104], sky: [.12, .13, .14], gloss: .55, fog: [.0016, .0016, .2, 1.35], room: [.120, .128, .138], vol: .5, exp: 1.02, rim: [.90, .94, 1], fill: [.62, .65, .70] });
 LOOKS.lobby = look({ amb: [.026, .031, .042], gloss: .75, fog: [.0040, .0046, .3, 1.35], room: [.014, .018, .027], vol: 1.4, exp: 1.92, rim: [.36, .42, .54], fill: [.20, .24, .32] }); LIT.lobby = look({ amb: [.058, .062, .070], sky: [.10, .10, .11], gloss: .8, fog: [.0026, .0026, .2, 1.35], room: [.052, .056, .066], vol: 1, exp: 1.24, rim: [.84, .86, .94], fill: [.48, .50, .56] });
 LOOKS.oba = LIT.oba = look({ amb: [.046, .042, .040], sky: [.08, .085, .10], gloss: .10, fog: [.0024, .0024, .3, 1.4], room: [.034, .026, .018], vol: 1.2, exp: 1.58, rim: [.90, .60, .34], fill: [.32, .30, .29] });
@@ -91,6 +93,7 @@ SKIES.white = { z: [.1, .1, .1], h: [.1, .1, .1], g: [0, 0, 0], r: [0, 0, 0], da
 SKIES.ridge = SKIES.porch = { z: [.1, .1, .1], h: [.1, .1, .1], g: [0, 0, 0], r: [0, 0, 0], dark: [0, 0, 0], lit: [0, 0, 0], k: [3, 20] };
 SKIES.lanes = SKIES.konbini = SKIES.kappa = SKIES.bridge = SKIES.square = SKIES.lobby = SKIES.mast = SKIES.green = SKIES.oba = { z: [.1, .1, .1], h: [.1, .1, .1], g: [0, 0, 0], r: [0, 0, 0], dark: [0, 0, 0], lit: [0, 0, 0], k: [3, 20] };
 SKIES.limes = SKIES.crag = SKIES.roll = SKIES.works = { z: [.1, .1, .1], h: [.1, .1, .1], g: [0, 0, 0], r: [0, 0, 0], dark: [0, 0, 0], lit: [0, 0, 0], k: [3, 20] };
+SKIES.elms = SKIES.ferrers = SKIES.seventh = SKIES.limes;
 SKIES.boat = SKIES.beach = SKIES.hold = SKIES.ridge;
 export const LOWFOG = -8; // chapter 2, roof: the fog layer lies on the streets eight metres below
 // a little standing water where a pipe has broken: x, z, radius, amount

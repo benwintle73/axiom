@@ -1,0 +1,3 @@
+// node tools/dev/pw_dump.mjs out.json : the measures of chapter 14 for tools/blender/pw_*.py
+import fs from 'fs'; import * as Q from '../../src/level/perfect/layout.js'; const L = Q.layout, pick = {}; for (const [k, v] of Object.entries(Q)) if (k !== 'layout' && typeof v !== 'function') try { JSON.stringify(v); pick[k] = v; } catch { /* not data */ }
+fs.writeFileSync(process.argv[2], JSON.stringify({ ...pick, boxes: L.boxes, doors: L.doors, lights: L.lights, windows: [], land: {}, grid: { x0: -50, z0: -70, nx: 40, nz: 40, st: 5, h: new Array(1600).fill(0) } })); console.log(L.boxes.length, 'boxes', L.lights.length, 'lights');

@@ -11,7 +11,7 @@ export class Axiom {
   }
   level(id) { return this.mind.level(id); }
   // o: a spawn order. mods are read by the enemies module: shield/plate/spread/sweep/flush/keep, each 0..3
-  shape(o) { const m = {}; if (this.G.chapter === 8 || this.G.chapter === 13) return { ...o, mods: m }; for (const k of ['shield', 'plate', 'spread', 'sweep', 'flush', 'keep', 'harden']) m[k] = this.mind.level(k); return { ...o, mods: m }; }
+  shape(o) { const m = {}; if (this.G.chapter === 8 || this.G.chapter > 12) return { ...o, mods: m }; for (const k of ['shield', 'plate', 'spread', 'sweep', 'flush', 'keep', 'harden']) m[k] = this.mind.level(k); return { ...o, mods: m }; }
   update(dt) { if (this.G.chapter === 8 || this.G.chapter > 10) return; const G = this.G, P = G.player, lat = P.vel.x * Math.cos(P.yaw) - P.vel.z * Math.sin(P.yaw); if (Math.abs(lat) > 2 && G.enemies.dir.known) this.mind.lean(Math.sign(lat) * dt * .25); this.mind.update(dt, { fighting: G.enemies.list.some(e => e.alive && e.pos.distanceToSquared(P.pos) < 1600) && G.mission.stage > 0, indoors: !!G.zone?.indoor || !!G.layout.dry?.some(q => P.pos.x > q.x0 && P.pos.x < q.x1 && P.pos.z > q.z0 && P.pos.z < q.z1), speed: P.speed }); }
   save() { try { localStorage[KEY] = JSON.stringify(this.mind.save()); } catch { } }
 }

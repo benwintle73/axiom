@@ -3,7 +3,7 @@ The words come from src/core/lines_*.js, so the screen and the ear always agree.
 usage: python speak.py DIR_WITH_THE_MODELS CHAPTER [line or speaker ...]      prints lines that last longer than the time they have on screen"""
 import sys, os, re, shutil, difflib, importlib, numpy as np, soundfile as sf, soxr
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT, CH = os.path.abspath(sys.argv[1]), int(sys.argv[2]); ONLY = sys.argv[3:]; SR = 22050
-sys.path.insert(0, HERE); FILE = {0: 'cold', 1: None, 2: 'fallen', 3: 'resistance', 4: 'country', 5: 'road', 6: 'foundry', 7: 'signal', 8: 'garden', 9: 'evolution', 10: 'winter', 11: 'uprising', 12: 'lastwar', 13: 'extinction'}[CH]
+sys.path.insert(0, HERE); FILE = {0: 'cold', 1: None, 2: 'fallen', 3: 'resistance', 4: 'country', 5: 'road', 6: 'foundry', 7: 'signal', 8: 'garden', 9: 'evolution', 10: 'winter', 11: 'uprising', 12: 'lastwar', 13: 'extinction', 14: 'perfect'}[CH]
 C = importlib.import_module('speech' if CH == 1 else f'speech{CH}_cast'); WHO = {k: v[0] for k, v in (C.LINES if CH == 1 else C.L).items()}
 src = open(f'{HERE}/../../src/core/{"story" if CH == 1 else "lines_" + FILE}.js').read()
 WHO = {k: 'echo' if CH == 1 and v == 'juno' else v for k, v in WHO.items()}
