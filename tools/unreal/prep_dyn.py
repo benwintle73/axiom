@@ -40,6 +40,7 @@ for n, c in J.get('cards', {}).items():
     pairs = [s4[:, i:i + 2] for i in range(0, 6 if n == 'motes' else 4, 2)]; C = np.ones((k * 4, 4)); C[:, 3] = s4[:, 6] if n == 'motes' else 1
     write(O + f'card_{n}.glb', 'card_' + n, V, np.tile([0, 0, 1.], (k * 4, 1)), U, C, T, more=pairs); cards[n] = {'n': k, **({'gaps': c['gaps']} if 'gaps' in c else {})}
 raw(J['noise'], 'fx_noise', 'noise')
+if CH != 1: Image.open(R + 'textures/city_noise.webp').convert('RGB').save(O + 'tex/city_noise.png'); files['city_noise'] = 'noise'  # what the game's own surfaces are worn with
 for n in ('leather', 'cloth', 'metal'): Image.open(R + f'hd/textures/grain_{n}.webp').convert('RGB').save(O + f'tex/grain_{n}.png'); files['grain_' + n] = 'grain'
 for n, d in (('flame', 'fire/flame.png'), ('smoke', 'fire/smoke.png')):
     f = os.path.dirname(D.rstrip('/')) + '/' + d

@@ -1,7 +1,7 @@
 """Keeps an offscreen editor open: runs /work/cmd.py whenever it changes (output in /work/cmd.out) and offers snap(names, settle) for stills."""
 import unreal as U, time, os, io, contextlib, traceback, math, json
 W, H = 1920, 1080; ACT = U.get_editor_subsystem(U.EditorActorSubsystem); LV = U.get_editor_subsystem(U.LevelEditorSubsystem); UE_ = U.get_editor_subsystem(U.UnrealEditorSubsystem); EA = U.EditorAssetLibrary; ME = U.MaterialEditingLibrary; AT = U.AssetToolsHelpers.get_asset_tools()
-S = json.load(open('/work/pack/scene.json')); LV.load_level('/Game/Street/Avenue'); Q = []; st = dict(m=0, t=0, task=None)
+S = json.load(open('/work/pack/scene.json')); MAP = '/Game/Street/Avenue' if S.get('chapter', 1) == 1 else '/Game/Street/Hospital'; LV.load_level(MAP); Q = []; st = dict(m=0, t=0, task=None)
 def cc(*c): [U.SystemLibrary.execute_console_command(UE_.get_editor_world(), k) for k in c]
 def P(x, y, z): return U.Vector(x * 100, z * 100, y * 100)
 def actors(p=''): return [a for a in ACT.get_all_level_actors() if a.get_actor_label().startswith(p)]
