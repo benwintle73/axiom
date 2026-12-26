@@ -18,10 +18,12 @@ export function catalog(G) {
   const skip = o => up(o, p => p === level || p.name === 'fixtures' || p.name === 'enemy' || p === G.camera);
   G.scene.traverse(o => { if (!o.isMesh || skip(o) || o.name === 'folk' || took.has(o)) return; const m = [].concat(o.material)[0]; if (o.isInstancedMesh) insts.push({ o, key: key('i_', o), data: o.geometry.attributes.aG || o.geometry.attributes.aL }); else if (!m.isShaderMaterial) movers.push({ o, key: key('w_', o), at: 'world' }); });
   G.viewScene.traverse(o => { if (!o.isMesh) return; const m = [].concat(o.material)[0]; if (o.isSkinnedMesh && o.name === 'folk') return joints.push(carried(G, o)); if (o.isSkinnedMesh) return hands.push({ o, right: hands.length === 1, key: 'hand' }); if (/_lens$/.test(o.name)) return movers.push({ o, key: key('v_', o), at: 'view', lens: true }); if (!m.isShaderMaterial) movers.push({ o, key: key('v_', o, hospital && cold.held(o)), at: 'view' }); });
-  return { movers, skins, insts, hands, joints, state: hospital ? cold.state(G) : G.chapter === 1 ? street() : [] };
+  return { movers, skins, insts, hands, joints, state: hospital ? cold.state(G) : G.chapter === 1 ? street() : G.chapter === 2 ? flood(G) : [] };
 }
 // the wind, the clock that cables and awnings swing by, and the block that has lost its power: the numbers level/materials.js hands to its shaders (look/kit.py: numbers)
 const street = () => [['time', 1, () => [clock.value % 3600]], ['gust', 4, () => gust.value.toArray()], ['outBox', 4, () => outage.box.value.toArray()], ['outCut', 1, () => [outage.cut.value]]];
+// chapter 2: the same wind, and how far it has carried the petals so far
+const flood = G => [['gust', 4, () => gust.value.toArray()], ['gone', 4, () => { const g = G.wind?.gone; return g ? [g.x, g.y, g.z, 0] : [0, 0, 0, 0]; }]];
 // somebody carried is drawn with the gun: the finest of their own meshes, before the camera
 function carried(G, o) { const id = Object.keys(G.folk.all).find(k => G.folk.all[k].b.view === o); return { o, view: true, key: 'folk_' + clean(id), n: o.skeleton.bones.length, lods: [o.geometry], mat: o.material, lod: () => up(o, p => !p.visible) ? -1 : 0, root: t => t.copy(o.matrixWorld), joint: (j, t) => t.fromArray(o.skeleton.boneMatrices, j * 16) }; }
 // people: one skinned mesh per level of detail, all on the same bones, one of them shown

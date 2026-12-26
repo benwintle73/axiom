@@ -113,6 +113,7 @@ class LVS:
 ACT, LV = ACTS(), LVS()
 # ---- the world the scripts expect: the /work folder of the machine, and what chapter 1 left there
 W = TMP + '/work/'; os.makedirs(W + 'pack/dyn/tex', exist_ok=True); os.makedirs(W + 'scan2', exist_ok=True); [open(W + f'pack/dyn/tex/{f}.png', 'wb').write(b'x') for f in ('fx_flame', 'fx_smoke')]
+open(W + 'small.json', 'w').write(open(HERE + '/small.json').read())
 if not os.path.exists(W + 'pack2'): os.symlink(PACK2.rstrip('/'), W + 'pack2')
 names = subprocess.run([sys.executable, HERE + '/ch2.py', 'names'], capture_output=True, text=True, check=True).stdout.split(); [open(W + f'scan2/{n}_{k}.jpg', 'wb').write(b'x') for n in names for k in ('diff', 'nor', 'arm')]; json.dump({n: [.2, .2, .2] for n in names}, open(W + 'scan2/means.json', 'w')); os.path.exists(W + 'proj') and subprocess.run(['rm', '-r', W + 'proj'])
 os.environ.update(PACK2=W + 'pack2/', SCAN2=W + 'scan2/', REPO=REPO); views = []
