@@ -26,7 +26,7 @@ def noise(P, f=1., seed=0, oct=1):  # value noise, about 0..1, middle .5
     return r / tot
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, 'f8') - a) / (b - a), 0, 1))
 class Bag:
-    def __init__(s, seed=1): s.P = {}; s.rng = np.random.default_rng(seed); s.zone = 'out'; s.nv = 0; s.streaks = []; s.smooth = {}
+    def __init__(s, seed=1): s.P = {}; s.rng = np.random.default_rng(seed); s.zone = 'out'; s.nv = 0; s.streaks = []; s.runs = []; s.green = []; s.gaps = []; s.boxes = []  # runs: dark water marks on a roof (frame, a0, a1, top, length, strength); gaps: between tabs; boxes: what stands out past the browser game's collision box
     def r(s, a=0., b=1.): return a + (b - a) * s.rng.random()
     def add(s, mat, V, T, uv, var=None, h=.5, dmg=0., zone=None, dirt=0., wall=None):
         V = np.asarray(V, 'f8').reshape(-1, 3); T = np.asarray(T, 'i8').reshape(-1, 3); n = len(V); k = lambda x: np.broadcast_to(np.asarray(x, 'f8'), (n,)).copy()
@@ -148,15 +148,29 @@ def shingles(s, R, L, H, sagf, gone, side, n=None, ends=None, e0=.143):
         while a < hi - .02:  # the teeth of the upper layer
             w = rng.uniform(.095, .27); g = rng.uniform(.045, .15); p0, p1 = max(a, lo), min(a + w, hi); a += w + g
             if p1 - p0 < .035 or gone((p0 + p1) / 2, y0 + e * .5): continue
-            m = max(3, int(round((p1 - p0) / .061)) + 1); t = np.linspace(0, 1, m); ta, tb = rng.uniform(-.008, .014), rng.uniform(-.008, .014); rows = np.array([0., 0, .009, .05, .10, e * 1.02]); hh = np.array([.0005, .0072, .0074, .0052, .0032, -.0012]); age = rng.random(); curl = (rng.exponential(.0016) + (rng.uniform(.006, .016) if age > .965 else 0)); cc = rng.normal(0, .0016); lift = rng.normal(0, .0006); slip = -rng.uniform(.01, .05) if age < .006 else 0; tw = rng.normal(0, .0018)
+            m = max(3, int(round((p1 - p0) / .068)) + 1); t = np.linspace(0, 1, m); ta, tb = rng.uniform(-.008, .014), rng.uniform(-.008, .014); rows = np.array([0., 0, .009, .05, .10, e * 1.02]); hh = np.array([.0005, .0072, .0074, .0052, .0032, -.0012]); age = rng.random(); curl = (rng.exponential(.0016) + (rng.uniform(.006, .016) if age > .965 else 0)); cc = rng.normal(0, .0016); lift = rng.normal(0, .0006); slip = -rng.uniform(.01, .05) if age < .006 else 0; tw = rng.normal(0, .0018)
             X = p0 + (p1 - p0) * t[None] + (rows / e)[:, None] * (ta * (1 - t) - tb * t)[None]; f = np.exp(-rows / .035)[:, None]; Y = y0 + slip + rows[:, None] + (tw * (t - .5) * 2)[None] * f + rng.normal(0, .0008, (len(rows), m)) * (rows < .02)[:, None]; Z = hh[:, None] + f * (curl + cc * (t - .5) * 2 + curl * 1.2 * np.abs(t - .5) * 2 + lift)[None] * np.where(hh > .001, 1, .8)[:, None] + sagf(X.ravel(), Y.ravel()).reshape(X.shape)
             v = np.clip(rng.normal(.5, .24), 0, 1); uo = (s.r(0, 9), s.r(0, 9)); k = len(rows); i = (np.arange(k - 1)[:, None] * m + np.arange(m - 1)).ravel(); T = np.concatenate([np.c_[i, i + 1, i + m + 1], np.c_[i, i + m + 1, i + m]]); s.add('shingle', R(X.ravel(), Y.ravel(), Z.ravel()), T, np.c_[X.ravel() + uo[0], Y.ravel() + uo[1]], v, np.repeat([0, 0, .05, .4, .7, 1], m), max(0, rng.normal(0, .12)) + (curl > .006) * .3, zone='roof' + side)
+            s.gaps += [(R, p0 - .004, y0), (R, p1 + .004, y0)]
             for j, sg in ((0, -1), (m - 1, 1)):  # its sides, 4 mm thick
                 top = np.c_[X[1:, j], Y[1:, j], Z[1:, j]]; bot = top - (0, 0, .0052); V = np.r_[bot, top]; q = len(top); z = np.arange(q - 1); t_ = np.concatenate([np.c_[z, z + 1, z + q + 1], np.c_[z, z + q + 1, z + q]]); s.add('shingle', R(V[:, 0], V[:, 1], V[:, 2]), t_ if sg > 0 else t_[:, ::-1], V[:, 1:] + uo, v, .1, .2, zone='roof' + side)
     return e
-def moss(s, p, n, w, h, th):  # a pad of moss, w along the lap it grows in, h up the slope, th thick: an uneven outline and a lumpy top
-    X = unit(A(0, s.r(-.12, .12), 1.) - n * (A(0, 0, 1.) @ n)); Y = np.cross(n, X); Y = Y * np.sign(Y[1] or 1); k, m = int(np.clip(round(w / .0125), 4, 15)), int(np.clip(round(h / .0095), 3, 6)); x, y = np.meshgrid(np.linspace(-1, 1, k + 1), np.linspace(-1, 1, m + 1), indexing='ij'); q = np.stack([x.ravel() * w / 2, y.ravel() * h / 2, np.full(x.size, s.r(0, 99))], -1); q[:, :2] += s.rng.normal(0, .0014, (len(q), 2)); a = noise(q * (1, 1, 1), 45, 3, 2) - .5; f = noise(q, 110, 4) - .5
-    r = np.hypot(x, y * .9).ravel() + a * 1.1; z = th * (np.clip(1 - r ** 2, -.25, 1) * .8 + f * .55 * (r < 1)) - .001; z[(np.abs(x.ravel()) == 1) | (np.abs(y.ravel()) == 1)] = -.004; V = p + q[:, :1] * X + q[:, 1:2] * Y + z[:, None] * n; s.grid('moss', V.reshape(k + 1, m + 1, 3), q[:, :2] + (s.r(0, 3), s.r(0, 3)), flip=(np.cross(Y, X) @ n) < 0, h=np.clip(z / th, 0, 1) if th else .5, zone='moss')
+def moss(s, P, n, w, h, th):  # many small cushions at once. P (k,3) on the roof, n its normal; w along the lap, h up the slope, th thick (k,)
+    P = np.asarray(P, 'f8'); k = len(P); rng = s.rng; X = unit(np.cross(n, UP) if abs(n[1]) < .99 else A(0, 0, 1.)); Y = np.cross(n, X); Y = Y * np.sign(Y[1] or 1); t = np.arange(6) / 6 * 2 * np.pi + rng.uniform(0, 1, (k, 1)); V = []; H = []
+    for rad, up, hh in ((1., -.10, .0), (.66, .72, .6)): j = rng.normal(1, .17, (k, 6)) * rad; z = th[:, None] * (up + rng.normal(0, .13, (k, 6)) * (up > 0)) - (.003 if up < 0 else 0); V.append(P[:, None] + (np.cos(t) * j * w[:, None] / 2)[..., None] * X + (np.sin(t) * j * h[:, None] / 2)[..., None] * Y + z[..., None] * n); H.append(np.full((k, 6), hh))
+    V = np.concatenate(V + [(P + n * (th * rng.uniform(.8, 1.15, k))[:, None])[:, None]], 1); H = np.concatenate(H + [np.ones((k, 1))], 1); i = np.arange(6); i2 = (i + 1) % 6; T = np.concatenate([np.c_[i, i2, i2 + 6], np.c_[i, i2 + 6, i + 6], np.c_[i + 6, i2 + 6, np.full(6, 12)]]); T = T if np.cross(X, Y) @ n > 0 else T[:, ::-1]
+    q = V.reshape(-1, 3); return s.add('moss', q, (T[None] + np.arange(k)[:, None, None] * 13).reshape(-1, 3), np.c_[q @ X, q @ Y], np.repeat(rng.random(k), 13), H.ravel(), zone='moss')
+def mossfield(a, b, SL, seed, shade): M = len(a); return noise(np.c_[a * .5, b * .5, np.full(M, 7.)], 1, seed, 3) + .32 * noise(np.c_[a * 2.5, b * 2.5, b * 0], 1, seed + 1) - .42 * b / SL - shade
+def mossy(s, R, LR, SL, n, e, N, gone, sagf, seed=41, shade=0.):  # moss sits in the laps and between the tabs, in clumps of many small cushions, thick at the eave, thinner up the slope
+    rng = s.rng; kids = 7; M = max(60, N // kids * 9); c = rng.integers(0, n, M); a = rng.uniform(.05, LR - .05, M); b = c * e; G = [q for q in s.gaps if q[0] is R]
+    if G: g = np.array([q[1:] for q in G]); j = rng.integers(0, len(g), M * 2 // 5); a[:len(j)] = g[j, 0]; b[:len(j)] = g[j, 1] + rng.uniform(.01, .10, len(j))
+    f = mossfield(a, b, SL, seed, shade); s.green.append((R, LR, SL, seed, shade, 0.)); wash = np.zeros(M, bool)
+    for q in s.runs:
+        if q[0] is R: wash |= (a > q[1] - .03) & (a < q[2] + .03) & (b < q[3]) & (b > q[3] - q[4])  # what washes off zinc and lead keeps moss away
+    ok = np.argsort(-(f + rng.uniform(0, .20, M) - wash * .5))[:max(1, N // kids)]; cutf = f[ok].min(); s.green[-1] = s.green[-1][:5] + (float(np.percentile(f[ok], 12)),); big = 1 + 1.6 * np.clip(f[ok] - cutf, 0, .6); inl = ok >= M * 2 // 5
+    A0 = np.repeat(a[ok], kids); B0 = np.repeat(b[ok], kids); bg = np.repeat(big, kids); il = np.repeat(inl, kids); m = len(A0); along, across = rng.normal(0, .030, m) * bg, rng.normal(0, .0045, m); A_ = A0 + np.where(il, along, across * .7); B_ = B0 + np.where(il, across + .004 * bg * rng.random(m), along * .8)
+    w = np.clip(rng.lognormal(np.log(.022), .38, m) * bg, .008, .06); h = w * rng.uniform(.42, .75, m); w, h = np.where(il, w * 1.3, h * 1.05), np.where(il, h, w * 1.3); keep = np.array([.01 < y < SL - .05 and .02 < x < LR - .02 and not gone(x, y) for x, y in zip(A_, B_)]); A_, B_, w, h = A_[keep], B_[keep], w[keep], h[keep]
+    len(A_) and moss(s, R(A_, B_, .0045 + sagf(A_, B_)), R.n, w, h, np.minimum(w, h) * rng.uniform(.30, .55, len(A_)))
 # ---- weather: what rain, sun, shade and the flood did, from where a thing stands and which way it looks
 def weather(s, frames, south=A(-1, 0, 0), north=A(1, 0, 0), cover=None):
     """streaks: (wall name, a0, a1, top, length, strength). cover(P) -> 0..1, how sheltered a place is"""
@@ -170,7 +184,15 @@ def weather(s, frames, south=A(-1, 0, 0), north=A(1, 0, 0), cover=None):
             F = frames[wn]; q = V - F.o; aa, dd = q @ F.u, q @ F.n; on = (np.abs(dd) < .12) & (y < top + .01) & (y > top - ln) & (aa > a0 - .08) & (aa < a1 + .08)
             if on.any(): f = (1 - (top - y[on]) / ln) ** 1.3; e = np.minimum(1, np.minimum(aa[on] - a0 + .08, a1 + .08 - aa[on]) / .08); ends = np.exp(-np.minimum(np.abs(aa[on] - a0), np.abs(aa[on] - a1)) / .10); d[on] += st * f * e * (.35 + .65 * ends); a[on] += .25 * st * f * e
         r = zone == 2
-        if r.any(): nr = V[r] @ north > 0; g[r] = dmg[r] + .25 + (big[r] - .5) * .9 + .12 * ~nr; d[r] = .25 + (big[r] - .5) * .8 + (mid[r] - .5) * .5; w[r] = .35 + (mid[r] - .5) * .5; a[r] = np.where(nr, .50, .02) + (big[r] - .5) * 1.5 + (mid[r] - .5) * .8 + np.where(nr, .30, .16) * ss(7.2, 5.1, y[r])
+        if r.any(): nr = V[r] @ north > 0; g[r] = dmg[r] + .25 + (big[r] - .5) * .9 + .12 * ~nr; g[r] = g[r] if m in ('shingle', 'felt', 'moss') else dmg[r]; d[r] = (dirt[r] if m == 'flash' else 0) + .16 + (big[r] - .5) * .7 + (mid[r] - .5) * .4; w[r] = .35 + (mid[r] - .5) * .5; a[r] = np.where(nr, .50, .02) + (big[r] - .5) * 1.5 + (mid[r] - .5) * .8 + np.where(nr, .30, .16) * ss(7.2, 5.1, y[r])
+        if r.any() and m in ('shingle', 'felt'):
+            for R, LR_, SL_, seed, shade, cf in s.green:  # a green film where the cushions are, and round them
+                q = V - R.o; aa, bb, dd = q @ R.u, q @ R.v, q @ R.n; on = r & (np.abs(dd) < .06) & (aa > -.1) & (aa < LR_ + .1) & (bb > -.1) & (bb < SL_ + .1)
+                if on.any(): a[on] = .58 + (mossfield(aa[on], bb[on], SL_, seed, shade) - cf) * 2.1 + (mid[on] - .5) * .25
+        if r.any():
+            for R, a0, a1, top, ln, st in s.runs:
+                q = V - R.o; aa, bb, dd = q @ R.u, q @ R.v, q @ R.n; w_ = a1 - a0; on = r & (np.abs(dd) < .06) & (bb < top) & (bb > top - ln) & (aa > a0 - .12) & (aa < a1 + .12)
+                if on.any() and m in ('shingle', 'felt'): t = (top - bb[on]) / ln; wv = aa[on] + (noise(np.c_[bb[on] * 2.2, bb[on] * 0, bb[on] * 0 + a0], 1, 51) - .5) * .09; e = ss(a0 - .07, a0 + .03, wv) * ss(a1 + .07, a1 - .03, wv); n_ = noise(np.c_[wv * 21, bb[on] * .7, bb[on] * 0], 1, 52, 2); d[on] += st * e * (1 - t) ** .8 * (.35 + 1.1 * n_); a[on] -= .5 * e * (1 - t)
         i = zone == 1
         if i.any(): g[i] = dmg[i] + (big[i] - .5) * .2; d[i] = dirt[i] + .12 + .25 * (mid[i]) + .4 * ss(1.3, 1.0, y[i]); w[i] = .7 * ss(1.0, .5, y[i]); a[i] = .25 * ss(1.4, .9, y[i]) * big[i]
         i = zone == 4

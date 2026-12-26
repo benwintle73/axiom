@@ -20,11 +20,11 @@ def glb(path, objs):
     j = json.dumps(dict(asset=dict(version='2.0', generator='ue_home_out'), scene=0, scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=ms, materials=mats, accessors=acc, bufferViews=views, buffers=[dict(byteLength=size)])).encode(); j += b' ' * (-len(j) % 4)
     with open(path, 'wb') as h: h.write(struct.pack('<III', 0x46546C67, 2, 28 + len(j) + size) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', size, 0x4E4942)); [h.write(b) for b in buf]
     print(path, tot, 'triangles', round(os.path.getsize(path) / 1e6, 1), 'MB,', bad, 'empty triangles left out'); return tot
-TWO = ('cloth', 'sheer', 'screen', 'glass', 'plastic', 'flash', 'metal', 'paper', 'mud', 'leaf')
+TWO = ('cloth', 'sheer', 'screen', 'glass', 'plastic', 'flash', 'metal', 'paper', 'mud', 'leaf', 'glassedge', 'tarp')
 if __name__ == '__main__':
     n = sys.argv[1]; WK = os.environ.get('HOMES_WORK', '/tmp/homes/work/'); OUT = os.environ.get('HOMES_OUT', '/tmp/homes/out/'); sys.argv = sys.argv[:1]; H = importlib.import_module('ue_home_' + n[0].lower()); bpy.ops.wm.read_factory_settings(use_empty=True); R = recipe(H.OPT[n]); objs = []
     for m, o in meshes(pickle.load(open(WK + n + '.pkl', 'rb'))): o.data.materials.append(make(m, R.get(m) or dict(kind='model'))); objs.append((m, o))
     tris = glb(OUT + f'house_{n}.glb', objs)
     for i, (k, G) in enumerate(H.numbers(n).items()):
         for m, o in list(meshes(G)): o.data.materials.append(bpy.data.materials[m]); glb(OUT + f'house_{n}_no{k}.glb', [(m, o)]); i and bpy.data.objects.remove(o)
-    json.dump(dict(house=n, stands_for='sb_houses/' + n, triangles=tris, tide=TIDE, parts={m: dict(R.get(m) or dict(kind='model', maps='Poly Haven model ' + m[3:], uv='as in the model'), triangles=len(o.data.polygons), two_sided=m in TWO) for m, o in objs}, how=__import__('ue_home_mat').__doc__, vertices=__import__('ue_home_kit').__doc__), open(OUT + f'house_{n}.json', 'w'), indent=1); bpy.ops.wm.save_as_mainfile(filepath=WK + n + '.blend', compress=False)
+    json.dump(dict(house=n, stands_for='sb_houses/' + n, triangles=tris, tide=TIDE, params=params(H.OPT[n]), extra_collision=H.OPT[n].get('boxes') or json.load(open(WK + n + '_boxes.json')), parts={m: dict(R.get(m) or dict(kind='model', maps='Poly Haven model ' + m[3:], uv='as in the model'), triangles=len(o.data.polygons), two_sided=m in TWO) for m, o in objs}, how=__import__('ue_home_mat').__doc__, vertices=__import__('ue_home_kit').__doc__), open(OUT + f'house_{n}.json', 'w'), indent=1); bpy.ops.wm.save_as_mainfile(filepath=WK + n + '.blend', compress=False)
