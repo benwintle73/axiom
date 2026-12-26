@@ -11,8 +11,9 @@ export const CHAPTERS = {
   8: { name: 'The Garden', place: 'The valley', load: async () => ({ layout: (await import('./level/garden/layout.js')).layout, createLevel: (await import('./level/garden/level.js')).createLevel, Mission: (await import('./core/mission_garden.js')).GardenMission }) },
   9: { name: 'Evolution', place: 'Under the ice', load: async () => ({ layout: (await import('./level/evolution/layout.js')).layout, createLevel: (await import('./level/evolution/level.js')).createLevel, Mission: (await import('./core/mission_evolution.js')).EvolutionMission }) },
   10: { name: 'Winter', place: 'Carrow Hill', load: async () => ({ layout: (await import('./level/winter/layout.js')).layout, createLevel: (await import('./level/winter/level.js')).createLevel, Mission: (await import('./core/mission_winter.js')).WinterMission }) },
+  11: { name: 'Uprising', place: 'Tokyo', load: async () => ({ layout: (await import('./level/tokyo/layout.js')).layout, createLevel: (await import('./level/tokyo/level.js')).createLevel, Mission: (await import('./core/mission_uprising.js')).UprisingMission }) },
 };
-export const ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; // as they are played
+export const ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]; // as they are played
 export const rank = n => CHAPTERS[n].rank ?? n, after = r => ORDER.find(n => rank(n) > r), head = n => CHAPTERS[n].head || (n ? 'Chapter ' + n : 'Prologue');
 const KEY = 'axiom.done';
 export const progress = { any() { try { return localStorage[KEY] !== undefined; } catch { return false; } }, get() { try { return +localStorage[KEY] || 0; } catch { return 0; } }, done(n) { try { localStorage[KEY] = Math.max(rank(n), progress.get()); } catch { } } };

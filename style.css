@@ -103,7 +103,7 @@ body.binds section#pause{display:none}body.paused.binds section#binds{display:fl
 .tb.fire{--x:206;--y:146;--d:84}.tb.aim{--x:100;--y:202;--d:64}.tb.jump{--x:186;--y:50;--d:54}.tb.crouch{--x:250;--y:46;--d:54}.tb.reload{--x:170;--y:222;--d:54}.tb.swap{--x:38;--y:236;--d:54}.tb.dodge{--x:288;--y:116;--d:60}.tb.emp{--x:248;--y:212;--d:54}.tb.hack{--x:322;--y:188;--d:54}
 .tb.fire,.tb.aim,.tb.jump,.tb.crouch,.tb.reload,.tb.swap,.tb.dodge,.tb.emp,.tb.hack{width:calc(var(--d)*var(--k)*1px);height:calc(var(--d)*var(--k)*1px);right:calc(var(--r) + (var(--x) - var(--d)/2)*var(--k)*1px);bottom:calc(var(--b) + (var(--y) - var(--d)/2)*var(--k)*1px)}
 .stick.turn.on.run i{background:#ffc24dc0}.stick::before,.stick i{scale:var(--k)}.touch .set label[for=s-stick]{display:grid}@media(min-width:900px) and (min-height:600px){#touch{--k:1.36}}
-#touch.child :is(.fire,.aim,.reload,.swap,.emp,.dodge){display:none}#touch.child .hack{--x:206;--y:146;--d:78;opacity:1}#touch.child .hack svg{width:38px;height:38px}
+#touch.child :is(.fire,.aim,.reload,.swap,.emp,.dodge),#touch.unarmed :is(.fire,.aim,.reload,.swap,.emp,.hack){display:none}#touch.child .hack{--x:206;--y:146;--d:78;opacity:1}#touch.child .hack svg{width:38px;height:38px}
 .noarms .vit{display:none}
 .eye{position:absolute;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .25s;color:#dfeef2;--c:#dfeef2}
 .eye.on{opacity:1}

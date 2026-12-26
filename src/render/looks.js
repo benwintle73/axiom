@@ -61,6 +61,12 @@ LOOKS.white = look({ out: 1 });
 LOOKS.hotel = look({ amb: [.074, .084, .106], sky: [.17, .18, .20], gloss: .22, fog: [.0036, .0036, .3, 1.35], room: [.030, .036, .048], vol: 1.6, exp: 1.85, rim: [.42, .46, .58], fill: [.24, .27, .34] }); LIT.hotel = look({ amb: [.096, .092, .094], sky: [.19, .17, .14], gloss: .24, fog: [.0034, .0034, .3, 1.4], room: [.050, .042, .034], vol: 1.6, exp: 2.25, rim: [.88, .58, .32], fill: [.34, .31, .29] });
 LOOKS.wing = look({ amb: [.042, .048, .058], sky: [.10, .10, .11], gloss: .30, fog: [.0036, .0038, .3, 1.35], room: [.022, .026, .032], vol: 1.6, exp: 1.72, rim: [.44, .48, .56], fill: [.24, .27, .32] }); LIT.wing = look({ amb: [.050, .049, .044], sky: [.10, .09, .07], gloss: .34, fog: [.0030, .0030, .3, 1.4], room: [.034, .031, .022], vol: 1.3, exp: 1.54, rim: [.70, .58, .40], fill: [.32, .32, .30] });
 LOOKS.motor = LIT.motor = look({ amb: [.034, .042, .058], gloss: .15, fog: [.0028, .0028, .3, 1.35], room: [.018, .023, .034], vol: 1.2, exp: 1.80, rim: [.42, .44, .56], fill: [.22, .26, .35] });
+// chapter 11: a city in the rain, painted by render/garden.js; a shop that is always open, a lobby, a room with one lamp, and one with a hundred and forty handles
+LOOKS.lanes = LOOKS.kappa = LOOKS.bridge = LOOKS.square = LOOKS.mast = LOOKS.green = look({ out: 1 });
+LOOKS.konbini = LIT.konbini = look({ amb: [.090, .096, .104], sky: [.12, .13, .14], gloss: .55, fog: [.0016, .0016, .2, 1.35], room: [.120, .128, .138], vol: .5, exp: 1.02, rim: [.90, .94, 1], fill: [.62, .65, .70] });
+LOOKS.lobby = look({ amb: [.026, .031, .042], gloss: .75, fog: [.0040, .0046, .3, 1.35], room: [.014, .018, .027], vol: 1.4, exp: 1.92, rim: [.36, .42, .54], fill: [.20, .24, .32] }); LIT.lobby = look({ amb: [.058, .062, .070], sky: [.10, .10, .11], gloss: .8, fog: [.0026, .0026, .2, 1.35], room: [.052, .056, .066], vol: 1, exp: 1.24, rim: [.84, .86, .94], fill: [.48, .50, .56] });
+LOOKS.oba = LIT.oba = look({ amb: [.046, .042, .040], sky: [.08, .085, .10], gloss: .10, fog: [.0024, .0024, .3, 1.4], room: [.034, .026, .018], vol: 1.2, exp: 1.58, rim: [.90, .60, .34], fill: [.32, .30, .29] });
+LOOKS.under = look({ amb: [.026, .031, .036], gloss: .35, fog: [.0056, .0064, .3, 1.35], room: [.012, .017, .019], vol: 1.7, exp: 1.95, rim: [.34, .44, .46], fill: [.20, .25, .29] }); LIT.under = look({ amb: [.030, .040, .036], gloss: .40, fog: [.0052, .0058, .3, 1.35], room: [.014, .024, .019], vol: 1.6, exp: 1.80, rim: [.36, .58, .46], fill: [.21, .28, .27] });
 // The sky of each group. z zenith, h horizon, g glow low towards the fires, r rose above it, dark/lit smoke deck, k sharpness and height of the glow
 export const SKIES = {
   // chapter 2: z straight up, h fog at eye level away from the sun, g wide glow, r tight glow, dark/lit factors for thick and thin places, k width of the two glows
@@ -75,6 +81,7 @@ SKIES.flat = SKIES.stock = { z: [.014, .020, .032], h: [.040, .052, .070], g: [.
 SKIES.town = SKIES.rail = SKIES.lane = SKIES.pass = SKIES.coach = SKIES.home = { z: [.1, .1, .1], h: [.1, .1, .1], g: [0, 0, 0], r: [0, 0, 0], dark: [0, 0, 0], lit: [0, 0, 0], k: [3, 20] };
 SKIES.white = { z: [.1, .1, .1], h: [.1, .1, .1], g: [0, 0, 0], r: [0, 0, 0], dark: [0, 0, 0], lit: [0, 0, 0], k: [3, 20] };
 SKIES.ridge = SKIES.porch = { z: [.1, .1, .1], h: [.1, .1, .1], g: [0, 0, 0], r: [0, 0, 0], dark: [0, 0, 0], lit: [0, 0, 0], k: [3, 20] };
+SKIES.lanes = SKIES.konbini = SKIES.kappa = SKIES.bridge = SKIES.square = SKIES.lobby = SKIES.mast = SKIES.green = SKIES.oba = { z: [.1, .1, .1], h: [.1, .1, .1], g: [0, 0, 0], r: [0, 0, 0], dark: [0, 0, 0], lit: [0, 0, 0], k: [3, 20] };
 export const LOWFOG = -8; // chapter 2, roof: the fog layer lies on the streets eight metres below
 // a little standing water where a pipe has broken: x, z, radius, amount
 export const POOL = { metro: [-5.4, -182.4, 2.1, 1] };

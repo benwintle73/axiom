@@ -1,0 +1,5 @@
+// node tools/dev/tk_dump.mjs out.json : chapter 11 layout and the heights of its meadow, for tools/blender/tk_*.py
+import fs from 'fs'; import * as Q from '../../src/level/tokyo/layout.js'; import * as HH from '../../src/level/tokyo/height.js'; import { farland } from '../../src/level/tokyo/farland.js'; const L = Q.layout, pick = {}; for (const k of ['ROOFS', 'TRAIN8', 'HANDLE8', 'FISH', 'STARS', 'CAB', 'CAB2', 'RELAY', 'BRAKE', 'SHOP', 'CHUTE', 'LX', 'LZ', 'RAIL', 'ROWS', 'BATH', 'PORCH', 'PORCH2', 'SHRINE', 'VENDING', 'POLES', 'NEON', 'CARTWAY', 'TRAIN', 'LEVERS', 'KEY11']) pick[k] = Q[k];
+const x0 = 53, z0 = -62, nx = 189, nz = 269, st = .5;
+fs.writeFileSync(process.argv[2], JSON.stringify({ boxes: L.boxes, doors: L.doors, lights: L.lights, windows: [], ...pick, far: { x0: -145, z0: -290, nx: 99, nz: 119, st: 5, h: Array.from({ length: 99 * 119 }, (_, i) => +farland(-145 + i % 99 * 5, -290 + (i / 99 | 0) * 5).toFixed(2)) }, land: {}, grid: { x0, z0, nx, nz, st, h: Array.from({ length: nx * nz }, (_, i) => +HH.green(x0 + i % nx * st, z0 + (i / nx | 0) * st).toFixed(3)) } }));
+console.log(L.boxes.length, 'boxes', L.lights.length, 'lights');
