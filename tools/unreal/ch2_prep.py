@@ -38,12 +38,12 @@ for q in S['scenery']:
     for g in np.unique(tag):
         for c in np.unique(z[tag == g]):
             t = T[(tag == g) & (z == c)]; u, inv = np.unique(t, return_inverse=True); low = q['name'].startswith('below_')
-            P.setdefault((('below' if low else 'top' if q['zone'] == 'roof' and tags[g] == 'inside' else tags[g]), q['mat'], int(c) + 10), []).append((V[u], N[u], U[u], C[u], inv.reshape(-1, 3), None if ex is None else ex[u]))
+            P.setdefault((('below' if low else 'top' if q['zone'] == 'roof' and tags[g] == 'inside' else tags[g]), q['mat'], int(c) + 10, q['zone']), []).append((V[u], N[u], U[u], C[u], inv.reshape(-1, 3), None if ex is None else ex[u]))
 pieces = []; tot = 0
-for (f, m, c), L in sorted(P.items()):
+for (f, m, c, zn), L in sorted(P.items()):
     o = 0; TT = []
     for q in L: TT.append(q[4] + o); o += len(q[0])
-    V, N, U, C = (np.concatenate([q[i] for q in L]) for i in range(4)); T = np.concatenate(TT); ex = [np.concatenate([q[5] for q in L])[:, i:i + 2] for i in (0, 2)] if L[0][5] is not None else []; n = f'{f}_{m}__{c}'; write(O + f'mesh/{n}.glb', n, V, N, U, C, T, ex); pieces.append({'file': n, 'mat': m, 'fam': f, 'tris': len(T), 'min': V.min(0).round(2).tolist(), 'max': V.max(0).round(2).tolist()}); tot += len(T)
+    V, N, U, C = (np.concatenate([q[i] for q in L]) for i in range(4)); T = np.concatenate(TT); ex = [np.concatenate([q[5] for q in L])[:, i:i + 2] for i in (0, 2)] if L[0][5] is not None else []; n = f"{f}_{m}__{c}{'r' if zn == 'roof' else 't' if zn == 'tunnel' else ''}"; write(O + f'mesh/{n}.glb', n, V, N, U, C, T, ex); pieces.append({'file': n, 'mat': m, 'fam': f, 'zone': zn, 'tris': len(T), 'min': V.min(0).round(2).tolist(), 'max': V.max(0).round(2).tolist()}); tot += len(T)
 assert tot == total, (tot, total)
 # ---- textures
 files = {}
@@ -78,7 +78,34 @@ for b in S['layout']['boxes']: # nothing drifts about inside a car, a shed or a 
 def scatter(kind, n, lo, hi, s0, s1, w_=None):
     m = ok & (dist >= lo) & (dist < hi); p = (np.ones_like(dist) if w_ is None else w_) * m; idx = rng.choice(p.size, n, p=(p / p.sum()).ravel().astype('f8') / (p / p.sum()).ravel().astype('f8').sum()); [lit.append([kind, round(float(xx.flat[i] + rng.uniform(-.05, .05)), 3), round(float(zz.flat[i] + rng.uniform(-.05, .05)), 3), round(float(rng.uniform(0, 360)), 1), round(float(rng.uniform(s0, s1)), 3)]) for i in idx]
 for a in (('leaf', 5200, .02, .35, .7, 1.4), ('leaf', 1600, .3, 2.5, .7, 1.4, crown + .05), ('petal', 6000, .02, .5, .8, 1.3, crown * 3 + .3), ('petal', 5000, .4, 2.6, .8, 1.3, crown), ('twig', 900, .03, .5, .6, 1.5), ('twig', 260, .4, 2.5, .6, 1.5, crown + .05), ('bark', 420, .03, .6, .6, 1.4), ('bottle', 60, .05, .6, .9, 1.1), ('can', 46, .05, .6, .9, 1.1), ('carton', 34, .06, .8, .9, 1.1)): scatter(*a)
-json.dump({'level': W, 'low': -8, 'rect': [x0, z0, x1, z1], 'reach': 2.5, 'dry': S['layout']['dry'], 'litter': lit, 'sim': [320, 28]}, open(O + 'water/water.json', 'w'))
+# what floats, as one mesh per kind and 24 m: TEXCOORD_1 is the middle of the thing (x, z), TEXCOORD_2 its phase and how heavy it lies; the shader lets each ride the waves on its own
+def lathe(prof, k=9): # (radius, along) turned round x: a bottle, a can, a twig
+    a = np.arange(k) / k * 2 * math.pi; V = np.array([[l, r * math.cos(t), r * math.sin(t)] for r, l in prof for t in a]); T = [q for i in range(len(prof) - 1) for j in range(k) for q in ((i * k + j, i * k + (j + 1) % k, (i + 1) * k + j), (i * k + (j + 1) % k, (i + 1) * k + (j + 1) % k, (i + 1) * k + j))]; return V, np.array(T), np.array([[i / (len(prof) - 1), j / k] for i in range(len(prof)) for j in range(k)])
+def sheet(w, d, curl, nx=4, nz=2): X, Z = np.meshgrid(np.linspace(-1, 1, nx + 1), np.linspace(-1, 1, nz + 1)); V = np.c_[X.ravel() * w / 2, curl * ((X.ravel() ** 2) * .7 + (Z.ravel() ** 2) * .5 - .25), Z.ravel() * d / 2]; i = (np.arange(nz)[:, None] * (nx + 1) + np.arange(nx)).ravel(); return V, np.concatenate([np.c_[i, i + nx + 1, i + 1], np.c_[i + 1, i + nx + 1, i + nx + 2]]), np.c_[X.ravel() * .5 + .5, Z.ravel() * .5 + .5]
+def box(w, h, d): V = np.array([[x, y, z] for x in (-w / 2, w / 2) for y in (-h / 2, h / 2) for z in (-d / 2, d / 2)]); q = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]; V2 = np.concatenate([V[list(f)] for f in q]); return V2, np.concatenate([[[4 * i, 4 * i + 1, 4 * i + 2], [4 * i, 4 * i + 2, 4 * i + 3]] for i in range(6)]), np.tile([[0, 0], [1, 0], [1, 1], [0, 1]], (6, 1)).astype(float)
+KIND = {'leaf': (sheet(.085, .055, .010), .004), 'petal': (sheet(.021, .016, .0035, 2, 2), .003), 'twig': (lathe([(.0005, -.11), (.0032, -.10), (.0028, 0), (.0021, .07), (.0005, .12)], 5), .001), 'bark': (sheet(.09, .035, .006, 3, 2), .003), 'bottle': (lathe([(.001, -.115), (.028, -.113), (.033, -.10), (.033, .035), (.027, .06), (.013, .085), (.013, .103), (.015, .104), (.015, .115), (.001, .116)], 14), -.006), 'can': (lathe([(.001, -.061), (.026, -.061), (.033, -.054), (.033, .054), (.026, .061), (.001, .060)], 14), -.004), 'carton': (box(.19, .065, .065), -.008)}
+LIT = {}; litter = []
+for k, x, z, yaw, s in lit: LIT.setdefault((k, int(math.floor(z / 24)) + 10), []).append((x, z, math.radians(yaw), s))
+for (k, c), L in sorted(LIT.items()):
+    (v, t, u), up = KIND[k]; VV, NN, UU, TT, E1, E2 = [], [], [], [], [], []
+    fn = np.zeros_like(v); f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); [np.add.at(fn, t[:, i], f) for i in range(3)]
+    if (k in ('bottle', 'can', 'twig') and (fn[:, 1:] * v[:, 1:]).sum() < 0) or (k in ('leaf', 'petal', 'bark') and fn[:, 1].sum() < 0) or (k == 'carton' and (fn * v).sum() < 0): t = t[:, ::-1]; fn = -fn
+    fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-9)
+    for i, (x, z, a, s) in enumerate(L): R = np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]]); VV.append(v * s @ R.T + [x, W + up, z]); NN.append(fn @ R.T); UU.append(u); TT.append(t + i * len(v)); E1.append(np.tile([x, z], (len(v), 1))); E2.append(np.tile([(i * .618034) % 1 * 40, i % 8], (len(v), 1)))
+    n = f'litter_{k}__{c}'; VV = np.concatenate(VV); write(O + f'water/{n}.glb', n, VV, np.concatenate(NN), np.concatenate(UU), None, np.concatenate(TT), [np.concatenate(E1), np.concatenate(E2)]); litter.append({'file': n, 'kind': k, 'n': len(L), 'min': VV.min(0).round(3).tolist()})
+# small ripples as wind makes them, one tile 3 m, slope in red and green (.5 = level, one unit = +-.25), height in blue: a sum of waves with whole numbers of crests, so it closes on itself
+n = 1024; kx = np.fft.fftfreq(n, 3 / n) * 2 * math.pi; KX, KZ = np.meshgrid(kx, kx); k = np.hypot(KX, KZ) + 1e-9; spec = np.where((k > 8) & (k < 420), k ** -1.75 * np.exp(-(9 / k) ** 2), 0) * (.35 + .65 * ((KX * .86 + KZ * .5) / k) ** 2); r = np.random.default_rng(7); F = spec * (r.normal(size=(n, n)) + 1j * r.normal(size=(n, n))); hh = np.fft.ifft2(F).real; gx, gz = np.fft.ifft2(1j * KX * F).real, np.fft.ifft2(1j * KZ * F).real; m = np.sqrt((gx ** 2 + gz ** 2).mean()); q = .07 / m
+Image.fromarray((np.dstack([gx * q / .5 + .5, gz * q / .5 + .5, hh / hh.std() * .16 + .5]) * 255).clip(0, 255).round().astype('u1'), 'RGB').save(O + 'water/ripples.png')
+# scum: red small bubbles in rafts, green pollen and dust in threads, blue clouds of silt. Tile 1.6 m (red, green), 1 to 1 for blue at any scale
+def cloud(lo, hi, p, seed): r = np.random.default_rng(seed); f = np.fft.fftfreq(n, 1 / n); X, Z = np.meshgrid(f, f); d = np.hypot(X, Z) + 1e-9; h = np.fft.ifft2(np.where((d >= lo) & (d <= hi), d ** -p, 0) * (r.normal(size=(n, n)) + 1j * r.normal(size=(n, n)))).real; return (h - h.mean()) / h.std()
+r = np.random.default_rng(11); bub = np.zeros((n, n), 'f4'); mass = cloud(2, 40, 1.5, 12)
+for _ in range(26000):
+    x, z = r.integers(0, n, 2)
+    if mass[z, x] < .55 + r.uniform(-.2, .5): continue
+    R = min(9, 1.6 + r.exponential(1.5)); k = int(R) + 2; yy, xx2 = np.mgrid[-k:k + 1, -k:k + 1]; d = np.hypot(xx2, yy); b = np.exp(-((d - R) / .8) ** 2) * .85 + (d < R) * .16; iz, ix = np.ix_((np.arange(-k, k + 1) + z) % n, (np.arange(-k, k + 1) + x) % n); bub[iz, ix] = np.maximum(bub[iz, ix], b)
+wx, wz = cloud(2, 14, 1.8, 13) * 22, cloud(2, 14, 1.8, 14) * 22; yy, xx2 = np.mgrid[0:n, 0:n]; film = cloud(3, 400, 1.15, 15)[(yy + wz).astype(int) % n, (xx2 + wx).astype(int) % n]
+Image.fromarray(np.dstack([bub * 255, (film * .22 + .4).clip(0, 1) * 255, (cloud(1, 200, 1.7, 16) * .2 + .5).clip(0, 1) * 255]).round().astype('u1'), 'RGB').save(O + 'water/scum.png')
+json.dump({'level': W, 'low': -8, 'rect': [x0, z0, x1, z1], 'reach': 2.5, 'dry': S['layout']['dry'], 'litter': litter, 'sim': [320, 28]}, open(O + 'water/water.json', 'w'))
 Lk = S['looks']; json.dump({'chapter': 2, 'pieces': pieces, 'mats': ML, 'tex': files, 'lights': S['raw'], 'lit': S['lights'], 'lanterns': S['lanterns'], 'start': S['layout']['start'], 'looks': {k: Lk['LOOKS'][k] for k in ('tunnel', 'suburb', 'roof')}, 'skies': {k: Lk['SKIES'][k] for k in ('suburb', 'roof')}, 'layout': S['layout'], 'placed': S['placed'], 'uv': 'turned'}, open(O + 'scene.json', 'w'))
 print(len(pieces), 'pieces', tot, 'triangles', len(ML), 'materials', len(files), 'textures; edge lines', len(cutsW), 'litter', len(lit), 'trees', len(trees)); by = {}
 for p in pieces: by[p['fam']] = by.get(p['fam'], 0) + p['tris']
