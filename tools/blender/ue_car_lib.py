@@ -191,7 +191,7 @@ def even(V, T, F, tol, step, bend=.30, least=.10, fold=False):
         L = [l for l in loops(t) if len(l) > 2]; W = [v[l] for l in L]; u = [f(w) for w in W]; A = [abs(Polygon(q).area) for q in u]; o = int(np.argmax(A)) if A else 0
         if A and Polygon(u[o], [q for i, q in enumerate(u) if i != o]).is_valid: break
         tol *= .6; v, t = thin_edges(V, T, tol, step)
-    else: from shapely.validation import explain_validity as ev; print('  no clean outline', len(L), [round(q, 4) for q in A], ev(Polygon(u[o], [q for i, q in enumerate(u) if i != o])), V.min(0).round(2), V.max(0).round(2)); return fewer(V, T, F, 40, tol, step)
+    else: return fewer(V, T, F, 40, tol, step)
     vs, sg, hs, k = [], [], [], 0
     for i, q in enumerate(u):
         vs.append(q); m = len(q); sg += [(k + j, k + (j + 1) % m) for j in range(m)]; k += m
