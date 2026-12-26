@@ -9,11 +9,11 @@ export class Physics {
   remove(b) { const i = this.boxes.indexOf(b); if (i >= 0) this.boxes.splice(i, 1); this.grid = null; }
   build() {
     const S = this.cell = 4, g = this.grid = new Map();
-    for (const b of this.boxes)
-      for (let i = Math.floor((b.x - b.r) / S); i <= Math.floor((b.x + b.r) / S); i++)
-        for (let k = Math.floor((b.z - b.r) / S); k <= Math.floor((b.z + b.r) / S); k++) {
+    for (const b of this.boxes) { const r = b.r + (b.sweep || 0); // sweep: it moves that far, and belongs to every cell on the way
+      for (let i = Math.floor((b.x - r) / S); i <= Math.floor((b.x + r) / S); i++)
+        for (let k = Math.floor((b.z - r) / S); k <= Math.floor((b.z + r) / S); k++) {
           const key = (i + 512) * 1024 + k + 512; let a = g.get(key); if (!a) g.set(key, a = []); a.push(b);
-        }
+        } }
   }
   near(x, z) { if (!this.grid) this.build(); return this.grid.get((Math.floor(x / 4) + 512) * 1024 + Math.floor(z / 4) + 512) || NONE; }
   // Move a vertical cylinder. pos = feet. Mutates pos & vel; returns {grounded, hitWall}.

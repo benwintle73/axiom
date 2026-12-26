@@ -18,7 +18,7 @@ export class Hud {
     E.on('mission:radio', p => { this.radio.firstChild.textContent = p.who; this.radio.lastChild.textContent = p.text; this.radio.classList.add('on'); this.radioT = p.dur; });
     // AXIOM tells you what it has learned; the line under it is Kade's answer
     const log = (h, n, c, off) => { const [a, b, s] = this.log.children; a.textContent = h; b.textContent = n; s.textContent = c; this.log.className = 'log' + (off ? ' off' : ''); void this.log.offsetWidth; this.log.classList.add('on'); this.logT = 6; };
-    E.on('axiom:adapt', a => log(a.level > 1 ? 'PATTERN CONFIRMED' : 'PATTERN LOGGED', a.name, a.counter)); E.on('axiom:forget', a => a.level || log('PATTERN LOST', a.name, 'It has stopped expecting that from you', true));
+    E.on('axiom:adapt', a => log((a.level > 1 ? 'PATTERN CONFIRMED' : 'PATTERN LOGGED') + (a.saw ? ': ' + a.percent + a.saw : ''), a.name, a.counter)); E.on('axiom:forget', a => a.level || log('PATTERN LOST', a.name, 'It has stopped expecting that from you', true));
     E.on('hesitate', p => { this.slow.classList.remove('on'); void this.slow.offsetWidth; this.slow.classList.add('on'); });
     E.on('player:death', () => { this.fadeTo = 1; this.fadeK = .8; }); E.on('mission:respawn', () => { this.fadeTo = 0; this.fadeK = 1.6; this.dirs?.forEach(d => d.remove()); this.dirs = []; });
     E.on('enemy:fire', p => { if (p.enemy) p.enemy.pingT = G.time.t; });
@@ -26,6 +26,7 @@ export class Hud {
     if (G.craft?.on) this.base(G);
     this.fadeV = 1; this.fadeTo = 0; this.fadeK = .7;
   }
+  blink(t = .15) { const g = el('blinkk', this.root); g.style.cssText = `position:absolute;inset:0;background:#000;opacity:0;transition:opacity ${t}s`; requestAnimationFrame(() => { g.style.opacity = .92; setTimeout(() => { g.style.opacity = 0; setTimeout(() => g.remove(), t * 1000 + 60); }, t * 1000); }); }
   update(dt) {
     const G = this.G, P = G.player, W = G.weapons.hud?.() || {}, M = G.mission; const S = (e, k, v) => { if (e['_' + k] !== v) { e['_' + k] = v; e.style[k] = v; } }, X = (e, v) => { if (e._t !== v) { e._t = v; e.textContent = v; } };
     // crosshair: gap is the real cone in pixels
@@ -35,6 +36,7 @@ export class Hud {
     const [wn, row, pips] = this.ammo.children; X(wn, W.name || ''); X(row.children[0], String(W.mag ?? '')); X(row.children[1], String(W.reserve ?? '')); row.classList.toggle('low', W.mag <= (W.magSize || 30) * .25);
     if (pips._n !== W.magSize + '/' + W.mag) { pips._n = W.magSize + '/' + W.mag; pips.innerHTML = Array.from({ length: W.magSize || 0 }, (_, i) => `<i class="${i < W.mag ? 'f' : ''}"></i>`).join(''); }
     const h = P.health / (P.maxHealth || 100); S(this.hurt, 'opacity', Math.min(1, Math.max(0, (1 - h) * 1.25 + (h < .4 ? Math.sin(G.time.t * 7) * .07 : 0))).toFixed(2));
+    if (this.squeeze || this.sqz) { if (!this.sqz) { this.sqz = el('sqz', this.root); this.sqz.style.cssText = 'position:absolute;inset:0;pointer-events:none'; } const q = this.squeeze || 0; S(this.sqz, 'background', q < .01 ? 'none' : `radial-gradient(ellipse at 50% 48%, rgba(4,0,2,${(q * .35).toFixed(3)}) ${(58 - q * 46).toFixed(1)}%, rgba(4,0,2,${Math.min(1, q * 1.5).toFixed(3)}) ${(104 - q * 48).toFixed(1)}%)`); }
     const segs = this.vit.firstChild.children; for (let i = 0; i < 10; i++) { const f = h * 10 - i, c = f <= 0 ? '' : h < .35 ? 'f lo' : 'f'; if (segs[i]._c !== c) segs[i]._c = segs[i].className = c; } S(this.vit, 'opacity', h < .999 ? '1' : '.45');
     this.drawTape();
     if (this.dirs) for (let i = this.dirs.length - 1; i >= 0; i--) { const d = this.dirs[i]; d.t -= dt; if (d.t <= 0) { d.remove(); this.dirs.splice(i, 1); continue; } const a = Math.atan2(d.f.x - P.pos.x, -(d.f.z - P.pos.z)) + P.yaw; d.style.transform = `rotate(${a}rad)`; d.style.opacity = Math.min(1, d.t); }

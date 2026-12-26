@@ -1,0 +1,54 @@
+// CHAPTER 13. North is -z, the chair is 0,0. The passage z 46..30 | the white room, radius 30, its floor of pegs radius 26 (pegs.js, floors.js)
+// aside: a rock over the sea x -230..-170 | the street x 198..222, z -120..0, with a hall on its east side (z -92..-78) and an arch workshop on its west (z -116..-104)
+import { whiteHours } from '../../render/whitehours.js'; import { makeKit, coversOf } from '../kit.js'; import { CENTERS } from './floors.js'; import { Field } from '../field.js';
+const { boxes, box } = makeKit(), solid = (kind, x, z, hx, hz, h, o = {}) => box(kind, x, z, hx, hz, h, { nocover: true, surface: 'concrete', ...o }), edge = (x, z, hx, hz, h = 30) => box('edge', x, z, hx, hz, h, { see: true, nocover: true, y0: -4 });
+const doors = {}, door = (id, kind, x, z, hx, hz, h, o = {}) => { doors[id] = { kind, id, x, z, y: h / 2 + (o.y0 || 0), hx, hz, hy: h / 2, yaw: 0, surface: 'metal', ...o }; };
+export const R = 30, PEG = 26, SX = 210, NORTH = -120, HANDLE = [0, 1.05], FLAP = [-29.6, 0], ARM = [.62, 0], STAND = CENTERS.map(([x, z]) => [+(x * .66).toFixed(2), +(z * .66).toFixed(2)]);
+
+// ================ the passage and the room
+for (const s of [1, -1]) solid('pass13', s * 2.3, 38, .3, 8, 4); solid('pass13', 0, 46.3, 2.6, .3, 4); solid('passRoof', 0, 38, 2.6, 8, .3, { y0: 4, part: 'roof' });
+{ const n = 48, w = Math.tan(Math.PI / n) * (R + .3) + .02; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, x = Math.sin(a) * (R + .3), z = Math.cos(a) * (R + .3); if (i === 0) { solid('shell', 0, R + .3, 2.05, .3, 9.4, { y0: 2.6, part: 'lintel' }); for (const s of [1, -1]) solid('shell', s * 1.68, R + .3, .38, .3, 2.6); } else solid('shell', x, z, w, .3, 12, { yaw: a }); } }
+door('round', 'round12', 0, R + .3, 1.3, .3, 2.6); solid('chair', 0, 0, .36, .38, .46, { surface: 'metal', id: 'chair' }); solid('chair', 0, .34, .34, .06, 1.28, { surface: 'metal' });
+
+// ================ a rock over the sea
+edge(-200, 4.4, 30, .4); edge(-200, -4.4, 30, .4); edge(-206.4, 0, .4, 8); edge(-193.6, 0, .4, 8);
+
+// ================ the street: limes down the middle, the bakery at the south end, a crossing at z -34
+export const LIMES = []; for (let z = -8; z > -118; z -= 9) if (Math.abs(z + 34) > 4 && Math.abs(z + 85) > 5) LIMES.push([SX, z]); for (const [x, z] of LIMES) solid('lime', x, z, .24, .24, 5, { surface: 'wood' });
+// house fronts: [z0, z1, height] on either side; gaps are the hall's steps and the arch
+export const FRONTS = { e: [[0, -14, 8.4], [-14, -26, 10.2], [-26, -31, 7.6], [-38, -52, 9.4], [-52, -64, 8.0], [-64, -76, 10.6], [-94, -108, 8.6], [-108, -120, 9.8]], w: [[0, -12, 9.0], [-12, -24, 7.8], [-24, -31, 10.4], [-38, -50, 8.2], [-50, -66, 9.6], [-66, -80, 8.4], [-80, -92, 10.0], [-92, -102, 7.4]] };
+for (const s of [1, -1]) for (const [a, b, h] of FRONTS[s > 0 ? 'e' : 'w']) solid('front13', SX + s * 15, (a + b) / 2, 3, (a - b) / 2, h);
+for (const s of [1, -1]) { solid('corner13', SX + s * 24, -30.8, 6, .2, 8); solid('corner13', SX + s * 24, -38.2, 6, .2, 8); edge(SX + s * 18.4, -34.5, .4, 4); } solid('bakery', SX, 3, 6, 3, 6.4); edge(SX - 9, .6, 3.2, .4); edge(SX + 9, .6, 3.2, .4); edge(SX, NORTH - .6, 12.4, .5);
+export const HALL = { x0: SX + 12, x1: SX + 28, z0: -92, z1: -78, h: 5 }, ARCH = { x0: SX - 26, x1: SX - 12, z0: -116, z1: -104, h: 4.6 };
+{ const H = HALL, w = 'hall13', dz = -85, dy = 3; solid(w, (H.x0 + H.x1) / 2, H.z0 - .2, 8, .2, 6); solid(w, (H.x0 + H.x1) / 2, H.z1 + .2, 8, .2, 6); solid(w, H.x1 + .2, dz, .2, 7.4, 6); for (const [a, b] of [[H.z1, dz + 1.3], [dz - 1.3, H.z0]]) solid(w, H.x0 + .2, (a + b) / 2, .2, (a - b) / 2, 6); solid(w, H.x0 + .2, dz, .2, 1.3, 6 - dy, { y0: dy, part: 'lintel' }); solid('hallRoof13', (H.x0 + H.x1) / 2, dz, 8.2, 7.4, .3, { y0: H.h, part: 'roof' }); for (const [x, z] of [[SX + 17, -82], [SX + 17, -88], [SX + 22, -82]]) solid('bench13', x, z, 1.1, .24, .46, { surface: 'wood' }); for (const [a, b] of [[-76, -78], [-92, -94]]) solid('front13', SX + 15, (a + b) / 2, 3, 1, 7); }
+{ const A = ARCH, w = 'arch13', dz = -110; solid(w, (A.x0 + A.x1) / 2, A.z0 - .2, 7, .2, 6); solid(w, (A.x0 + A.x1) / 2, A.z1 + .2, 7, .2, 6); solid(w, A.x0 - .2, dz, .2, 6.4, 6); for (const [a, b] of [[A.z1, dz + 2], [dz - 2, A.z0]]) solid(w, A.x1 - .2, (a + b) / 2, .2, (a - b) / 2, 6); solid(w, A.x1 - .2, dz, .2, 2, 3, { y0: 3.4, part: 'lintel' }); solid('archRoof13', (A.x0 + A.x1) / 2, dz, 7, 6.2, .3, { y0: A.h, part: 'roof' }); solid('bench13', SX - 20.6, -107, 2.2, .5, .86, { surface: 'wood', id: 'pipbench' }); solid('front13', SX - 15, -103, 3, 1, 7); solid('front13', SX - 15, -118, 3, 2, 8); }
+export const TABLE = [SX + 5.6, -4.2]; solid('table13', TABLE[0], TABLE[1], .45, .45, .74, { surface: 'wood' }); for (const s of [1, -1]) solid('chair13', TABLE[0] + s * .95, TABLE[1], .2, .2, .46, { surface: 'wood' });
+export const ROOMS = [[-R, R, 14, -R, R], [-2, 2, 4, R, 46], [HALL.x0, HALL.x1, HALL.h, HALL.z0, HALL.z1], [ARCH.x0, ARCH.x1, ARCH.h, ARCH.z0, ARCH.z1]]; export const roomAt = (x, z, k = 0) => ROOMS.find(q => x > q[0] - k && x < q[1] + k && z > q[3] - k && z < q[4] + k), ceil = (x, z) => roomAt(x, z)?.[2] ?? 60;
+
+// ================ light. Regions: even (from everywhere) side (low, long shadows) c0..c5 (one lamp to a memory) kit (a kitchen) blink (the gray bar) chair, lamp (one lamp on the floor), hall, arch
+const L = [], lamp = (id, zone, type, p, t, color, o = {}) => L.push({ id, zone, type, p, t, color, ...o }), down = (x, y, z) => [x, y - 1, z + .001], cold = '#f1f6ff', warm = '#ffc07a';
+for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + .26; lamp('ev' + i, 'blank', 'cove', [+(Math.sin(a) * 15).toFixed(2), 12.4, +(Math.cos(a) * 15).toFixed(2)], [+(Math.sin(a) * 15).toFixed(2), 0, +(Math.cos(a) * 15 + .01).toFixed(2)], cold, { pw: 'even', I: 260, r: 34 }); } lamp('ev6', 'blank', 'cove', [0, 13, 0], [0, 0, .01], cold, { pw: 'even', I: 230, r: 34, key: true });
+for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 2.3; lamp('si' + i, 'blank', 'flood', [+(Math.sin(a) * 28.6).toFixed(2), 6.2 + i * .6, +(Math.cos(a) * 28.6).toFixed(2)], [0, .6, 0], i ? '#cfe0ff' : '#ffe9cf', { pw: 'side', I: i ? 700 : 3000, o: 58, i: 30, r: 64, sh: 2, key: !i, bare: 1 }); }
+CENTERS.forEach(([x, z], i) => lamp('co' + i, 'blank', 'opal', [x * .92, 6.6, z * .92], [x, 0, z], warm, { pw: 'c' + i, I: 460, o: 46, i: 20, r: 15, sh: 1 }));
+lamp('kit', 'blank', 'room', [.6, 3.3, -9.4], [.6, 0, -9.39], '#ffb870', { pw: 'kit', I: 60, r: 9, sh: 1 }); lamp('blk', 'blank', 'screen', [0, 1.28, -12.0], [0, 1.2, -9], '#c3c8cc', { pw: 'blink', I: 46, r: 9, sh: 1 }); lamp('ch', 'blank', 'opal', [0, 9, .01], [0, 0, 0], cold, { pw: 'chair', I: 900, o: 24, i: 14, r: 16, sh: 2 }); lamp('one', 'blank', 'glow', [-24.6, .62, 1.2], [-24.6, 0, 1.2], '#ffb468', { pw: 'lamp', I: 70, r: 13, sh: 1 });
+for (const [i, z] of [[0, 42], [1, 34]]) lamp('ps' + i, 'way', 'wall', [i ? 1.9 : -1.9, 3.2, z], [0, 0, z - 1], cold, { pw: 'pass', I: 70, r: 11, sh: 1, key: !i });
+for (const [i, x] of [[0, SX + 16.6], [1, SX + 23]]) lamp('ha' + i, 'roll', 'room', [x, 4.6, -85], down(x, 4.6, -85), warm, { pw: 'hall', I: 70, r: 11, sh: i ? 0 : 1, key: !i }); for (const [i, x] of [[0, SX - 16.6], [1, SX - 22]]) lamp('ar' + i, 'works', 'room', [x, 4.0, -109], down(x, 4.0, -109), warm, { pw: 'arch', I: 60, r: 10, sh: i ? 0 : 1, key: !i });
+lamp('ma', 'crag', 'fire', [-200.3, 1.3, -.9], [-200.3, .6, -1.4], '#ffb060', { pw: 'match', at: [-200.3, 1.28, -.92], size: .02, I: 9, r: 5 }); lamp('bu', 'limes', 'glow', [SX - 11.6, 2.7, -66], [SX - 11, 0, -66], warm, { pw: 'crank', I: 60, r: 10 });
+
+const Z = (id, x0, x1, z0, z1, indoor = true) => ({ id, x0, x1, z0, z1, indoor, m: 0 }), S = (id, i) => ({ id, x0: -900 - i, x1: -899.5 - i, z0: 0, z1: 1 }), solo = id => ({ zones: [id], split: -1e4 });
+const snap = v => Math.round(v * 1e4) / 1e4; for (const b of boxes) for (const k of ['x', 'y', 'z', 'hx', 'hy', 'hz', 'yaw']) b[k] = snap(b[k]); for (const l of L) for (const k of ['p', 't']) l[k] = l[k].map(snap);
+const field = new Field(() => 0, SX - 34, SX + 34, -124, 8, 2, x => x < -100 ? 'stone' : 'concrete');
+export const layout = {
+  land: field,
+  id: 13, scape: async () => (await import('../../audio/white.js')).white, key: 'white', chapter: 13, name: 'Extinction', place: 'Skerrow', boxes, covers: coversOf([]), doors, ceil, probesUp: 8, floorAt: () => 0,
+  folk: G => import('../../people/last.js').then(m => m.createFolk13(G)), foes: async (G, o) => (await import('../../enemies/prompter.js')).createPrompters(G, o),
+  bounds: { x0: -232, x1: 242, z0: -124, z1: 48 }, start: { p: [0, 0, 44], yaw: 0 }, navSeeds: [[0, 20], [SX - 5, -20], [SX + 20, -85.4], [SX - 18, -110]],
+  zones: [Z('way', -3, 3, R, 48), Z('blank', -31, 31, -31, R), Z('crag', -232, -168, -40, 40, false), Z('limes', SX - 34, SX + 34, -124, 8, false), Z('roll', HALL.x0, HALL.x1, HALL.z0, HALL.z1), Z('works', ARCH.x0, ARCH.x1, ARCH.z0, ARCH.z1)],
+  groups: [{ zones: ['way', 'blank'], split: R, chain: [['way', 'blank', R, -1e4, { x: 0, hx: 1.3, h: 2.6, id: 'round' }]] }, solo('crag'), { zones: ['limes', 'roll', 'works'], split: -1e4 }],
+  zoneAt: (x, z) => x < -100 ? 'crag' : x < 100 ? z > R ? 'way' : 'blank' : x > HALL.x0 && z > HALL.z0 && z < HALL.z1 ? 'roll' : x < ARCH.x1 && z > ARCH.z0 && z < ARCH.z1 ? 'works' : 'limes',
+  env: { way: [0, 1.7, 38], blank: [0, 1.8, 12], crag: [-200, 3, 0], limes: [SX - 5, 2.4, -30], roll: [SX + 20, 1.7, -85], works: [SX - 18, 1.7, -110] }, roofs: ROOMS, roomAt, eyes: () => 1,
+  lampRows: 3, // ten lamps reach every corner of the white room
+  regions: ['even', 'side', 'c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'kit', 'blink', 'chair', 'lamp', 'pass', 'hall', 'arch', 'match', 'crank'].map(S), lit: ['way', 'blank', 'crag', 'limes', 'roll', 'works'], wet: {}, snow: { zone: 'limes', hours: whiteHours, town: null, edge: 900, rooms: ['way', 'blank', 'roll', 'works'], inner: `float swIn(vec3 p){ return max(step(abs(p.x), 60.), max(step(${(HALL.x0 + .2).toFixed(1)}, p.x) * step(${HALL.z0.toFixed(1)}, p.z) * step(p.z, ${HALL.z1.toFixed(1)}), step(150., p.x) * step(p.x, ${(ARCH.x1 - .2).toFixed(1)}) * step(${ARCH.z0.toFixed(1)}, p.z) * step(p.z, ${ARCH.z1.toFixed(1)}))); }`, side: true }, power: { roll: 'hall', works: 'arch', way: 'pass', blank: [['even', .85], ['side', .3], ['chair', .1], ['kit', .1], ['c0', .06], ['c1', .06], ['c2', .06], ['c3', .06], ['c4', .06], ['c5', .06]] }, envLit: ['way', 'blank', 'roll', 'works'], menuCam: [6, 1.7, 14, 20], lights: L,
+  objectives: { door: { p: [0, 0, 32], r: 1.6 }, chair: { p: [0, 0, 1.2], r: 1.7 }, flap: { p: [FLAP[0] + 1.6, 0, 0], r: 1.8 }, wall: { p: [HALL.x1 - 1.6, 0, -85], r: 1.8 }, bench: { p: [SX - 20.6, 0, -108.2], r: 1.7 }, table: { p: [TABLE[0] - 1.2, 0, TABLE[1]], r: 1.5 } },
+  speakers: { room: [0, 7, 0], shore: [-200, 6, -20], street: [SX, 3, -34] }, squads: {}, caches: [],
+};

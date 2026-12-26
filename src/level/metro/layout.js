@@ -113,7 +113,7 @@ export const layout = {
   breakers: [{ id: 'b1', p: [-16.6, 0, 38], label: 'Breaker 1' }, { id: 'b2', p: [16.6, 0, 29.6], label: 'Breaker 2' }, { id: 'b3', p: [-16.6, 0, 13], label: 'Breaker 3' }],
   switches: { A: { p: [-28.8, 0, -62], label: 'West platform' }, B: { p: [-5, 0, -60.6], label: 'Middle platform' }, C: { p: [28.8, 0, -66], label: 'East platform' } },
   // upgrades hang on the workshop wall above the bench, a metre apart: [x, z] where you stand
-  tools: [[-16.8, -16.4], [-15.7, -16.4], [-14.6, -16.4], [-13.5, -16.4], [-12.4, -16.4], [-11.3, -16.4]],
+  tools: [[-16.8, -16.4], [-15.7, -16.4], [-14.6, -16.4], [-13.5, -16.4], [-12.4, -16.4], [-11.3, -16.4], [-17.9, -16.4], [-10.2, -16.4]],
   caches: [[-9, 85.4], [-9, 89.4], [-4.6, 54], [4.2, 57.4], [-16.4, 42], [16.4, 41.6], [16.4, 10], [-28.6, -72], [-28.4, -48], [-9.8, -36.4], [9.6, -57.6], [27.8, -57], [27.6, -33.4], [-10.6, -74]],
   ways: { west: { p: [-16.5, 0, -74], name: 'West tunnel' }, north: { p: [6.5, 0, -74], name: 'North tunnel' }, stairs: { p: [29.4, 0, -48.5], name: 'Street stairs' } },
   // [x, z, yawDeg, path?, kind?, how?]

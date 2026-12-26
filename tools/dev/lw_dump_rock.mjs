@@ -1,0 +1,4 @@
+// node tools/dev/lw_dump_rock.mjs out.json : chapter 12's boxes, lamps, named points and ground heights, for tools/blender/lw_*.py
+import fs from 'fs'; import * as Q from '../../src/level/skerrow/layout.js'; import * as H from '../../src/level/skerrow/height.js'; const L = Q.layout, pick = {}; for (const [k, v] of [...Object.entries(Q), ...Object.entries(H)]) if (!['layout', 'field'].includes(k) && typeof v !== 'function') try { JSON.stringify(v); pick[k] = v; } catch { /* not data */ }
+const x0 = -62, z0 = -150, st = .5, nx = 373, nz = 521; fs.writeFileSync(process.argv[2], JSON.stringify({ ...pick, boxes: L.boxes, doors: L.doors, lights: L.lights, windows: [], land: {}, grid: { x0, z0, nx, nz, st, h: Array.from({ length: nx * nz }, (_, i) => +L.land.at(x0 + i % nx * st, Math.min(109.5, Math.max(-149.5, z0 + (i / nx | 0) * st))).toFixed(3)) } }));
+console.log(L.boxes.length, 'boxes', L.lights.length, 'lights');

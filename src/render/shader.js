@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { NTAB } from './lightdefs.js';
+import { NTAB, liftGLSL } from './lightdefs.js';
 import { DAWN_PARS, DAWN_SURF, DAWN_PUDDLE, DAWN_FOG } from './dawn.js';
 // Shared uniforms (live objects: every hooked material points at the same values) and the GLSL that replaces three's light loop.
 export const NF = 4; // pooled flash lights
@@ -46,7 +46,7 @@ float swSoft(int t, vec3 wp, vec3 gn, float d, float tx, int taps){
   float b = (.03 * o.x + .19 * o.y + .48 * o.z + 2.2 * o.w) / o.x, w = clamp(.13 * b / max(d - b, .5), tx * .9, ws); return swTile(t, wp + gn * (.012 + tx * 1.7 + w * .55), w / (max(tx, 1e-5) * A) / (R.z * 4.), taps);
 }
 `;
-const PARS = (g, { GRID, GI, cabs } = g) => /* glsl */`
+const PARS = (g, { GRID, GI, cabs, lift } = g) => /* glsl */`
 ${TAB}
 #define NF ${NF}
 uniform mat4 uToWorld; uniform float uVM, uTime, uCheap, uEnvK; uniform float uSplit; uniform vec4 uSkyC[2], uAmbC[2], uMixC[2], uRoomC[2], uFogC[2], uKeyC; uniform vec3 uDynW, uKeyD;
@@ -86,8 +86,8 @@ float swAtten(float R, vec4 D, float ci, vec3 toL, float d2, float d){
   float c = -dot(toL, D.xyz), s = smoothstep(D.w, ci, c), w = d2 / (R * R); w = 1. - w * w; return s * w * w / (d2 + .3);
 }
 ivec2 swCell(vec3 wp){ return ${cellGLSL(g)}; }
-vec4 swProbe(vec3 wp, vec3 n, out vec4 L1){
-  vec3 g = (wp + n * .55 - vec3(${GI.o[0]}., ${GI.o[1]}, ${GI.o[2]}.)) / vec3(${GI.s[0]}., ${GI.s[1]}, ${GI.s[2]}.) + .5;
+${liftGLSL(lift)}vec4 swProbe(vec3 wp, vec3 n, out vec4 L1){
+  vec3 g = (wp${lift ? ' - vec3(0., swLift(wp), 0.)' : ''} + n * .55 - vec3(${GI.o[0]}., ${GI.o[1]}, ${GI.o[2]}.)) / vec3(${GI.s[0]}., ${GI.s[1]}, ${GI.s[2]}.) + .5;
   float ny = ${GI.n[1]}., y = clamp(g.y, .5, ny - .5); vec2 uv = g.xz / vec2(${GI.n[0]}., ${GI.n[2]}.);
   L1 = texture(uGI, vec3(uv, (y + ny) / (2. * ny))); return max(texture(uGI, vec3(uv, y / (2. * ny))), 0.);
 }

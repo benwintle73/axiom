@@ -1,0 +1,33 @@
+// The lanes half of chapter 11: corner shop, wooden lanes with bathhouse, shrine and little railway, her house, the signal room. Models: tools/blender/tk_{konbini,lanes,oba,under,lparts}.py; textures: tk_ltex.py.
+// build() returns the same things as art_bridge.js: ids it covers, floors, models (for moving.js), update(dt), view(cam), shade(cam), shadeAll().
+import * as THREE from 'three'; import { loadModels, mat4, Merger, isLight } from '../build.js'; import { tokyoKit } from './art_bridge.js';
+const SETS = { konbini: 'konbini', lanes: 'lanes', oba: 'oba', under: 'under' };
+// what stands on the shelves, row by row: [shape, width it takes, depth, height, fields of the sheet, how many lie on each other]
+const run = (a, n) => Array.from({ length: n }, (_, i) => a + i), NOODLE = [...run(0, 8), ...run(24, 8)], FRUIT = [...run(8, 8), ...run(32, 8)], RICE = run(16, 4), SWEET = run(20, 4), COVER = run(40, 16), PLAIN = run(56, 8), P = {
+  cup: ['cup', .112, .112, .106, NOODLE, 2], pack: ['bag', .172, .075, .22, [...NOODLE, ...FRUIT], 1], crisps: ['bag', .172, .085, .22, FRUIT, 1], box: ['box', .137, .058, .18, [...SWEET, ...FRUIT], 1], choc: ['flat', .198, .15, .045, SWEET, 4], tin: ['tin', .092, .092, .07, [...FRUIT, ...PLAIN], 3], jar: ['jar', .083, .083, .116, [...FRUIT, ...PLAIN], 2], sauce: ['pet', .073, .073, .208, [...FRUIT, 56, 60, 62], 1], soap: ['carton', .078, .078, .2, PLAIN, 1],
+  can: ['can', .072, .072, .122, [...FRUIT, ...PLAIN], 2], tea: ['pet', .071, .071, .208, [...FRUIT, 60, 61, 62], 1], milk: ['carton', .076, .076, .2, [57, 59, 61, 8, 11, 34], 1], oni: ['oni', .1, .05, .075, RICE, 1], bento: ['flat', .2, .15, .045, [...NOODLE], 3], smokes: ['box', .137, .058, .18, PLAIN, 1], mag: ['mag', .222, .03, .295, COVER, 1] };
+const GOND = [[['cup', 'pack', 'cup', 'pack'], ['pack', 'cup', 'cup', 'jar']], [['crisps', 'choc', 'choc', 'box'], ['crisps', 'box', 'choc', 'box']], [['sauce', 'tin', 'jar', 'tin'], ['soap', 'soap', 'box', 'jar']]], COLD = [['tea', 'tea', 'can', 'milk'], ['tea', 'can', 'tea', 'bento'], ['can', 'tea', 'can', 'milk'], ['can', 'can', 'tea', 'oni'], ['tea', 'milk', 'can', 'bento']];
+function stock(G, lib, M, zone) {
+  const all = [];
+  let s = 20670614; const rnd = () => (s = s * 1664525 + 1013904223 >>> 0) / 4294967296, light = isLight(G), sets = {}, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
+  const put = (shape, field, x, y, z, yaw, tilt = 0) => { const S = sets[shape] ||= { m: [], f: [] }; m.compose(v.set(x, y, z), q.setFromEuler(e.set(tilt, yaw, 0, 'YXZ')), one); S.m.push(...m.elements); S.f.push(field % 8, -(field >> 3)); };
+  // a row along one axis: o origin at the front edge, (ux, uz) along it, (dx, dz) from the front to the back, yaw of the faces; three to five packets of one kind side by side
+  const row = (k, ox, y, oz, ux, uz, len, dx, dz, deep, yaw, tilt = 0, room = .3) => { const [shape, w, d, h, F, up] = P[k], n = Math.floor(len / w), high = Math.max(1, Math.min(up, Math.floor(room / (h + .003)))), dep = light ? 1 : Math.min(2, Math.max(1, Math.floor(deep / d))); let f = 0, left = 0;
+    for (let i = 0; i < n; i++) { if (left-- <= 0) { f = F[Math.floor(rnd() * F.length)]; left = 2 + Math.floor(rnd() * 3); } const a = (i + .5) * len / n; for (let j = 0; j < dep; j++) for (let t = 0; t < high; t++) { const b = d * (j + .5) + .004 + rnd() * .006; put(shape, f, ox + ux * a + dx * b, y + t * (h + .001), oz + uz * a + dz * b, yaw + (rnd() - .5) * .07, tilt); } } };
+  [-55, -52.6, -50.2].forEach((x, g) => { for (const [si, sd] of [-1, 1].entries()) [.14, .5, .84, 1.16].forEach((y, l) => { const w = l ? .355 : .395; row(GOND[g][si][l], x + sd * w, y, 190.76, 0, 1, 2.80, -sd, 0, w, sd * Math.PI / 2); row(GOND[(g + (l & 1)) % 3][si][(l + 1) % 4], x + sd * w, y, 193.64, 0, 1, 2.80, -sd, 0, w, sd * Math.PI / 2); }); });
+  for (const [g, x] of [-55, -52.6, -50.2].entries()) for (const [z, d] of [[190.708, -1], [196.492, 1]]) [1.02, .72, .42].forEach((y, l) => { for (let i = 0; i < 4; i++) for (let j = 0; j < (light ? 1 : 2); j++) put('bag', [8, 12, 32, 36, 20, 24][(g * 2 + (d > 0) + l) % 6] + (i >> 1) + (l & 1), x - .27 + i * .18, y, z + d * (.026 + j * .03), d > 0 ? 0 : Math.PI, 0); });
+  [.20, .53, .86, 1.19, 1.52].forEach((y, l) => { for (let i = 0; i < 10; i++) row(COLD[l][(i * 7 + l) >> 2 & 3], -57 + i * .98 + .05, y, 198.24, 1, 0, .88, 0, 1, .5, Math.PI, 0, .28); });
+  [.5, .95, 1.4].forEach(y => { for (let i = 0; i < 4; i++) row('smokes', -59.57, y, 193.22 + i * 1.2, 0, 1, 1.16, -1, 0, .2, Math.PI / 2); });
+  [[.32, .24], [.64, .13], [.96, .02]].forEach(([y, d]) => { for (let i = 0; i < (light ? 1 : 2); i++) row('mag', -59.28, y, 187.80 + d - i * .03, 1, 0, 4.16, 0, -1, .03, 0, -.16); });
+  for (let i = 0; i < 9; i++) put('oni', 16 + i % 4, -57.35 + (i % 3) * .11, 1.001, 197.15 + Math.floor(i / 3) * .09, Math.PI / 2);
+  for (const k in sets) { const g0 = lib?.['g_' + k]?.tk_goods; if (!g0) { console.warn('art_lanes: no packet', k); continue; } const S = sets[k], n = S.m.length / 16, g = new THREE.BufferGeometry(); for (const a in g0.attributes) g.setAttribute(a, g0.attributes[a]); g.setIndex(g0.index); g.setAttribute('aPack', new THREE.InstancedBufferAttribute(new Float32Array(S.f), 2)); const o = new THREE.InstancedMesh(g, M.tk_goods, n); o.instanceMatrix.array.set(S.m); o.name = 'konbini~goods_' + k; o.receiveShadow = true; o.castShadow = false; o.computeBoundingSphere(); zone.add(o); all.push(o); }
+  return all;
+}
+export async function build(G, zones, M, clock, noise) {
+  const { power, dresser } = await tokyoKit(G, M, clock, noise), load = async n => { try { return await loadModels(G, 'tk_' + n); } catch (e) { console.warn('art_lanes: no model', n); return null; } };
+  const names = Object.keys(SETS), [goods, models, ...Ls] = await Promise.all(['goods', 'lparts', ...names].map(load)), I = mat4(0, 0, 0), W = new Merger(), ground = [], ids = [], dress = dresser(ground);
+  names.forEach((n, i) => { if (!Ls[i]) return; ids.push(SETS[n]); for (const k in Ls[i]) W.put(Ls[i][k], I, (k === 'kb_front' ? 'lanes' : SETS[n]) + '~' + k); /* the shop's outside belongs to the street */ }); W.build(M, c => zones[c.split('~')[0]]);
+  for (const id of ids) for (const o of zones[id].children) if (o.isMesh && o.name.startsWith(id + '~')) dress(o);
+  const packs = ids.includes('konbini') ? stock(G, goods, M, zones.konbini) : [];
+  return { ids, ground, own: {}, models: models || {}, update() { power(); const c = G.camera.position, near = Math.hypot(c.x + 53, c.z - 193) < 32; for (const o of packs) o.visible = near; }, view() {}, shade() {}, shadeAll() {} };
+}

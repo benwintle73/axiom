@@ -1,7 +1,8 @@
 // node tools/shot.mjs tools/dev/ammo.mjs --chapter 1|2|3|4|5   machines fall, their ammunition is seen, walked over and counted
-const AT = { 1: [3, 3, 15.5, 0], 2: [1, 0, 24, 0], 3: [1, 0, 40, 0], 4: [0, 3, 22, 0], 5: [1, 0, -9, 0], 6: [2, 0, 40, 0], 7: [2, 4, -13, 0] };
+import { SPOT } from './spots.mjs';
+const AT = { 1: [3, 3, 15.5, 0], 2: [1, 0, 24, 0], 3: [1, 0, 40, 0], 4: [0, 3, 22, 0], 5: [1, 0, -9, 0], 6: [2, 0, 40, 0], 7: [2, 4, -13, 0], 8: [8, 5, 100, 0], 9: [5, 120, 33, 0], ...SPOT };
 export default async ({ ev, shot }) => {
-  const ch = await ev(() => __G.chapter); await ev(([st, x, z, y]) => { document.body.classList.add('playing'); const G = __G; G.test.start(st); G.enemies.clear(); G.player.god = true; G.test.step(.3); G.enemies.clear(); G.test.pose(x, 0, z, y, -.25); window.got = []; window.land = 0; G.events.on('ammo:get', e => got.push([e.r, e.s])); G.events.on('ammo:land', () => land++); }, AT[ch]);
+  const ch = await ev(() => __G.chapter); await ev(([st, x, z, y]) => { document.body.classList.add('playing'); const G = __G; G.test.start(st); G.enemies.clear(); G.player.god = true; G.test.step(.3); G.enemies.clear(); G.test.pose(x, G.chapter > 9 ? G.layout.floorAt(x, z) : 0, z, y, -.25); window.got = []; window.land = 0; G.events.on('ammo:get', e => got.push([e.r, e.s])); G.events.on('ammo:land', () => land++); }, AT[ch]);
   const r = []; const ok = (n, c, x = '') => { r.push(c); console.log((c ? 'ok   ' : 'FAIL ') + n, x); };
   const n0 = await ev(() => __G.renderer.info.programs.length);
   await ev(([, x, z]) => { const G = __G, k = ['sentinel', 'hunter', 'scout']; for (let i = 0; i < 3; i++) G.enemies.spawn({ pos: new G.THREE.Vector3(x - 1.6 + i * 1.6, 0, z - 4.2), kind: k[i] }); G.test.step(.1); for (const e of [...G.enemies.list]) if (e.alive) e.die({ dir: new G.THREE.Vector3(0, 0, -1), part: 'torso', source: 'player' }, new G.THREE.Vector3(0, 0, -1), 40); }, AT[ch]);

@@ -65,6 +65,6 @@ export const layout = {
   objectives: { torch: { p: [0, 0, 11.9], r: 1.4 }, bed: { p: [4.2, 0, 7], r: 1.5 }, door: { p: [0, 0, 2.8], r: 1.4 }, kitchen: { p: [0, 0, -35], r: 1.4 }, lift: { p: [0, 0, -60], r: 1.3 }, crank: { p: [0, 0, -89], r: 1.5 }, panel: { p: [0, 0, 11.9], r: 1.5 } },
   plugs: [{ id: 'steam1', p: [-6.5, 0, -37.8] }, { id: 'steam2', p: [6.5, 0, -44.4] }, { id: 'steam3', p: [-6.5, 0, -49.6] }], fuel: [{ id: 'fuel', p: [-6.4, 0, -90], text: 'Hold E to open the fuel' }, { id: 'prime', p: [6.3, 0, -99], text: 'Hold E to prime it' }],
   // self-driving hospital trolleys: a closed path each, [x, z] corners
-  porters: { corridor: [{ path: [[-1, -9], [-1, -20], [1, -20], [1, -5.5], [-1, -5.5]] }, { path: [[-1, -26], [-1, -33], [1, -33], [1, -23], [-1, -23]] }], plant: [{ path: [[3, -90], [3, -101], [-3, -101], [-3, -84], [3, -84]] }] },
+  porters: { corridor: [{ path: [[-1, -9], [-1, -20], [1, -20], [1, -5.5], [-1, -5.5]] }, { path: [[-1, -26], [-1, -33], [1, -33], [1, -23], [-1, -23]] }], kitchen: [{ path: [[-5, -55], [5, -55], [5, -56.5], [-5, -56.5]] }], plant: [{ path: [[3, -90], [3, -101], [-3, -101], [-3, -84], [3, -84]] }] },
   rushPorters: [[-7.6, -102], [7.6, -102], [0, -102.6]], squads: {},
 };

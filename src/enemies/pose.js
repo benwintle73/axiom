@@ -47,7 +47,7 @@ export class Animator {
     this.limp = new Spring(26, 2.2); this.arms2 = [0, 1].map(() => ({ w: 0, p: V() })); // free arms: where a hand should be, in arm lengths from the shoulder, and how much it is
     this.hitBody = new Spring(150, 13); this.hitHead = new Spring(190, 14); this.hitPos = new Spring(120, 13); this.recoil = new Spring(420, 26); this.hitArm = new Spring(170, 13); this.muzzle = V(); this.muzzleDir = V(0, 0, -1); this.eye = V(); this.gunQ = Qn(); this.gunP = V(); this.onStep = null; this.setup(); this.reset(V(), 0);
   }
-  // free: no rifle, the arms swing or go where arms2 says. screen: a plate held in the left hand. limp: the left arm hangs dead. limps: drags the right leg
+  // free: no rifle, the arms swing or go where arms2 says. screen: a plate held in the left hand. limp: the left arm hangs dead. limps: drags the right leg (below zero: the left)
   setup(o = {}) { this.free = !!o.free; this.screen = o.screen || null; this.limpArm = !!o.limp; this.limps = o.limps || 0; this.gun = this.screen ? GUN_S : GUN; this.hip = this.screen ? HIP_S : null; this.muz = o.muzzle || this.C.muzzle; }
   reset(at, yaw) {
     const pos = this.pos.copy(at).divideScalar(this.S);
@@ -61,7 +61,7 @@ export class Animator {
     return out.set(pos.x + x * c + z * s, 0, pos.z - x * s + z * c);
   }
   // a hit: dir = bullet direction (world), part, strength 0..1.5
-  hit(dir, part, k, side) {
+  hit(dir, part, k, side = Math.random() < .5 ? -1 : 1) {
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), lx = dir.x * c - dir.z * s, lz = dir.x * s + dir.z * c; // to body frame
     if (part === 'head') { this.hitHead.v.x += -lz * -9 * k; this.hitHead.v.z += -lx * 9 * k; this.hitHead.v.y += (Math.random() - .5) * 8 * k; this.hitBody.v.x += lz * 3 * k; this.hitBody.v.z += -lx * 3 * k; }
     else if (part === 'torso') { this.hitBody.v.x += lz * 11 * k; this.hitBody.v.z += -lx * 9 * k; this.hitBody.v.y += -side * lz * 9 * k; this.hitHead.v.x += -lz * 5 * k; this.hitHead.v.z += lx * 3 * k; }
@@ -85,7 +85,7 @@ export class Animator {
     const duty = this.duty, ph = this.phase, mid = Math.cos(TAU * 2 * (ph - duty / 2)), sw = Math.cos(TAU * (ph - duty / 2)), bobA = lerp(.017, -.040, run) * mv, br = Math.sin(this.breath * 1.7) * .0012 * (1 - mv);
     const drop = lerp(lerp(.022, .075, this.stance), .30, ss(cr, 0, .6)) + ss(cr, .5, 1) * .245 + run * mv * .055 + mv * .02 + this.stumble * .20; this.drop = damp(this.drop, drop, 14, dt);
     const psn = Math.sin(this.pelYaw), pcs = Math.cos(this.pelYaw), sway = -sw * lerp(.022, .010, run) * mv + Math.sin(this.breath * .55 + this.seed) * .004 * (1 - mv) * (1 - this.aimW * .7), hipBack = .035 * this.stance + ss(cr, .2, 1) * .02 + kn * .02;
-    const hp = P[B.hips].set(pos.x + (sway - this.limps * .045 * (1 + .6 * sw * mv)) * pcs + hipBack * psn, pos.y + this.hipH - this.drop + bobA * mid + br - this.limps * (.05 + .055 * Math.max(0, sw) * mv), pos.z - sway * psn + hipBack * pcs).add(this.hitPos.x);
+    const hp = P[B.hips].set(pos.x + (sway - this.limps * .045 * (1 + .6 * sw * mv)) * pcs + hipBack * psn, pos.y + this.hipH - this.drop + bobA * mid + br - Math.abs(this.limps) * (.05 + .055 * Math.max(0, this.limps < 0 ? -sw : sw) * mv), pos.z - sway * psn + hipBack * pcs).add(this.hitPos.x);
     // lateral lean shifts the hips over the peeking foot
     const isn = Math.sin(i.yaw), ics = Math.cos(i.yaw), ln = this.lean; hp.x += ln * .10 * ics; hp.z -= ln * .10 * isn;
     // leaning into acceleration and speed (body frame)
@@ -102,7 +102,7 @@ export class Animator {
     qe(Q[B.chest], cy, cPitch, cRoll); Q[B.spine].slerpQuaternions(Q[B.hips], Q[B.chest], .52); this.child(B.chest); this.child(B.neck);
     // --- head
     const hh = this.hitHead.x, ly = i.look ? wrap(i.look.yaw - cy) : 0, lp = i.look ? i.look.pitch : 0; this.lookHold -= dt; if (this.lookHold <= 0 && (Math.abs(ly - this.lookAtY) > .10 || Math.abs(lp - this.lookAtP) > .06)) { this.lookAtY = clamp(ly, -1.15, 1.15); this.lookAtP = clamp(lp, -.6, .6); this.lookHold = .10 + Math.random() * .16; } this.lookYaw = damp(this.lookYaw, this.lookAtY, 24, dt); this.lookPitch = damp(this.lookPitch, this.lookAtP, 24, dt);
-    qe(Q[B.head], cy + this.lookYaw + hh.y, this.lookPitch - .05 - aimS * .10 + hh.x - this.stumble * .55 - this.limps * .10, hh.z + this.limps * .16 - aimS * .13 + ln * .10 + cRoll * .35); Q[B.neck].slerpQuaternions(Q[B.chest], Q[B.head], .5); this.child(B.head); this.eye.set(0, .115, -.09).applyQuaternion(Q[B.head]).add(P[B.head]).multiplyScalar(S);
+    qe(Q[B.head], cy + this.lookYaw + hh.y, this.lookPitch - .05 - aimS * .10 + hh.x - this.stumble * .55 - Math.abs(this.limps) * .10, hh.z + this.limps * .16 - aimS * .13 + ln * .10 + cRoll * .35); Q[B.neck].slerpQuaternions(Q[B.chest], Q[B.head], .5); this.child(B.head); this.eye.set(0, .115, -.09).applyQuaternion(Q[B.head]).add(P[B.head]).multiplyScalar(S);
     // --- rifle
     this.rifle(i, cy, aimS, dt, run, mv, sw);
     this.arms(i, dt);

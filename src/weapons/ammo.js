@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { rnd, clamp } from './util.js';
 // Ammunition from fallen machines: it is thrown clear as they go down, lies there glinting, and is yours when you walk over it. What you have no room for stays on the floor.
-const DROP = { sentinel: [15, 2], hunter: [18, 2], stalker: [14, 2], scout: [8, 1], reaper: [60, 8] }; // [rifle rounds, shells]
+const DROP = { sentinel: [15, 2], hunter: [18, 2], stalker: [14, 2], scout: [8, 1], reaper: [60, 8], mercer: [45, 6] }; // [rifle rounds, shells]
 const N = 14, REACH = 1.9, FLY = .55, CYAN = [.5, 1.7, 2.4];
 export function createAmmo(G, assets, fx, add) {
   const { scene, events: E, physics, camera } = G, { nodes, world } = assets, items = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), T = new THREE.Vector3(), one = new THREE.Vector3(1.5, 1.5, 1.5);
@@ -20,8 +20,10 @@ export function createAmmo(G, assets, fx, add) {
   }
   // nobody is ever left with nothing: when every gun has been empty for a while and none lies near, there is one more magazine at the bottom of the bag
   const left = () => (G.weapons?.slots || []).reduce((n, w) => n + (w.own ? w.mag + w.reserve : 0), 0); let dry = 0;
-  function last(dt) { if (!G.weapons?.armed || !G.player.alive || left() > 0 || items.some(i => (i.x - G.player.pos.x) ** 2 + (i.z - G.player.pos.z) ** 2 < 400)) { dry = 0; return; } if ((dry += dt) > 5) { dry = 0; const got = add(30, 4); if (got[0] || got[1]) E.emit('ammo:get', { r: got[0], s: got[1], p: { x: G.player.pos.x, z: G.player.pos.z } }); } }
+  function last(dt) { if (!G.weapons?.armed || !G.player.alive || left() > 0) { dry = 0; return; } const near = items.some(i => i.t < 99 && Math.abs(i.y - G.player.pos.y) < 1.4 && (i.x - G.player.pos.x) ** 2 + (i.z - G.player.pos.z) ** 2 < 400); if ((dry += dt) > (near ? 14 : 5)) { // what lies on another floor, or behind something, is no use to you
+    dry = 0; const got = add(30, 4); if (got[0] || got[1]) E.emit('ammo:get', { r: got[0], s: got[1], p: { x: G.player.pos.x, z: G.player.pos.z } }); } }
   E.on('enemy:death', p => { if (G.weapons?.armed !== undefined && p.enemy) drop(p.enemy, p.pos || p.enemy.pos); });
+  E.on('boss', p => { if (p.pos && (p.k === 'part' || p.k === 'open' && left() < 70)) drop({ kind: 'mercer' }, p.pos); }); // what it tears off itself, chapter 9
   const clear = () => { items.length = 0; draw(); }; E.on('mission:respawn', clear);
   function draw() {
     let k = 0, s = 0; const own = G.weapons?.has?.('shotgun'); items.forEach(i => {

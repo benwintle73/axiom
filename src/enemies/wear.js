@@ -16,17 +16,21 @@ const BODY = /* glsl */`{ vec3 p = vMP * uWear.x, w = pow( abs( normalize( vMN )
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .30, .285, .26 ) * ( .8 + c * .4 ), rim * .75 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .070, .072, .078 ) * ( .7 + c * .6 ), chip );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .052, .044, .036 ) * ( .6 + b * .8 ), mud * .78 );
   wR = near * ( g1 * .25 + g2 * .35 ) + soot * .22 * white + mud * .30 - chip * .05; wM = chip * .8; wBump = ( g1 * .0011 * near + g2 * .00055 * fine - ( chip + rim * .35 ) * .0010 * near ) / uWear.x; }`;
+// a winter and a half outside: the white has gone the color of old teeth, rust runs from every seam and chip, and snow lies on what faces up
+const OLD = BODY.replace('diffuseColor.rgb *= 1. +', `{ float ru = smoothstep( .40, .80, run * .75 + ( 1. - ao ) * .7 + ( b - .5 ) * .35 ), ed = max( rim, chip * smoothstep( .35, .7, b ) ); diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( .86, .80, .66 ), white * ( .7 + .3 * a ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .23, .095, .035 ) * ( .6 + c * .8 ), clamp( ru * .42 * white + ed * .8, 0., .85 ) ); }
+  diffuseColor.rgb *= 1. +`).replace('wR = near', `float sn = smoothstep( .55, .78, up + ( b - .5 ) * .5 + ( c - .5 ) * .2 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .74, .78, .84 ), sn * .9 );
+  wR = sn * .5 + near`);
 let grain = null;
 export function wear(G, mat, kind, size) {
-  const K = { sentinel: [.12, .28, .8], reaper: [.35, .4, 1], hunter: [.25, .35, .9], scout: [.2, .3, 0], stalker: [.35, .8, .8] }[kind] || [1, .8, 1];
+  const old = G.chapter === 8, K = old ? [.95, 1.1, .7] : { sentinel: [.12, .28, .8], reaper: [.35, .4, 1], hunter: [.25, .35, .9], scout: [.2, .3, 0], stalker: [.35, .8, .8] }[kind] || [1, .8, 1];
   grain ||= new THREE.TextureLoader().loadAsync(G.assetBase + 'hd/textures/grain_metal.webp').then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; });
   return grain.then(t => {
     const u = { uGrain: { value: t }, uWear: { value: new THREE.Vector4(size, ...K) } }, at = (s, a, b) => { if (!s.includes(a)) console.warn('machine wear: missing', a); return s.replace(a, () => b); };
     mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, u);
       sh.vertexShader = at(at(at(sh.vertexShader, '#include <common>', '#include <common>\nvarying vec3 vMP, vMN;'), '#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvMN = objectNormal;'), '#include <begin_vertex>', '#include <begin_vertex>\nvMP = position;');
-      let f = at(sh.fragmentShader, '#include <common>', '#include <common>\n' + HEAD); f = at(f, '#include <map_fragment>', '#include <map_fragment>\n' + BODY); f = at(f, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp( roughnessFactor + wR, .08, 1. );'); f = at(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = max( metalnessFactor, wM );');
+      let f = at(sh.fragmentShader, '#include <common>', '#include <common>\n' + HEAD); f = at(f, '#include <map_fragment>', '#include <map_fragment>\n' + (old ? OLD : BODY)); f = at(f, '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp( roughnessFactor + wR, .08, 1. );'); f = at(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = max( metalnessFactor, wM );');
       sh.fragmentShader = at(f, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 sx = dFdx( - vViewPosition ), sy = dFdy( - vViewPosition ), r1 = cross( sy, normal ), r2 = cross( normal, sx ); float det = dot( sx, r1 ), hx = clamp( dFdx( wBump ), -.0012, .0012 ), hy = clamp( dFdy( wBump ), -.0012, .0012 ); normal = normalize( abs( det ) * normal - sign( det ) * ( hx * r1 + hy * r2 ) ); }`); };
-    mat.customProgramCacheKey = () => 'machine-wear'; mat.userData.wear = true; return mat;
+    mat.customProgramCacheKey = () => old ? 'machine-wear-old' : 'machine-wear'; mat.userData.wear = true; return mat;
   });
 }

@@ -1,0 +1,3 @@
+import { layout } from '../../../../src/level/white/layout.js'; export { layout };
+const A = { shell: [.80, .81, .81], pass13: [.60, .62, .62], passRoof: [.60, .62, .62], chair: [.20, .20, .20], lime: [.18, .14, .10], bakery: [.44, .28, .18], front13: [.34, .24, .18], corner13: [.34, .28, .22], hall13: [.56, .52, .44], hallRoof13: [.52, .49, .42], arch13: [.26, .14, .10], archRoof13: [.24, .15, .11], bench13: [.30, .20, .12] };
+export function albedo(b, y, z, x) { if (b !== 'g') return A[b.kind] || [.32, .24, .16]; if (x < -100) return [.10, .10, .10]; if (x < 100) return z > 30 ? [.40, .42, .42] : [.80, .81, .81]; if (layout.roomAt(x, z)) return x > 210 ? [.32, .24, .16] : [.24, .23, .21]; return Math.abs(x - 210) < 7 ? [.18, .17, .16] : [.34, .33, .31]; }

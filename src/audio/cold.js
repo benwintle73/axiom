@@ -74,7 +74,7 @@ export const cold = {
   // ---------------------------------------------------------------- score. Mostly it is not there
   score(A, h, lv, m) {
     const s = m?.stage ?? 0, st = m?.step || 0, cin = A.story || A.done || A.dead || !(A.hush > .4) || (m?.takeT || 0) > 0, k = {}, R = A.room; if (!cin) {
-      if (s === 0) k.m_ward = st === 0 ? .7 : st >= 4 ? .75 : 0; if (s === 1) { k.m_halls = A.come > .5 ? .25 : .85; k.m_seen = A.come > .5 ? 1 : 0; }
+      if (s === 0) { k.m_ward = st === 0 ? .7 : st >= 4 ? .75 : 0; if (st === 3) { k.m_halls = A.come > .5 ? .25 : .85; k.m_seen = A.come > .5 ? 1 : 0; } } if (s === 1) { k.m_halls = A.come > .5 ? .25 : .85; k.m_seen = A.come > .5 ? 1 : 0; }
       if (s === 2) k.m_oven = [.9, .75, .6, .3][m.out || 0]; if (s === 3) { const run = A.G.power?.v.plant > .5; if (!run) { k.m_halls = st < 2 ? A.come > .5 ? .2 : .7 : 0; k.m_crank = st < 2 ? 0 : [.45, .75, 1][st - 2] ?? 0; k.m_seen = st < 2 && A.come > .5 ? 1 : 0; } }
       if (s === 4) { const n = A.asking || 0; k.m_ward = n || A.over ? 0 : .6; if (n > 0 && !A.over && !A.dipped) { k.m_a1 = 1; k.m_a2 = n > 1 ? .55 + .15 * (n - 1) : 0; k.m_a3 = n > 3 ? .55 + .4 * (n - 4) : 0; } }
     } for (const q of LAYERS) lv(q, k[q] || 0, q === 'm_seen' ? 0 : q === 'm_crank' || q[2] === 'a' ? 1.28 : 2.56);

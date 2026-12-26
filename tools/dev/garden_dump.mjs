@@ -1,0 +1,4 @@
+// node tools/dev/garden_dump.mjs out.json : chapter 8 layout and heights, for tools/blender/gd_*.py
+import fs from 'fs'; import * as Q from '../../src/level/garden/layout.js'; import * as HH from '../../src/level/garden/height.js'; const L = Q.layout, pick = {}; for (const k of ['CARBOX', 'SEATS', 'COTTAGES', 'LEMONS', 'FOUNTAIN', 'STAND', 'SHOPS', 'SCHOOL', 'HOTEL', 'TABLES', 'BENCHES', 'LAMPS', 'OAKS', 'HOUSE', 'TRAIN8', 'GALLERY', 'PLATFORM', 'POINTS', 'BOX8']) pick[k] = Q[k];
+fs.writeFileSync(process.argv[2], JSON.stringify({ boxes: L.boxes, doors: L.doors, lights: L.lights, windows: Q.WINDOWS, ...pick, land: {}, grid: { x0: -50, z0: -94, nx: 171, nz: 261, h: Array.from({ length: 171 * 261 }, (_, i) => +HH.land(-50 + i % 171, -94 + (i / 171 | 0)).toFixed(3)) } }));
+console.log(L.boxes.length, 'boxes', L.lights.length, 'lights');
