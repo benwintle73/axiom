@@ -17,11 +17,13 @@ def mat(nd):
     M = np.eye(4); x, y, z, w = nd.get('rotation', [0, 0, 0, 1]); M[:3, :3] = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]) * np.array(nd.get('scale', [1, 1, 1])); M[:3, 3] = nd.get('translation', [0, 0, 0]); return M
 # the far towers stand where the rooms are: the game switches them off by zone, here the part of them inside a room is cut away
 ROOMS = [((-11.8, -1, 27.1), (11.8, 9.8, 42)), ((-18.5, -1, -98.6), (18.5, 6.8, -51.9)), ((-15.6, -1, -222.6), (15.6, 6, -151.5))]
-def cut(v, n, uv, col, T):
+# each open place has its own skyline, and the game shows only one of them. Here both stand, so each is cut out of the other's streets
+STREET = ((-31, -2, -56), (31, 200, 60)); SQUARE = ((-31, -2, -150), (31, 200, -97.2))
+def cut(v, n, uv, col, T, rooms):
     A = np.c_[v, n, uv, col]; out = []; keep = np.ones(len(T), bool); base = len(A); extra = []
     for k, t in enumerate(T):
         polys = [A[t]]; hit = False
-        for lo, hi in ROOMS:
+        for lo, hi in rooms:
             nxt = []
             for q in polys:
                 if any(q[:, a].max() <= lo[a] or q[:, a].min() >= hi[a] for a in range(3)): nxt.append(q); continue
@@ -55,7 +57,7 @@ for nd in J['nodes']:
         nrm = acc(A['NORMAL'])[:, :3] @ N3.T if 'NORMAL' in A else np.zeros_like(v); nrm = nrm / np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-9)
         uv = acc(A['TEXCOORD_0']) if 'TEXCOORD_0' in A else np.zeros((len(v), 2)); col = acc(A['COLOR_0']) if 'COLOR_0' in A else np.ones((len(v), 4)); col = np.c_[col, np.ones(len(v))] if col.shape[1] == 3 else col
         if 'back_' in nm and not os.environ.get('NOCUT'):
-            v, nrm, uv, col, T, h = cut(v, nrm, uv, col, T)
+            v, nrm, uv, col, T, h = cut(v, nrm, uv, col, T, ROOMS + ([STREET] if 'back_plaza' in nm else [SQUARE]))
             if h: cuts[k] = cuts.get(k, 0) + h
             if not len(T): continue
         c = v[T].mean(1); machine = 'SK_' in nm; far = np.abs(c[:, 0]) > 40
