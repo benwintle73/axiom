@@ -22,6 +22,7 @@ for q in S['scenery']:
         e = arr(q['ex'], n=3 if q['name'] == 'life_float' else 2)
         if q['name'] == 'life_float': V = V + np.c_[e[:, 0], np.full(len(e), W - .03), e[:, 1]]; ex = np.c_[e[:, :2], e[:, 2], e[:, 2] * 0]  # x and z of its middle, then its phase
         else: ex = np.c_[e, e * 0]
+    if q['mat'] == 'sb_rubber': k = np.einsum('ij,ij->i', np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), N[T].mean(1)) < 0; T = np.where(k[:, None], T[:, [0, 2, 1]], T) # the overhead lines are wound inwards: the page draws both sides, Unreal does not
     tag = np.zeros(len(T), 'i4'); tags = ['made']
     if q['parts']:
         k = 0
@@ -51,12 +52,14 @@ def tex(u, ch):
     src = D + u if u.startswith('ch2_canvas') else A + u; n = os.path.splitext(os.path.basename(src))[0]
     if n not in files: files[n] = ch; im = Image.open(src); im.convert('RGBA' if im.mode in ('RGBA', 'LA', 'P') else 'RGB').save(O + f'tex/{n}.png')
     return n
+def mean_of(n): a = np.asarray(Image.open(O + f'tex/{n}.png').convert('RGB').resize((256, 256)), 'f8') / 255; return [round(float(v), 4) for v in np.where(a < .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4).reshape(-1, 3).mean(0)]
 used = {p['mat'] for p in pieces}; ML = []
 for m in S['mats']:
     if m['name'] not in used: continue
-    t = {k: [tex(v, k), *(m.get('repeat') or [1, 1]), 0, 0] for k, v in m['tex'].items()}; ML.append({**{k: m.get(k) for k in ('name', 'type', 'color', 'emissive', 'ei', 'rough', 'metal', 'opacity', 'transparent', 'alphaTest', 'side', 'vc', 'clearcoat', 'normalScale')}, 'tex': t})
+    t = {k: [tex(v, k), *(m.get('repeat') or [1, 1]), 0, 0] for k, v in m['tex'].items()}; mean = mean_of(t['map'][0]) if 'map' in t else [1, 1, 1]; ML.append({**{k: m.get(k) for k in ('name', 'type', 'color', 'emissive', 'ei', 'rough', 'metal', 'opacity', 'transparent', 'alphaTest', 'side', 'vc', 'clearcoat', 'normalScale')}, 'tex': t, 'mean': mean})
 for n in ('sb_ground', 'sb_pane', 'city_rooms', 'city_noise'): tex(f'textures/{n}.webp', 'aoMap' if n in ('sb_ground', 'city_noise') else 'map')
 # ---- the water: sheets, a fine patch that follows the eye, where its edge is, what floats along it
+gx, gz = np.meshgrid(np.linspace(-84, 84, 337), np.linspace(-66, 63, 259)); V = np.c_[gx.ravel(), np.full(gx.size, W), gz.ravel()]; i = (np.arange(258)[:, None] * 337 + np.arange(336)).ravel(); write(O + 'water/water_sheet.glb', 'water_sheet', V, np.tile([0, 1., 0], (len(V), 1)), V[:, [0, 2]], None, np.concatenate([np.c_[i, i + 337, i + 1], np.c_[i + 1, i + 337, i + 338]])) # half a metre a cell: the picture water_mask.png cuts the houses out, and the end in the tunnel can sink
 for q in S['water']: V = arr(q['pos'], n=3); T = arr(q['idx'], '<u4', 3); write(O + f"water/{q['name']}.glb", q['name'], V, np.tile([0, 1., 0], (len(V), 1)), V[:, [0, 2]], None, T)
 G = 320; g = np.linspace(-14, 14, G + 1); X, Z = np.meshgrid(g, g); V = np.c_[X.ravel(), np.zeros(X.size), Z.ravel()]; i = np.arange(G * (G + 1)).reshape(G, G + 1)[:, :-1].ravel(); write(O + 'water/water_patch.glb', 'water_patch', V, np.tile([0, 1., 0], (len(V), 1)), np.c_[X.ravel() / 28 + .5, Z.ravel() / 28 + .5], None, np.concatenate([np.c_[i, i + G + 1, i + 1], np.c_[i + 1, i + G + 1, i + G + 2]]))
 def quads(name, n, box): # n loose quads; the shader puts each one in its place. The box only tells the engine how far they go

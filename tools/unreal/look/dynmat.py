@@ -28,13 +28,14 @@ def body(name, kind):
     CO(m, custom(m, 'return E*T*K;', dict(E=(emi, 'RGB'), T=(vec(m, 'GlowTint', (0, 0, 0, 1), 1300), ''), K=(scalar(m, 'GlowPower', 1, 1350), '')), y=900), '', MP.MP_EMISSIVE_COLOR)
     if kind == 'coat': m.set_editor_property('shading_model', U.MaterialShadingModel.MSM_CLEAR_COAT); print('coat', U.StreetTools.connect_coat(scalar(m, 'Coat', .33, 1500), scalar(m, 'CoatRough', .28, 1550)))
     if kind == 'decal': m.set_editor_property('blend_mode', U.BlendMode.BLEND_TRANSLUCENT); m.set_editor_property('translucency_lighting_mode', U.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING); CO(m, custom(m, 'return A*lerp(1,V,HasVC);', dict(A=(base, 'A'), V=(vc, 'A'), HasVC=ps['HasVC']), F1), '', MP.MP_OPACITY)
+    if kind == 'cut': m.set_editor_property('blend_mode', U.BlendMode.BLEND_MASKED); m.set_editor_property('two_sided', True); CO(m, base, 'A', MP.MP_OPACITY_MASK)
     ME.recompile_material(m); return m
 def flat(name, code, ins, blend=U.BlendMode.BLEND_ADDITIVE, alpha=None): # light of its own, nothing falls on it
     m = dfresh(name); m.set_editor_property('shading_model', U.MaterialShadingModel.MSM_UNLIT); m.set_editor_property('blend_mode', blend); m.set_editor_property('two_sided', blend != U.BlendMode.BLEND_OPAQUE); m.set_editor_property('used_with_nanite', blend == U.BlendMode.BLEND_OPAQUE); m.set_editor_property('used_with_instanced_static_meshes', True); i = ins(m); e = custom(m, code, i, more=(('Al', F1),) if alpha else ()); CO(m, e, 'return' if alpha else '', MP.MP_EMISSIVE_COLOR)
     if alpha: CO(m, e, 'Al', MP.MP_OPACITY)
     ME.recompile_material(m); return m
 VCN = lambda m: node(m, U.MaterialExpressionVertexColor, -1100, 1200)
-DM = {k: body('M_Dyn_' + k, k) for k in ('solid', 'coat', 'decal')}
+DM = {k: body('M_Dyn_' + k, k) for k in ('solid', 'coat', 'decal', 'cut')}
 OPQ = U.BlendMode.BLEND_OPAQUE; DM['glow'] = flat('M_Glow', 'return T.rgb*K;', lambda m: dict(T=(vec(m, 'Tint', (0, 0, 0, 1), 0), ''), K=(scalar(m, 'Gain', 3.6, 100), '')), OPQ)
 DM['beam'] = flat('M_Beam', 'return V*V*T.rgb*K;', lambda m: dict(V=(VCN(m), ''), T=(vec(m, 'Tint', (0, 0, 0, 1), 0), ''), K=(scalar(m, 'Gain', 3.0, 100), '')))
 # the scout's light, as the game draws it: lit rain, brightest through its middle, nothing at its outline or in front of your face; and the soft pool where it lands
@@ -82,7 +83,7 @@ flat('M_Pulse', PULSE, lambda m: dict(P=(node(m, U.MaterialExpressionWorldPositi
 # ---- one instance per look, then the meshes
 DI = {}
 def inst(q, key):
-    n = 'MI_' + (q['name'] or key); kind = 'glow' if any(k in key for k in ('_glow', '_heat')) and 'charge' not in key or key.endswith('_light') else 'air' if key.endswith('enemy_beam') else 'pool' if key.endswith('enemy_beam_1') else 'beam' if 'beam' in key else 'screen' if key.endswith('_screen') else 'lens' if key.endswith('_lens') else 'decal' if q['transparent'] else 'coat' if (q.get('clearcoat') or 0) > .1 else 'solid'
+    n = 'MI_' + (q['name'] or key); kind = 'glow' if any(k in key for k in ('_glow', '_heat')) and 'charge' not in key or key.endswith('_light') or (q.get('type') == 'MeshBasicMaterial' and not q['tex'] and not q['transparent']) else 'air' if key.endswith('enemy_beam') else 'pool' if key.endswith('enemy_beam_1') else 'beam' if 'beam' in key or q.get('additive') else 'screen' if key.endswith('_screen') else 'lens' if key.endswith('_lens') else 'decal' if q['transparent'] else 'cut' if q.get('alphaTest') else 'coat' if (q.get('clearcoat') or 0) > .1 else 'solid'
     tx = q['tex']; n = 'MI_' + '_'.join(str(v) for v in (q['name'] or key, *(tx.get('map') or '').split('_')[-2:]) if v) if q['name'] == 'machine' else n; n = n if kind not in ('glow', 'beam', 'air', 'pool', 'lens', 'screen') else 'MI_' + key.split('_b')[0] if kind == 'glow' else 'MI_' + key
     if n in DI: return DI[n]
     p = f'{DP}/{n}'; i = EA.load_asset(p) if EA.does_asset_exist(p) else AT.create_asset(n, DP, U.MaterialInstanceConstant, U.MaterialInstanceConstantFactoryNew()); ME.set_material_instance_parent(i, DM[kind]); DI[n] = i; V = lambda a, v: ME.set_material_instance_scalar_parameter_value(i, a, float(v)); C = lambda a, c: ME.set_material_instance_vector_parameter_value(i, a, U.LinearColor(*[float(v) for v in c[:3]], 1))
