@@ -1,5 +1,5 @@
 # the materials of everything that moves, and the effects. Runs in the open editor after the look scripts; dyn.py comes next
-import json, os, math
+import json, os, math, re
 DJ = json.load(open('/work/pack/dyn/dyn.json')); DP = '/Game/Street/Dyn'; X = U.MaterialExpressionCustom
 if not EA.does_directory_exist(DP): EA.make_directory(DP)
 def dtex(n, ch):
@@ -46,6 +46,29 @@ def air(m):
 DM['air'] = flat('M_BeamAir', 'float3 V=CP-P; float d=length(V)*.01; float f=abs(dot(normalize(normalize(R)+.26*normalize(A)),normalize(V))); float u=saturate(-LP.y*.01); return pow(1-u,1.6)*f*f*(3-2*f)*smoothstep(.4,3.2,d)*T.rgb*K;', air)
 DM['pool'] = flat('M_BeamPool', 'return V.r*T.rgb*K;', lambda m: dict(V=(VCN(m), ''), T=(vec(m, 'Tint', (0, 0, 0, 1), 0), ''), K=(scalar(m, 'Gain', .5, 100), '')))
 DM['screen'] = flat('M_Screen', 'return B*T.rgb*K;', lambda m: dict(B=(dtexp(m, 'Base', '/Engine/EngineResources/Black', ST.SAMPLERTYPE_COLOR, UV(m, 0), 300), 'RGB'), T=(vec(m, 'Tint', (1.9, 1.9, 1.9, 1), 0), ''), K=(scalar(m, 'Gain', 1.6, 100), '')), OPQ)
+# ---- the living street (src/level/alive.js, small.js, homes.js). Painted light: a room behind its glass, a searchlight, shots over the roofs. The colours came as their square root
+LIT = 'float3 c=V*V*lerp(1.0.xxx,M*MA,HasM)*T*TA*K; if(Edge>.5){ float3 n=normalize(R), v=normalize(CP-P); c*=pow(abs(dot(n,v)),1.8); } return c;'
+def lit(m):
+    lp = node(m, U.MaterialExpressionLocalPosition, -1900, 300); rad = custom(m, 'return normalize(float3(P.x,P.y,0)+1e-5);', dict(P=(lp, '')), F3); a = ldir(m, 300); link(rad, '', a, ''); t = vec(m, 'Tint', (1, 1, 1, 1), 0); b = dtexp(m, 'Base', BASE_W, ST.SAMPLERTYPE_COLOR, UV(m, 0), 500); return dict(V=(VCN(m), ''), M=(b, 'RGB'), MA=(b, 'A'), HasM=(scalar(m, 'HasM', 0, 700), ''), T=(t, ''), TA=(t, 'A'), Edge=(scalar(m, 'Edge', 0, 800), ''), R=(a, ''), CP=(node(m, U.MaterialExpressionCameraPositionWS, -1100, 900), ''), P=(node(m, U.MaterialExpressionWorldPosition, -1100, 1000), ''), K=(scalar(m, 'Gain', 1, 100), ''))
+LIVING = ('w_home_', 'w_busy_fan', 'w_war_', 'i_small_', 'i_alive_cables'); STREET = any(d['key'].startswith(LIVING) for d in DJ['list'])
+if STREET:
+    DM['lit'] = flat('M_Lit', LIT, lit, OPQ); DM['lit'].set_editor_property('two_sided', True); ME.recompile_material(DM['lit']); DM['litadd'] = flat('M_LitAdd', LIT, lit); MPC1 = numbers(**STATE1)
+    SMALL = json.load(open('/work/small.json')); WAY = U.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_INSTANCE
+    NOISE3 = 'struct N_ { float H(float3 p){ return frac(sin(dot(p,float3(127.1,311.7,74.7)))*43758.5453); } float N(float3 p){ float3 i=floor(p), f=p-i; f=f*f*(3-2*f); return lerp(lerp(lerp(H(i),H(i+float3(1,0,0)),f.x),lerp(H(i+float3(0,1,0)),H(i+float3(1,1,0)),f.x),f.y),lerp(lerp(H(i+float3(0,0,1)),H(i+float3(1,0,1)),f.x),lerp(H(i+float3(0,1,1)),H(i+float3(1,1,1)),f.x),f.y),f.z); } } S; '
+    def one(m, y): # four numbers of its own, its place before it was put anywhere, and which way its own axes point
+        q = [node(m, U.MaterialExpressionPerInstanceCustomData, -1900, y + 60 * i, data_index=i, const_default_value=0) for i in range(4)]; lp = node(m, U.MaterialExpressionLocalPosition, -1900, y + 260); ax = []
+        for i, c in enumerate(((1, 0, 0), (0, 1, 0), (0, 0, 1))): t = node(m, U.MaterialExpressionTransform, -1500, y + 320 + 60 * i, transform_source_type=WAY, transform_type=U.MaterialVectorCoordTransform.TRANSFORM_WORLD); link(node(m, U.MaterialExpressionConstant3Vector, -1900, y + 320 + 60 * i, constant=U.LinearColor(*c, 1)), '', t, ''); ax.append(t)
+        return dict(**{'q%d' % i: (e, '') for i, e in enumerate(q)}, L=(lp, ''), X=(ax[0], ''), Y=(ax[1], ''), Z=(ax[2], '')), lp
+    def beast(kind): # fur and feathers over the painted colours; the gait is the browser's own, turned over by small_hlsl.mjs
+        m = dfresh('M_Small_' + kind); m.set_editor_property('used_with_instanced_static_meshes', True); m.set_editor_property('two_sided', kind == 'fly'); m.set_editor_property('tangent_space_normal', False); vc = node(m, U.MaterialExpressionVertexColor, -1100, 1200); i, lp = one(m, 0); vn = node(m, U.MaterialExpressionVertexNormalWS, -1900, 700)
+        w = custom(m, SMALL[kind] + ' float3 p=float3(L.x,L.z,L.y)*.01, o=p, n0=float3(dot(N,X),dot(N,Z),dot(N,Y)), n=n0; S.small(p,n,float4(q0,q1,q2,q3)); float3 d=(p-o)*100; Wn=normalize(n.x*X+n.z*Y+n.y*Z); return d.x*X+d.z*Y+d.y*Z;', dict(**i, N=(vn, '')), more=(('Wn', F3),), x=-700); CO(m, w, 'return', MP.MP_WORLD_POSITION_OFFSET)
+        v = node(m, U.MaterialExpressionVertexInterpolator, -300, 700); link(w, 'Wn', v, ''); CO(m, v, '', MP.MP_NORMAL) if kind != 'fly' else CO(m, custom(m, 'return N*F;', dict(N=(v, ''), F=(node(m, U.MaterialExpressionTwoSidedSign, -300, 800), ''))), '', MP.MP_NORMAL); at = node(m, U.MaterialExpressionVertexInterpolator, -300, 900); link(lp, '', at, '')
+        fur = '(.6+.8*(S.N(float3(o.xy*900,o.z*130))*.6+S.N(o*60)*.4))*lerp(.4,1,A)' if kind == 'rat' else '(.82+.36*S.N(o*90))*lerp(.5,1,A)'
+        CO(m, custom(m, NOISE3 + 'float3 o=float3(L.x,L.z,L.y)*.01; return C.rgb*V*V*' + fur + ';', dict(L=(at, ''), C=(vec(m, 'Color', (1, 1, 1, 1), -900), ''), V=(vc, ''), A=(vc, 'A'))), '', MP.MP_BASE_COLOR); CO(m, scalar(m, 'Rough', .64, 1000), '', MP.MP_ROUGHNESS); ME.recompile_material(m); return m
+    for k in ('rat', 'bird', 'fly'): DM['small_' + k] = beast(k)
+    m = dfresh('M_Cable'); m.set_editor_property('used_with_instanced_static_meshes', True); i, lp = one(m, 0) # torn cables swing by the game's clock, so the sparks leave their ends
+    CO(m, custom(m, 'float3 p=float3(L.x,L.z,L.y)*.01, t=p; float k=-p.y, l=q0, b=k*k; t.y=-k*l+b*q2*.22*l; float sw=G.x*.55+sin(T.x*(2.6/sqrt(max(l,.01)))+q1)*(.05+.22*G.x); t.xz+=G.yz*sw*b*l*.55+float2(sin(q1*7),cos(q1*5))*b*q2*.34*l+float2(cos(k*9+q1),sin(k*7+q1))*.05*k; float3 d=(t-p)*100; return d.x*X+d.z*Y+d.y*Z;', dict(**i, T=(num(m, MPC1, 'time', 800), ''), G=(num(m, MPC1, 'gust', 900), '')), x=-700), '', MP.MP_WORLD_POSITION_OFFSET)
+    c = vec(m, 'Color', (.02, .02, .02, 1), 1000); CO(m, c, '', MP.MP_BASE_COLOR); CO(m, scalar(m, 'Rough', .55, 1100), '', MP.MP_ROUGHNESS); ME.recompile_material(m); DM['cable'] = m
 LENS = '''float2 s=(VP*2-1)*float2(1,-1); float3 v=normalize(float3(s*Tan.xy,-1)); float3 d=float3(dot(v,AX.xyz),dot(v,AY.xyz),dot(v,AZ.xyz)); float2 a=d.xy/max(-d.z,.05); float r=length(a); float2 b=abs(a); float fw=fwidth(r)+1e-6;
 #define LN(D,w) (1-smoothstep((w),(w)+fw*1.4,(D)))
 float k; float3 c; if(Gun<.5){ k=LN(r,.0017); k=max(k,LN(abs(r-.031),.0005)*step(.018,a.y)); k=max(k,LN(b.y,.00045)*step(.027,b.x)*step(b.x,.044)); k=max(k,LN(b.x,.00045)*step(a.y,-.030)*step(-.040,a.y)); c=lerp(float3(2.2,3.7,4.6),float3(5.4,1.5,.5),LN(r,.0017)); } else { k=LN(r,.0024); float2 d2=b-float2(.050,.040); float bx=abs(max(d2.x,d2.y)); k=max(k,LN(bx,.0010)*step(.026,b.x)*step(.018,b.y)); c=float3(5.6,2.5,.30); }
@@ -82,15 +105,21 @@ float3 g=float3(NZ(q.yz*.55+Sd).r,NZ(q.zx*.55+Sd*2).r,NZ(q.xy*.55+Sd*3).r), g2=f
 flat('M_Pulse', PULSE, lambda m: dict(P=(node(m, U.MaterialExpressionWorldPosition, -1100, 0), ''), N=(node(m, U.MaterialExpressionVertexNormalWS, -1100, 100), ''), CP=(node(m, U.MaterialExpressionCameraPositionWS, -1100, 200), ''), O=(node(m, U.MaterialExpressionObjectPositionWS, -1100, 300), ''), Noi=(tobj(m, 'fx_noise'), ''), Kk=(scalar(m, 'K', 2, 400), ''), Sd=(scalar(m, 'Seed', 0, 500), ''), K=(scalar(m, 'Gain', 3.2, 600), '')))
 # ---- one instance per look, then the meshes
 DI = {}
+GAIN = (('w_home_', 1), ('w_busy_fan', 1.2), ('w_war_', 1.5)) # rooms stand beside the painted ones, so they burn as bright (look/room.hlsl)
 def inst(q, key):
-    n = 'MI_' + (q['name'] or key); kind = 'glow' if any(k in key for k in ('_glow', '_heat')) and 'charge' not in key or key.endswith('_light') or (q.get('type') == 'MeshBasicMaterial' and not q['tex'] and not q['transparent']) else 'air' if key.endswith('enemy_beam') else 'pool' if key.endswith('enemy_beam_1') else 'beam' if 'beam' in key or q.get('additive') else 'screen' if key.endswith('_screen') else 'lens' if key.endswith('_lens') else 'decal' if q['transparent'] else 'cut' if q.get('alphaTest') else 'coat' if (q.get('clearcoat') or 0) > .1 else 'solid'
-    tx = q['tex']; n = 'MI_' + '_'.join(str(v) for v in (q['name'] or key, *(tx.get('map') or '').split('_')[-2:]) if v) if q['name'] == 'machine' else n; n = n if kind not in ('glow', 'beam', 'air', 'pool', 'lens', 'screen') else 'MI_' + key.split('_b')[0] if kind == 'glow' else 'MI_' + key
+    n = 'MI_' + (q['name'] or key); living = key.startswith(LIVING); kind = q['name'] if living and q['name'] in DM else 'cable' if key == 'i_alive_cables' else ('litadd' if q.get('additive') else 'lit') if living and q.get('type') == 'MeshBasicMaterial' else 'glow' if any(k in key for k in ('_glow', '_heat')) and 'charge' not in key or key.endswith('_light') or (q.get('type') == 'MeshBasicMaterial' and not q['tex'] and not q['transparent']) else 'air' if key.endswith('enemy_beam') else 'pool' if key.endswith('enemy_beam_1') else 'beam' if 'beam' in key or q.get('additive') else 'screen' if key.endswith('_screen') else 'lens' if key.endswith('_lens') else 'decal' if q['transparent'] else 'cut' if q.get('alphaTest') else 'coat' if (q.get('clearcoat') or 0) > .1 else 'solid'
+    tx = q['tex']; n = 'MI_' + '_'.join(str(v) for v in (q['name'] or key, *(tx.get('map') or '').split('_')[-2:]) if v) if q['name'] == 'machine' else n; n = n if kind not in ('glow', 'beam', 'air', 'pool', 'lens', 'screen', 'lit', 'litadd') else 'MI_' + re.sub(r'_b\d+$', '', key) if kind == 'glow' else 'MI_' + key
     if n in DI: return DI[n]
     p = f'{DP}/{n}'; i = EA.load_asset(p) if EA.does_asset_exist(p) else AT.create_asset(n, DP, U.MaterialInstanceConstant, U.MaterialInstanceConstantFactoryNew()); ME.set_material_instance_parent(i, DM[kind]); DI[n] = i; V = lambda a, v: ME.set_material_instance_scalar_parameter_value(i, a, float(v)); C = lambda a, c: ME.set_material_instance_vector_parameter_value(i, a, U.LinearColor(*[float(v) for v in c[:3]], 1))
-    if kind == 'lens': V('Gun', 1 if '_bk_' in key else 0)
+    if kind.startswith(('small_', 'cable')): C('Color', q['color']); V('Rough', q['rough'])
+    elif kind.startswith('lit'):
+        C('Tint', q['color']); V('Gain', next(v for k, v in GAIN if key.startswith(k))); V('Edge', 1 if key.startswith('w_war_beam') else 0)
+        if tx.get('map'): V('HasM', 1); ME.set_material_instance_texture_parameter_value(i, 'Base', EA.load_asset('/Game/Street/Tex/' + tx['map']))
+    elif kind == 'lens': V('Gun', 1 if '_bk_' in key else 0)
     elif kind in ('glow', 'beam', 'air', 'pool'): C('Tint', [a * (q.get('ei') or 1) for a in q['emissive']] if q.get('emissive') and max(q['emissive']) > 0 else q['color'] or (1, 1, 1))
     elif kind != 'screen':
         T = lambda a, k: tx.get(k) and ME.set_material_instance_texture_parameter_value(i, a, EA.load_asset('/Game/Street/Tex/' + tx[k])); T('Base', 'map'); T('Normal', 'normalMap'); T('Orm', 'roughnessMap'); C('Color', q['color']); V('Rough', q['rough']); V('Metal', q['metal']); V('HasOrm', 1 if tx.get('roughnessMap') else 0); V('HasVC', 1 if q['vc'] else 0); V('NK', abs((q.get('normalScale') or [1])[0])); V('FlipV', 0 if (tx.get('map') or '').startswith(('weapons', 'enemy')) else 1); V('Kind', 2 if 'hand' in (q['name'] or '') else 1 if 'weapon' in (q['name'] or '') else 0)
         if q.get('emissive') and max(q['emissive']) > 0 and q['name'] != 'machine': C('GlowTint', q['emissive']); V('GlowPower', (q['ei'] or 1) * 1.6); T('Glow', 'emissiveMap')
+    if q.get('side') == 2 and kind == 'solid' and key.startswith(('i_alive', 'w_sign', 'w_busy')): o = i.get_editor_property('base_property_overrides'); o.set_editor_property('override_two_sided', True); o.set_editor_property('two_sided', True); i.set_editor_property('base_property_overrides', o) # a page has two faces
     ME.update_material_instance(i); return i
 [inst(d['mat'], d['key']) for d in DJ['list']]; print('MATS', len(DI), EA.save_directory('/Game/Street', only_if_is_dirty=True))

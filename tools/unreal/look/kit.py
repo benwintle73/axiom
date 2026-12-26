@@ -36,6 +36,13 @@ LT = {'L_' + l['id']: l for l in S['lights']}
 def bring(t):  # a picture already in and unchanged is left alone: bringing it in twice can hang the editor
     f = '/work/proj/Content/' + str(t.destination_path)[6:] + '/' + str(t.destination_name) + '.uasset'
     if not os.path.exists(f) or os.path.getmtime(f) < os.path.getmtime(str(t.filename)): AT.import_asset_tasks([t])
+STATE1 = dict(time=(12.3, 0, 0, 0), gust=(.35, .8, .3, 0), outBox=(0, 0, 0, 0), outCut=(1000, 0, 0, 0)) # chapter 1; stills are taken in a light wind, with every tower alight
+def numbers(**kw):  # the numbers of the game, one collection that the link writes every frame (C++: State). The hospital fills the same one from look/ch0.py
+    p = '/Game/Street/Dyn/MPC_State'; c = EA.load_asset(p) if EA.does_asset_exist(p) else AT.create_asset('MPC_State', '/Game/Street/Dyn', U.MaterialParameterCollection, U.MaterialParameterCollectionFactoryNew()); L = list(c.get_editor_property('vector_parameters')); have = {str(q.get_editor_property('parameter_name')) for q in L}; new = [k for k in kw if k not in have]
+    for k in new: q = U.CollectionVectorParameter(); q.set_editor_property('parameter_name', k); q.set_editor_property('default_value', U.LinearColor(*kw[k])); L.append(q)
+    if new: c.set_editor_property('vector_parameters', L); EA.save_loaded_asset(c) # only what is missing: materials know a number by a hidden name, which must not change
+    return c
+def num(m, c, n, y=0): return node(m, U.MaterialExpressionCollectionParameter, -1400, y, collection=c, parameter_name=n)
 def flip(m, uv, x=-1650, y=0):  # upside-down pictures, in the engine's own nodes: through a custom() Nanite cannot tell the exact slope, guesses it across an edge and reads the whole sheet averaged into one bright colour
     a = node(m, U.MaterialExpressionComponentMask, x - 180, y, r=True, g=False, b=False, a=False); b = node(m, U.MaterialExpressionComponentMask, x - 180, y + 60, r=False, g=True, b=False, a=False); o = node(m, U.MaterialExpressionOneMinus, x - 90, y + 60); f = node(m, U.MaterialExpressionAppendVector, x, y)
     link(uv, '', a, ''); link(uv, '', b, ''); link(b, '', o, ''); link(a, '', f, 'A'); link(o, '', f, 'B'); return f

@@ -6,6 +6,7 @@ float3 Nn=normalize(cyN), T=normalize(cross(float3(0,1,0),Nn)), V=cyP-cp; float 
 float3 R=float3(4.2,3.2,4.6), d=float3(dot(V,T),V.y,max(-dot(V,Nn),.02)), p=float3(f*R.xy,0);
 float3 t3=(lerp(0.0.xxx,R,step(0.0.xxx,d))-p)/(d+sign(d)*1e-4+1e-6); float t=min(t3.x,min(t3.y,t3.z)); float3 q=clamp(p+d*t,0.0.xxx,R);
 float fire=step(h1,k.r), burnt=max(fire,step(h1,k.r*1.8)), lit=step(h2,k.g), tile=cyP.y<5.3?6+floor(h3*7):floor(h3*6); if(k.b*h4*2>.75) tile=13+step(.5,h3);
+if(cyP.y>OutCut.x&&cyP.x>OutBox.x&&cyP.x<OutBox.z&&cyP.z>OutBox.y&&cyP.z<OutBox.w) lit*=cyP.y<OutCut.x+1.7?step(.5,frac(cyT*9+h1))*.6:0;
 tile=lerp(tile,15,burnt); lit*=1-burnt; float2 co=float2(fmod(tile,4),3-floor(tile*.25)), gx=ddx(uv)*.25, gy=ddy(uv)*.25;
 if(dist<60){ float a=0,b=0; for(int i=1;i<=20;i++){ b=t*i/20.; float3 x=p+d*b; float z=x.z/R.z, s=Texture2DSampleLevel(Dep,DepSampler,F.At(co,x),0).r; if(s<z-.012&&s>z-.16){ for(int j=0;j<6;j++){ float m=(a+b)*.5; float3 y=p+d*m; if(Texture2DSampleLevel(Dep,DepSampler,F.At(co,y),0).r<y.z/R.z-.004) b=m; else a=m; } q=p+d*b; break; } a=b; } }
 float3 n=q/R, c=Rooms.SampleGrad(RoomsSampler,F.At(co,q),gx,gy).rgb; float deep=n.z, fl=.72+.4*NZ(float2(cyT*.37+h2*7,h1)).r+.18*NZ(float2(cyT*1.9,h3)).g;

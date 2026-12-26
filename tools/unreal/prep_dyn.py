@@ -27,12 +27,13 @@ def tex(path, ch):
 def raw(r, n, ch): im = np.frombuffer(B, 'u1', r['px'][1], r['px'][0]).reshape(r['h'], r['w'], 4); Image.fromarray(im, 'RGBA').save(O + f'tex/{n}.png'); files[n] = ch; return n
 for m in J['list']:
     V, N, U, C, T = arr(m['pos'], n=3), arr(m['nrm'], n=3), arr(m['uv'], n=2), arr(m['col'], n=4), arr(m['idx'], '<u4', 3); N = N if N is not None else np.tile([0, 0, 1.], (len(V), 1)); U = U if U is not None else np.zeros((len(V), 2)); q = m['mat']
-    skin = None
+    skin = None; root = q['type'] == 'MeshBasicMaterial' and q.get('vc') and C is not None and m['key'].startswith(('w_home_', 'w_busy_', 'w_war_')) # painted light: kept as its square root, so that 8 bits are enough in the dark
+    if root: assert C[:, :3].max() <= 1, (m['key'], C.max()); C = np.c_[np.sqrt(np.maximum(C[:, :3], 0)), C[:, 3]]
     if 'skin' in m: skin = (arr(m['skin'], 'u1', 4), arr(m['weight'], n=4)); nj = m.get('joints', 17); assert skin[0].max() < nj, skin[0].max(); skin = (skin[0] + 1, skin[1])
     write(O + m['key'] + '.glb', m['key'], V, N, U, C, T, skin, nj if skin else 17); tris += len(T); t = {k: tex(v, k) for k, v in q['tex'].items()}
     if q.get('rawMap'): t['map'] = raw(q['rawMap'], 'fx_' + m['key'], 'map')
     if q.get('rawNrm'): t['normalMap'] = raw(q['rawNrm'], 'fx_' + m['key'] + '_n', 'normalMap')
-    out.append({'key': m['key'], 'tris': len(T), 'min': V.min(0).tolist(), 'max': V.max(0).tolist(), 'mat': {**{k: q.get(k) for k in ('name', 'type', 'color', 'emissive', 'ei', 'rough', 'metal', 'transparent', 'additive', 'alphaTest', 'vc', 'normalScale', 'clearcoat', 'flipY')}, 'tex': t}, **({'joints': m['joints']} if 'joints' in m else {}), **({'flipY': 1} if q.get('rawMap') else {})})
+    out.append({'key': m['key'], 'tris': len(T), 'min': V.min(0).tolist(), 'max': V.max(0).tolist(), 'mat': {**{k: q.get(k) for k in ('name', 'type', 'color', 'emissive', 'ei', 'rough', 'metal', 'transparent', 'additive', 'alphaTest', 'vc', 'normalScale', 'clearcoat', 'flipY', 'side')}, 'tex': t}, **({'joints': m['joints']} if 'joints' in m else {}), **({'flipY': 1} if q.get('rawMap') else {})})
 # steam, snow and dust: a heap of small cards. Where each one flies is worked out by its material (look/ch0.py) from the seeds in its texture coordinates, exactly as in the browser
 cards = {}
 for n, c in J.get('cards', {}).items():

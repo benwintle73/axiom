@@ -36,6 +36,8 @@ c*=lerp(1,.62,damp2)*lerp(1,.62,pud); r=lerp(r,max(.16,r*.42),damp2); r=lerp(r,.
 '''
 # close up: the detail sheet laid flat on the world (road from above, walls from the side), fading out by 14 m
 DETAIL = 'float3 n=abs(N); float2 u=n.z>.6?P.xy:(n.x>n.y?P.yz*float2(1,-1):P.xz*float2(1,-1)); u*=.01/DSize; float f=saturate(1.15-length(P-CP)/1400)*DetailOn; float3 a=Texture2DSample(DA,DASampler,u).rgb; Dn=(Texture2DSample(DN,DNSampler,u).xy*2-1)*f; float l=dot(a,.333); Dr=lerp(1,Texture2DSample(DR,DRSampler,u).g*1.3,f); return lerp(1,clamp(l/max(DMean,.001),.45,1.8),f*.75);'
+# awnings: tight at the wall, loose at the hem (src/level/materials.js, line for line)
+AWNING = '''float3 p=float3(P.x,P.z,P.y)*.01, o=0; float w=p.y>2.55?smoothstep(3.56,2.85,p.y):0, s=p.x*.7+p.z*1.3, g=G.x; o.y=w*(g*.07*sin(T.x*5.3+s*2)+g*g*(.10+.06*sin(T.x*13+s*5))); if(p.y<2.92) o.xz=G.yz*w*smoothstep(2.92,2.62,p.y)*(g*.16*(.6+.4*sin(T.x*9+s*6))); return float3(o.x,o.z,o.y)*100;'''
 def master2(name, kind, det='concrete_wall_008'):
     m = fresh(name); base = par(m, 'Base', BASE_W, ST.SAMPLERTYPE_COLOR, -600); vc = node(m, U.MaterialExpressionVertexColor, -1400, -100); tint = vec(m, 'Tint', (1, 1, 1, 1), -300); emi = par(m, 'Glow', BASE_W, ST.SAMPLERTYPE_COLOR, 850); gt = vec(m, 'GlowTint', (0, 0, 0, 1), 1100); gp = scalar(m, 'GlowPower', 1, 1200)
     em = custom(m, 'return E*T*K;', dict(E=(emi, 'RGB'), T=(gt, ''), K=(gp, '')), y=900); ME.connect_material_property(em, '', MP.MP_EMISSIVE_COLOR)
@@ -48,24 +50,27 @@ def master2(name, kind, det='concrete_wall_008'):
     cf = custom(m, 'return C*K;', dict(C=(s, 'return'), K=(dt, 'return')), x=100); rf = custom(m, 'return saturate(R*lerp(D,1,Pu));', dict(R=(s, 'Ro'), D=(dt, 'Dr'), Pu=(s, 'Pu')), F1, x=100, y=100); a = [ME.connect_material_property(cf, '', MP.MP_BASE_COLOR), ME.connect_material_property(rf, '', MP.MP_ROUGHNESS), ME.connect_material_property(s, 'Me', MP.MP_METALLIC)]
     nn = custom(m, 'return normalize(float3((N.xy*K+Dn*DK)*(1-Pu*.96),N.z));', dict(Dn=(dt, 'Dn'), DK=(scalar(m, 'DetailK', 1, 2350), ''), N=(nrm, 'RGB'), K=(scalar(m, 'NormalK', 1, 2300), ''), Pu=(s, 'Pu'))); a.append(ME.connect_material_property(nn, '', MP.MP_NORMAL)); print(name, a)
     if kind == 'cut': m.set_editor_property('blend_mode', U.BlendMode.BLEND_MASKED); m.set_editor_property('two_sided', True); ME.connect_material_property(base, 'A', MP.MP_OPACITY_MASK)
+    if name == 'M2_awning': ME.connect_material_property(custom(m, AWNING, dict(P=(wp, ''), T=(num(m, MPC, 'time', 2800), ''), G=(num(m, MPC, 'gust', 2900), '')), y=2800), '', MP.MP_WORLD_POSITION_OFFSET)
     m.set_editor_property('used_with_nanite', True); ME.recompile_material(m); return m
 # the rooms behind the windows
 ROOMS = open('/work/room.hlsl').read() if os.path.exists('/work/room.hlsl') else None
+MPC = numbers(**STATE1)
 def winmat():
     m = fresh('M_Win'); vc = node(m, U.MaterialExpressionVertexColor, -1400, 0); uv = node(m, U.MaterialExpressionTextureCoordinate, -1400, 100); wp = node(m, U.MaterialExpressionWorldPosition, -1400, 200); vn = node(m, U.MaterialExpressionVertexNormalWS, -1400, 300); cam = node(m, U.MaterialExpressionCameraPositionWS, -1400, 400); t = node(m, U.MaterialExpressionTime, -1400, 500)
-    s = custom(m, ROOMS, dict(uv=(uv, ''), VC=(vc, ''), VA=(vc, 'A'), WP=(wp, ''), WN=(vn, ''), CP=(cam, ''), cyT=(t, ''), Glow=(scalar(m, 'Glow', 1.0), ''), Rooms=(tobj(m, 'x_rooms'), ''), Dep=(tobj(m, 'x_roomsz'), ''), Shat=(tobj(m, 'x_shatter'), ''), Noi=(tobj(m, 'x_noise'), '')), more=(('Hole', F1), ('Crack', F1)))
+    s = custom(m, ROOMS, dict(uv=(uv, ''), VC=(vc, ''), VA=(vc, 'A'), WP=(wp, ''), WN=(vn, ''), CP=(cam, ''), cyT=(t, ''), OutBox=(num(m, MPC, 'outBox', 600), ''), OutCut=(num(m, MPC, 'outCut', 700), ''), Glow=(scalar(m, 'Glow', 1.0), ''), Rooms=(tobj(m, 'x_rooms'), ''), Dep=(tobj(m, 'x_roomsz'), ''), Shat=(tobj(m, 'x_shatter'), ''), Noi=(tobj(m, 'x_noise'), '')), more=(('Hole', F1), ('Crack', F1)))
     print('win', ME.connect_material_property(s, '', MP.MP_EMISSIVE_COLOR) or ME.connect_material_property(s, 'return', MP.MP_EMISSIVE_COLOR)); b = custom(m, 'return lerp(float3(.05,.06,.065),.012.xxx,H)+C*.4;', dict(H=(s, 'Hole'), C=(s, 'Crack'))); ME.connect_material_property(b, '', MP.MP_BASE_COLOR); r = custom(m, 'return lerp(.06,.95,H)+C*.4;', dict(H=(s, 'Hole'), C=(s, 'Crack')), F1); ME.connect_material_property(r, '', MP.MP_ROUGHNESS)
     k = custom(m, 'return lerp(1.0,.1,H);', dict(H=(s, 'Hole')), F1); ME.connect_material_property(k, '', MP.MP_SPECULAR); ME.recompile_material(m); return m
 def glassmat():
     m = fresh('M_CGlass'); m.set_editor_property('blend_mode', U.BlendMode.BLEND_TRANSLUCENT); m.set_editor_property('two_sided', True); m.set_editor_property('translucency_lighting_mode', U.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING); vc = node(m, U.MaterialExpressionVertexColor, -1400, 0); uv = node(m, U.MaterialExpressionTextureCoordinate, -1400, 100)
     o = custom(m, 'float3 s=Texture2DSample(Shat,ShatSampler,float2(uv.x,1-uv.y)).rgb; float v=VC.r; if(v>.99) v=0; if(s.g<v-.02) return 0; float e=max(s.r*smoothstep(v+.5,v,s.g)*step(.01,v),smoothstep(.03,0,s.g-v)*step(.01,v)); return .10+e*.6+smoothstep(.6,1,s.b)*.1;', dict(uv=(uv, ''), VC=(vc, ''), Shat=(tobj(m, 'x_shatter'), '')), F1); ME.connect_material_property(o, '', MP.MP_OPACITY); c = node(m, U.MaterialExpressionConstant3Vector, -400, 300, constant=U.LinearColor(.35, .42, .43, 1)); ME.connect_material_property(c, '', MP.MP_BASE_COLOR); ME.connect_material_property(scalar(m, 'Rough', .05), '', MP.MP_ROUGHNESS); ME.recompile_material(m); return m
-M2 = {k: master2('M2_' + k, k) for k in ('solid', 'cut', 'decal')}; M2['road'] = master2('M2_road', 'solid', 'asphalt_02'); WIN = winmat(); CG = glassmat()
+M2 = {k: master2('M2_' + k, k) for k in ('solid', 'cut', 'decal')}; M2['road'] = master2('M2_road', 'solid', 'asphalt_02'); M2['awning'] = master2('M2_awning', 'solid'); WIN = winmat(); CG = glassmat()
 HIDE = ('hull', 'hole_', 'casing', 'mat_41', 'mat_42', 'mat_54', 'weapon_', 'pulse_light', 'bot_scout_beam', 'bot_machine_heat_5'); MEAN = dict(asphalt=.012, paving=.118)
 for q in S['mats']:
     n = q['name']; i = EA.load_asset('/Game/Street/Mat/MI_' + n); tx = q.get('tex') or {}; has = lambda k: tx.get(k) and tx[k][0]
     kind = 'glass' if q['transparent'] and ('glass' in n or not has('map')) else 'decal' if q['transparent'] else 'cut' if q['alphaTest'] else 'solid'
     if kind == 'glass': continue
     if n.startswith(('city_road', 'city_pave')): kind = 'road'
+    if n.startswith('city_fabric'): kind = 'awning'
     ME.set_material_instance_parent(i, M2[kind]); V = lambda p, v: ME.set_material_instance_scalar_parameter_value(i, p, float(v)); C = lambda p, c: ME.set_material_instance_vector_parameter_value(i, p, U.LinearColor(*[float(v) for v in c], 1)); T = lambda p, k: has(k) and ME.set_material_instance_texture_parameter_value(i, p, EA.load_asset('/Game/Street/Tex/' + tx[k][0]))
     T('Base', 'map'); T('Normal', 'normalMap'); T('Orm', 'roughnessMap'); T('Glow', 'emissiveMap'); C('Tint', q['color']); V('Rough', q.get('rough', 1)); V('Metal', q.get('metal', 0)); V('HasOrm', 1 if has('roughnessMap') else 0); V('MetalTex', 1 if has('metalnessMap') else 0); V('NormalK', (q.get('normalScale') or [1])[0])
     if q.get('emissive') and max(q['emissive']) > 0: C('GlowTint', q['emissive']); V('GlowPower', (q['ei'] or 1) * 1.6)

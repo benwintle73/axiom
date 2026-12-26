@@ -11,7 +11,7 @@ for d, t in ts:
     if not a: print('NOMESH', d['key']); bad += 1; continue
     b = a.get_bounding_box(); w = [d['min'][0], d['min'][2], d['min'][1]]; g = [b.min.x / 100, b.min.y / 100, b.min.z / 100]
     if max(abs(p - q) for p, q in zip(w, g)) > .02: print('AXES?', d['key'], [round(v, 3) for v in w], [round(v, 3) for v in g]); bad += 1
-    a.set_material(0, inst(d['mat'], d['key'])); solid = not d['mat']['transparent']; nn = a.get_editor_property('nanite_settings'); nn.enabled = solid and d['tris'] > 400; SMS.set_nanite_settings(a, nn, True); p = f"{DP}/{d['key']}"
+    a.set_material(0, inst(d['mat'], d['key'])); solid = not d['mat']['transparent']; nn = a.get_editor_property('nanite_settings'); nn.enabled = solid and d['tris'] > 400 and not d['key'].startswith(('i_small', 'i_alive', 'w_home')); SMS.set_nanite_settings(a, nn, True); p = f"{DP}/{d['key']}"
     if EA.does_asset_exist(p): EA.delete_asset(p)
     if not EA.rename_asset(a.get_path_name(), p): print('NORENAME', d['key']); bad += 1
 def bend(h): # what has joints: the hand, and in other chapters people, cables, a sleeve. One file per level of detail

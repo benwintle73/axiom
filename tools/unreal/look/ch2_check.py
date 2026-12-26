@@ -10,7 +10,7 @@ class V:  # a vector, a colour, a rotation
 class Any:
     def __init__(s, *a, **k): s.__dict__['p'] = {}; s.__dict__['tag'] = ''
     def set_editor_property(s, k, v): s.p[k] = v
-    def get_editor_property(s, k): return s.p.get(k, [Any()] if k == 'materials' else [] if k in ('tags', 'vector_parameters') else Any() if k in ('settings', 'second_fog_data', 'nanite_settings') else 0)
+    def get_editor_property(s, k): return s.p.get(k, [Any()] if k == 'materials' else [] if k in ('tags', 'vector_parameters') else Any() if k in ('settings', 'second_fog_data', 'nanite_settings', 'base_property_overrides') else 0)
     def __getattr__(s, k):
         if k.startswith('__'): raise AttributeError(k)
         return s.p[k] if k in s.p else (lambda *a, **q: Any())
@@ -58,7 +58,7 @@ class MEL:
     def create_material_expression(s, m, c, x, y): e = c(); e.__dict__.update(mat=m, ins={}); m.nodes.append(e); return e
     def pins(s, e):
         k = type(e).__name__[18:]
-        return [i.p['input_name'] for i in e.p.get('inputs', [])] if k == 'Custom' else dict(Multiply=['A', 'B'], AppendVector=['A', 'B'], ComponentMask=['Input'], OneMinus=['Input'], Transform=['Input'], TextureSampleParameter2D=['UVs'], SingleLayerWaterMaterialOutput=['Scattering Coefficients', 'Absorption Coefficients', 'Phase G', 'Color Scale Behind Water']).get(k, [])
+        return [i.p['input_name'] for i in e.p.get('inputs', [])] if k == 'Custom' else dict(Multiply=['A', 'B'], AppendVector=['A', 'B'], VertexInterpolator=['Input'], ComponentMask=['Input'], OneMinus=['Input'], Transform=['Input'], TextureSampleParameter2D=['UVs'], SingleLayerWaterMaterialOutput=['Scattering Coefficients', 'Absorption Coefficients', 'Phase G', 'Color Scale Behind Water']).get(k, [])
     def get_material_expression_input_names(s, e): return s.pins(e)
     def outs(s, e):
         k = type(e).__name__[18:]
@@ -144,7 +144,7 @@ def width(e, o):
     if o in ('R', 'G', 'B', 'A'): return 1
     if o == 'RGB': return 3
     if o == 'RGBA': return 4
-    return dict(ScalarParameter=1, Time=1, PixelDepth=1, TextureCoordinate=2, ScreenPosition=2, VectorParameter=4 if o == '' and False else 3, CollectionParameter=4, WorldPosition=3, VertexNormalWS=3, CameraPositionWS=3, CameraVectorWS=3, VertexColor=3, Constant3Vector=3, Transform=3, LocalPosition=3, ObjectPositionWS=3, Multiply=2).get(k) or sys.exit('size of ' + k)
+    return dict(ScalarParameter=1, Time=1, PixelDepth=1, TextureCoordinate=2, ScreenPosition=2, VectorParameter=4 if o == '' and False else 3, CollectionParameter=4, WorldPosition=3, VertexNormalWS=3, CameraPositionWS=3, CameraVectorWS=3, VertexColor=3, Constant3Vector=3, Transform=3, LocalPosition=3, ObjectPositionWS=3, Multiply=2, PerInstanceCustomData=1, TwoSidedSign=1, VertexInterpolator=3).get(k) or sys.exit('size of ' + k)
 n = 0; seen = collections.Counter(); PRE = 'struct RV_{float3 ViewRight,ViewUp,ViewForward;}; static RV_ ResolvedView;\n#define MaterialFloat float\nfloat4 Texture2DSample(Texture2D t,SamplerState s,float2 u){return t.Sample(s,u);}\nfloat4 Texture2DSampleLevel(Texture2D t,SamplerState s,float2 u,float l){return t.SampleLevel(s,u,l);}\nfloat4 Texture2DSampleGrad(Texture2D t,SamplerState s,float2 u,float2 x,float2 y){return t.SampleGrad(s,u,x,y);}\n'
 for path, m in sorted(ASSETS.items()):
     if not isinstance(m, Mat): continue
@@ -158,8 +158,9 @@ for path, m in sorted(ASSETS.items()):
             if type(s).__name__.endswith('TextureObject'): glob_ += f'Texture2D g_{i}; SamplerState g_{i}S;\n'; ps += [f'Texture2D {i}', f'SamplerState {i}Sampler']; args += [f'g_{i}', f'g_{i}S']; s.p.get('texture') or bad.append(f'{path}: {i} has no picture')
             else: w = width(s, o); t = 'float' + (str(w) if w > 1 else ''); ps.append(f'{t} {i}'); args.append(f'({t})uv0.' + 'xyzw'[:w] if w > 1 else 'uv0.x')
         outs = [(q.p['output_name'], int(str(q.p['output_type'])[-1])) for q in e.p.get('additional_outputs', [])]; ty = lambda w: 'float' + (str(w) if w > 1 else ''); r = int(str(e.p['output_type'])[-1]); ps += [f'inout {ty(w)} {k}' for k, w in outs]; args += ['o_' + k for k, _ in outs]
-        code = e.p['code']; code = code if 'return' in code else 'return ' + code + ';'; defs = '\n'.join(l for l in code.split('\n') if l.startswith('#')); rest = '\n'.join(l for l in code.split('\n') if not l.startswith('#'))
-        src = PRE + glob_ + f'{ty(r)} CustomExpression({", ".join(ps)})\n{{\n{code}\n}}\nfloat4 main(float4 uv0:TEXCOORD0):SV_Target{{ ' + ' '.join(f'{ty(w)} o_{k}=0;' for k, w in outs) + f' {ty(r)} v=CustomExpression({", ".join(args)}); return float4(0,0,0,0)+v{"" if r == 1 else ".xxxx" if r > 1 else ""}' + ''.join(f'+o_{k}{"" if w == 1 else ".xxxx"}' for k, w in outs) + '; }'
+        code = e.p['code']; code = code if 'return' in code else 'return ' + code + ';'; lift = re.match(r'struct (\w+) \{.*?\}(?:; \1)? ([A-Z]);', code, re.S); PRE_ = PRE + (re.sub(r'(?:; \w+)? [A-Z];$', '', lift[0]) + f'; static {lift[1]} {lift[2]};\n' if lift else ''); code = code[lift.end():] if lift else code; # glslang loses its way in a struct with functions inside a function; the engine's compiler does not (look/room.hlsl)
+        defs = '\n'.join(l for l in code.split('\n') if l.startswith('#')); rest = '\n'.join(l for l in code.split('\n') if not l.startswith('#'))
+        src = PRE_ + glob_ + f'{ty(r)} CustomExpression({", ".join(ps)})\n{{\n{code}\n}}\nfloat4 main(float4 uv0:TEXCOORD0):SV_Target{{ ' + ' '.join(f'{ty(w)} o_{k}=0;' for k, w in outs) + f' {ty(r)} v=CustomExpression({", ".join(args)}); return float4(0,0,0,0)+v{"" if r == 1 else ".xxxx" if r > 1 else ""}' + ''.join(f'+o_{k}{"" if w == 1 else ".xxxx"}' for k, w in outs) + '; }'
         f = f'{TMP}/{m.get_name()}_{n}.frag.hlsl'; real(f, 'w').write(src); q = subprocess.run(['glslangValidator', '-D', '-V', '-S', 'frag', '-e', 'main', '-o', TMP + '/o.spv', f], capture_output=True, text=True); n += 1; seen[m.get_name()] += 1
         if q.returncode: L = [l for l in q.stdout.splitlines() if 'ERROR' in l][:3]; bad.append(f'{os.path.basename(f)}: ' + ' | '.join(l.replace(f, '') for l in L))
 print(len(ASSETS), 'assets', len(ACTORS), 'actors', len(seen), 'materials', n, 'snippets', len(views), 'views'); print(*(('FAIL ' + b) for b in bad), sep='\n'); print('CHECK', 'FAILED' if bad else 'PASSED'); sys.exit(bool(bad))
