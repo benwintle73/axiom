@@ -1,0 +1,3 @@
+// node tools/dev/wh_dump.mjs out.json : chapter 13 layout for tools/blender/wh_*.py
+import fs from 'fs'; import * as Q from '../../src/level/white/layout.js'; const L = Q.layout, pick = {}; for (const k of ['LIMES', 'FRONTS', 'HALL', 'ARCH', 'TABLE', 'SX', 'R', 'PEG', 'NORTH', 'FLAP', 'ARM']) pick[k] = Q[k];
+fs.writeFileSync(process.argv[2], JSON.stringify({ boxes: L.boxes, doors: L.doors, lights: L.lights, windows: [], ...pick, land: {}, grid: { x0: 0, z0: 0, nx: 2, nz: 2, st: 1, h: [0, 0, 0, 0] }, far: { x0: 0, z0: 0, nx: 2, nz: 2, st: 1, h: [0, 0, 0, 0] } })); console.log(L.boxes.length, 'boxes');
