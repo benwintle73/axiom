@@ -21,14 +21,18 @@ export class PerfectMission extends Told {
     F.set('old', 8.7, over ? CROSS + CURB + 4 : CROSS - CURB - 1.9, 180, 'stand'); F.set('neighbor', CAR.x - 1.7, CAR.z - .9, 70, 'stand'); F.set('bibi', BIBI[0] + .5, BIBI[1], 90, 'stand'); F.set('child', KID[0], KID[1], 40, 'stand'); this.w().ball.set(BALL[0], .11, BALL[1]);
   }
   // ---- 0: ten to six
-  arcade(G) { G.hud.fadeV = 1; G.hud.fadeTo = 0; G.hud.fadeK = .5; this.talk(1.6, 'o_kade', 1.2, 'o_cake'); this.later(3, () => this.obj('Walk home', [8.6, 0, CROSS - CURB - 1.4], 1.9)); this.w().tram.call(1); }
+  arcade(G) {
+    if (G.TEST || this.seen0) return this.walk0(G); this.seen0 = true; const S = G.story; this.held = 1; // looked back on, so it says when
+    S.run('opening fourteen', [[.1, () => S.shot('black')], [.6, () => S.show('<b>THE EVENING BEFORE</b><span>September 16, 2065. Nine hours before the blackout</span>')], [4, () => S.show('')]], 4.8, () => { this.held = null; G.player.frozen = false; this.walk0(G); });
+  }
+  walk0(G) { G.hud.fadeV = 1; G.hud.fadeTo = 0; G.hud.fadeK = .5; this.talk(1.6, 'o_kade', 1.2, 'o_cake'); this.later(3, () => this.obj('Walk home', [8.6, 0, CROSS - CURB - 1.4], 1.9)); this.w().tram.call(1); }
   arcadeTick(dt, x, z) {
     const F = this.flags, C = this.G.folk, M = this.w(), T = M.tram; if (z > CROSS - CURB - 6 && !F.met) { F.met = 1; T.wait = true; const t = this.after('m_parcel', .3, 'm_walk', .3, 'm_safe'); this.later(t - 2.2, () => { F.go = 1; C?.walk('old', [[8.7, CROSS], [8.7, CROSS + CURB + 4, 0]], .82, 'stand'); if (this.m4471) this.m4471.cit = { path: [[7.5, CROSS + CURB + 3.4]], i: 0, w: 0, rest: 999, sp: .82, look: 0, bow: 0 }; this.obj('Walk over with them', [8.6, 0, CROSS + CURB + 1.4], 2.2); }); }
     const o = C?.cast?.old, there = !o?.here || o.z > CROSS + CURB + 2.6; if (F.go && there && !F.over) { F.over = 1; const t = this.talk('m_there', .2, 'm_thank'); this.later(t + .2, () => { if (this.m4471) { this.m4471.cit.path = null; this.m4471.cit.look = 1; this.m4471.cit.hush = 2.4; } this.emit('hush', {}); this.once('m_laugh', 1.4); T.wait = false; }); } if (F.over && z > CROSS + CURB + .6 && !this.busy) this.carryOn(1); this.kind(dt, x, z);
   }
   // ---- 1: the avenue
   avenue(G, q) { this.obj('Go home', [-3.4, 0, 27.2], 1.8); if (q) this.w().tram.wait = false; void G; }
-  sums() { return [['Things put off until later', 2]]; }
+  sums() { return [['Things put off until later', 1]]; }
   good(k) { if (!this.S.kind.includes(k)) this.S.kind.push(k); this.emit('kind', { k, n: this.S.kind.length }); }
   kind(dt, x, z) {
     const D = this.told, M = this.w(), S = this.S, near = (p, r) => hyp(p[0] - x, p[1] - z) < r, quiet = !this.talking && !this.busy && !this.ask.on, B = [M.ball.pos.x, 0, M.ball.pos.z];
@@ -48,25 +52,25 @@ export class PerfectMission extends Told {
   // ---- 2: between four and five
   lift(G, q) {
     const P = G.player; if (q) this.setDoor('liftL', 1); this.obj('', null); this.held = 1; P.lockMove = true; this.later(.5, () => this.swing('liftL', 0, 1)); this.later(2.2, () => this.emit('lift:go', {}));
-    this.later(7, () => { this.emit('lift:stop', {}); G.hud.squeeze = .3; this.jolt = 1; const t = this.talk(1.2, 'l_sorry', .8, 'l_know', .5, 'l_teaspoon', 2.2, 'l_work', .3, 'l_insp', .7, 'l_oh', 2.6); this.later(5.5, () => this.sit({ x: 0, z: 43.1 + 1.25, yaw: 0, y: 0, d: .92 })); this.later(t, () => this.up()); });
+    this.later(5.2, () => { this.emit('lift:stop', {}); G.hud.squeeze = .3; this.jolt = 1; const t = this.talk(1, 'l_sorry', .6, 'l_know', 1.3, 'l_work', .3, 'l_insp', .7, 'l_oh', 1.6); this.later(4.6, () => this.sit({ x: 0, z: 43.1 + 1.25, yaw: 0, y: 0, d: .92 })); this.later(t, () => this.up()); });
   }
   // the same car again, seven floors up: moved by exactly as much as the one is from the other
-  up() { const P = this.G.player, s = this.seat; this.emit('lift:go', {}); this.lamps(['home', 'dusk', 'street']); P.pos.x += DX; P.pos.z += DZ; if (s) { s.x += DX; s.x0 += DX; s.z += DZ; s.z0 += DZ; } P.update(0); this.G.folk?.crowd('none'); this.later(5, () => { this.emit('lift:bell', { pos: [F7.x, 2.4, F7.z - 2] }); this.emit('lift:stop', { soft: true }); const t = this.talk('l_go'); this.later(t * .55, () => { this.stand(); this.swing('liftF', 1, 1); }); this.later(t, () => { this.held = null; this.carryOn(3); }); }); }
+  up() { const P = this.G.player, s = this.seat; this.emit('lift:go', {}); this.lamps(['home', 'dusk', 'street']); P.pos.x += DX; P.pos.z += DZ; if (s) { s.x += DX; s.x0 += DX; s.z += DZ; s.z0 += DZ; } P.update(0); this.G.folk?.crowd('none'); this.later(3.4, () => { this.emit('lift:bell', { pos: [F7.x, 2.4, F7.z - 2] }); this.emit('lift:stop', { soft: true }); const t = this.talk('l_go'); this.later(t * .55, () => { this.stand(); this.swing('liftF', 1, 1); }); this.later(t, () => { this.held = null; this.carryOn(3); }); }); }
   liftTick(dt) { if (this.jolt > 0) { this.jolt -= dt * 1.6; const k = Math.max(0, this.jolt); this.G.player.pitch += Math.sin(this.jolt * 31) * .006 * k; if (this.jolt <= 0) this.G.hud.squeeze = 0; } }
   // ---- 3: many happy returns
   home(G, q) { if (q) { this.setDoor('liftF', 1); } G.player.lockMove = false; this.once('l_late', .8); this.obj('Go home', [F7.x, 0, 2.6], 1.1); G.snow.tod = 1; G.snow.rate = .0032; G.folk?.set('juno', SCREEN.x + .95, SCREEN.z, 90, 'chair', { up: .3 }); }
   homeTick(dt, x, z) {
     const F = this.flags, G = this.G, O = this.L.objectives, M = this.w(); if (z < 3.7 && !F.key) { F.key = 1; this.swing('key', 1, 1.6); this.obj('Put the cake down', O.bench.p, O.bench.r); } if (F.sat) return;
-    if (!F.down) { if (F.key && this.use(dt, O.bench.p, O.bench.r, 'Hold E to put the cake down', .5)) { F.down = 1; M.hold(false); M.bench(1); this.emit('cake:down', {}); this.obj('', null); G.power.set('wall', true); M.screen('stack'); const t = this.talk(1, 'h_wall', .3, 'h_man', .2, 'h_rude'); this.later(t - .6, () => { F.call = 1; this.obj('Call Juno', O.chair.p, O.chair.r); }); } }
+    if (!F.down) { if (F.key && this.use(dt, O.bench.p, O.bench.r, 'Hold E to put the cake down', .5)) { F.down = 1; M.hold(false); M.bench(1); this.emit('cake:down', {}); this.obj('', null); G.power.set('wall', true); M.screen('stack'); const t = this.talk(.8, 'h_man', .2, 'h_rude'); this.later(t - .6, () => { F.call = 1; this.obj('Call Juno', O.chair.p, O.chair.r); }); } }
     else if (!this.busy) { if (!this.told.h_emi && this.use(dt, O.photo.p, O.photo.r, 'Hold E to look at the photograph', .3)) return void this.talk('h_emi'); if (!this.told.h_clock && this.near(O.clock.p, O.clock.r) && !this.near(O.photo.p, 1) && this.use(dt, O.clock.p, O.clock.r, 'Hold E to look at the clock', .3)) return void this.talk('h_clock'); }
     if (F.call && !this.busy && this.use(dt, O.chair.p, O.chair.r, 'Hold E to call Juno', .5)) { F.sat = 1; this.obj('', null); this.held = 1; this.sit({ x: SEAT[0], z: SEAT[1], yaw: -90, y: 0, d: .5 }); this.call(); }
   }
   call() {
-    const G = this.G, M = this.w(); this.emit('call:ring', {}); this.later(3, () => { M.screen('call'); this.lean14 = 1; M.bench(2); G.power.set('call', true); this.emit('call:on', {}); const t = this.talk(.5, 'j_late', .3, 'j_stuck', .2, 'j_insp', 'j_said', .8, 'j_many', .4, 'j_icing'); this.later(t, () => this.ask.open(['j_lemon', 'j_struct', 'j_yours'].map(k => ({ k, text: PWRITTEN.icing[k] })), k => { this.S.icing = k; const u = this.talk(.1, k, .2, { j_lemon: 'j_l2', j_struct: 'j_s2', j_yours: 'j_y2' }[k], 1, 'j_slice', 'j_ten', 1.2, 'j_light', .2, 'j_noise', 'j_gen', 3); this.later(u, () => this.boats()); })); });
+    const G = this.G, M = this.w(); this.emit('call:ring', {}); this.later(2.4, () => { M.screen('call'); this.lean14 = 1; M.bench(2); G.power.set('call', true); this.emit('call:on', {}); const t = this.talk(.5, 'j_late', .3, 'j_stuck', .2, 'j_insp', 'j_said', .8, 'j_many', .4, 'j_icing'); this.later(t, () => this.ask.open(['j_lemon', 'j_struct', 'j_yours'].map(k => ({ k, text: PWRITTEN.icing[k] })), k => { this.S.icing = k; const u = this.talk(.1, k, .2, { j_lemon: 'j_l2', j_struct: 'j_s2', j_yours: 'j_y2' }[k], 1, 'j_slice', 'j_ten', 1.8); this.later(u, () => this.boats()); })); });
   }
   boats() {
-    const G = this.G, t = this.talk('b_ask', .3, 'b_can', .4, 'b_proc', .3, 'b_typed', .2, 'b_what', .5, 'b_boats', 1.8, 'b_none', .2, 'b_wrote', .7, 'b_leave', 1.1, 'b_test', 1, 'b_know', .3, 'b_idea', .5, 'b_pink', .4, 'b_bday', .9, 'b_plaque', .7, 'b_wait', .5, 'b_bit', 1, 'b_cross', .8, 'b_ok', .8, 'b_worry', .6, 'b_thanks', 1, 'b_read', .4, 'b_what2', .7, 'b_never', .4, 'b_tom', .3, 'b_right', .5, 'b_happy', .4, 'b_said', 1.4);
-    this.later(t, () => { this.lean14 = 0; this.w().screen('gap'); G.power.set('call', false); this.emit('call:off', {}); G.folk?.hide('juno'); this.later(3.4, () => { this.held = null; this.stand(); this.carryOn(4); }); });
+    const G = this.G, t = this.talk('b_ask', .2, 'b_can', .3, 'b_proc', .2, 'b_typed', .2, 'b_what', .3, 'b_boats', 1.3, 'b_none', .2, 'b_wrote', .5, 'b_leave', .8, 'b_test', 1, 'b_plaque', .5, 'b_wait', .4, 'b_bit', .7, 'b_cross', .6, 'b_ok', .6, 'b_worry', .5, 'b_thanks', .8, 'b_read', .3, 'b_what2', .5, 'b_never', .3, 'b_tom', .3, 'b_right', .4, 'b_happy', .3, 'b_said', 1.2);
+    this.later(t, () => { this.lean14 = 0; this.w().screen('gap'); G.power.set('call', false); this.emit('call:off', {}); G.folk?.hide('juno'); this.later(2.6, () => { this.held = null; this.stand(); this.carryOn(4); }); });
   }
   // ---- 4: later
   later4(G, q) { const M = this.w(); M.bench(2); M.screen('gap'); if (q) this.setDoor('key', 0); this.swing('key', 0, 1); this.bar4 = 0; const t = this.talk(q ? 1 : .3, 'n_back'); this.later(t + .4, () => this.pulse(1)); void G; }
@@ -74,16 +78,15 @@ export class PerfectMission extends Told {
   later4Tick(dt) {
     const F = this.flags, O = this.L.objectives, M = this.w(), G = this.G; if (F.bed) return; F.t = ((F.t || 0) + dt) % 2.4; if (this.bar4) G.power.set('bar', F.t < 1.2, true);
     const away = () => { this.bar4 = 0; G.power.set('bar', false); M.screen('dark'); this.emit('bar:off', {}); };
-    if (this.bar4 && !this.busy && !F.clear) { if (this.bar4 < 3) { if (this.use(dt, O.bar.p, 2.1, 'Hold E for later', .2)) { const n = this.bar4; away(); this.talk(n === 1 ? 'n_later' : 'n_later2'); this.obj(n === 1 ? 'Wash the plate' : 'Put the clock away', n === 1 ? O.sink.p : O.clock.p, 1.4); F.job = n; } } else if (this.use(dt, O.bar.p, 2.3, 'Hold E to clear it', 1)) { F.clear = 1; away(); this.S.cleared = true; this.emit('bar:clear', {}); const t = this.talk(.5, 'n_clear'); this.later(t, () => { M.screen('off'); G.power.set('wall', false); this.obj('Go to bed', O.bed.p, O.bed.r); F.done = 1; }); } }
-    if (F.job === 1 && this.use(dt, O.sink.p, 1.4, 'Hold E to wash the plate', 3)) { F.job = 0; this.emit('plate', {}); M.bench(3); this.obj('', null); this.later(1.2, () => { this.pulse(2); this.obj('Later', O.bar.p, 1.9); }); }
+    if (this.bar4 && !this.busy && !F.clear) { if (this.bar4 < 3) { if (this.use(dt, O.bar.p, 2.1, 'Hold E for later', .2)) { away(); this.talk('n_later'); this.obj('Put the clock away', O.clock.p, 1.4); F.job = 2; } } else if (this.use(dt, O.bar.p, 2.3, 'Hold E to clear it', 1)) { F.clear = 1; away(); this.S.cleared = true; this.emit('bar:clear', {}); const t = this.talk(.5, 'n_clear'); this.later(t, () => { M.screen('off'); G.power.set('wall', false); this.obj('Go to bed', O.bed.p, O.bed.r); F.done = 1; }); } }
     if (F.job === 2 && this.use(dt, O.clock.p, 1.5, 'Hold E to fit the minute wheel', 2)) { F.job = 0; this.emit('wheel', {}); this.obj('', null); this.talk(.3, 'n_wheel'); this.later(2.6, () => { this.pulse(3); this.once('n_bar', .8); this.obj('Clear the bar', O.bar.p, 1.9); }); }
     if (F.done && this.use(dt, O.bed.p, 1.7, 'Hold E to put the light out', .6)) { F.bed = 1; this.obj('', null); G.power.set('home', false); this.emit('light:out', {}); this.later(2.2, () => this.to(5, 1.6, 2.6)); }
   }
   // ---- 5: twelve minutes past three
-  three(G) { const P = G.player, M = this.w(); P.sit = 0; M.phone(1); this.m4471 = this.cit(-3.0, 15.5, 160); if (this.m4471) this.m4471.cit.look = 0; const t = this.talk(2.4, 'p_sleep', .8, 'p_up'); this.later(t, () => { this.flags.go = 1; this.flags.d = 0; this.at5 = [P.pos.x, P.pos.z]; this.obj('Walk up and down, and practice', null); }); }
+  three(G) { const P = G.player, M = this.w(); P.sit = 0; M.phone(1); this.m4471 = this.cit(-3.0, 15.5, 160); if (this.m4471) this.m4471.cit.look = 0; const t = this.talk(1.4, 'p_sleep', .5, 'p_up'); this.later(t, () => { this.flags.go = 1; this.flags.d = 0; this.at5 = [P.pos.x, P.pos.z]; this.obj('Walk up and down, and practice', null); }); }
   threeTick(dt, x, z) {
     const F = this.flags, G = this.G; if (F.end || !F.go) return; F.t = (F.t || 0) + dt; if (this.at5) { const d = hyp(x - this.at5[0], z - this.at5[1]); if (d < 1) F.d += d; this.at5 = [x, z]; }
-    const n = F.n || 0; if (n < 3) { if (!this.busy && (F.d > 4.5 || F.t > 16)) { F.d = F.t = 0; F.n = n + 1; this.talk(...[['p_one', .7, 'p_no'], ['p_two', .5, 'p_better'], ['p_three', .9, 'p_right']][n]); } return; }
+    const n = F.n || 0; if (n < 3) { if (!this.busy && (F.d > 2.6 || F.t > 7)) { F.d = F.t = 0; F.n = n + 1; this.talk(...[['p_one', .5, 'p_no'], ['p_two', .4, 'p_better'], ['p_three', .7, 'p_right']][n]); } return; }
     if (this.busy) return; if (!F.ready) { F.ready = 1; this.w().phone(2); this.obj('Call her', null); } this.prompt = 'Hold E to call Juno'; this.needT = .9; if (G.input.use) F.h = (F.h || 0) + dt; else F.h = 0; this.useT = F.h || 0; if (F.h > .9) this.red();
   }
   red() {

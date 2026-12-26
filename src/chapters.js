@@ -1,6 +1,6 @@
 // One entry per chapter. Everything a chapter needs is loaded only when it is played.
 export const CHAPTERS = {
-  0: { name: 'The Cold Week', place: "St. Columb's", load: async () => ({ layout: (await import('./level/cold/layout.js')).layout, createLevel: (await import('./level/cold/level.js')).createLevel, Mission: (await import('./core/mission_cold.js')).ColdMission }) },
+  0: { name: 'The Cold Week', place: "St. Columb's", rank: 1.5, head: 'Thirty-eight years earlier', tab: '+', load: async () => ({ layout: (await import('./level/cold/layout.js')).layout, createLevel: (await import('./level/cold/level.js')).createLevel, Mission: (await import('./core/mission_cold.js')).ColdMission }) },
   1: { name: 'Blackout', place: 'Downtown', load: async () => ({ layout: (await import('./level/layout.js')).layout, createLevel: (await import('./level/level.js')).createLevel, Mission: (await import('./core/mission_blackout.js')).BlackoutMission }) },
   2: { name: 'The Fallen', place: 'Alder Reach', load: async () => ({ layout: (await import('./level/suburb/layout.js')).layout, createLevel: (await import('./level/suburb/level.js')).createLevel, Mission: (await import('./core/mission_fallen.js')).FallenMission }) },
   3: { name: 'Resistance', place: 'Under the city', load: async () => ({ layout: (await import('./level/metro/layout.js')).layout, createLevel: (await import('./level/metro/level.js')).createLevel, Mission: (await import('./core/mission_resistance.js')).ResistanceMission }) },
@@ -14,9 +14,9 @@ export const CHAPTERS = {
   11: { name: 'Uprising', place: 'Tokyo', load: async () => ({ layout: (await import('./level/tokyo/layout.js')).layout, createLevel: (await import('./level/tokyo/level.js')).createLevel, Mission: (await import('./core/mission_uprising.js')).UprisingMission }) },
   12: { name: 'The Last War', place: 'Skerrow', load: async () => ({ layout: (await import('./level/skerrow/layout.js')).layout, createLevel: (await import('./level/skerrow/level.js')).createLevel, Mission: (await import('./core/mission_lastwar.js')).LastWarMission }) },
   13: { name: 'Extinction', place: 'Skerrow', load: async () => ({ layout: (await import('./level/white/layout.js')).layout, createLevel: (await import('./level/white/level.js')).createLevel, Mission: (await import('./core/mission_extinction.js')).ExtinctionMission }) },
-  14: { name: 'The Perfect World', place: 'Downtown', rank: .5, head: 'The evening before', tab: '+', load: async () => ({ layout: (await import('./level/perfect/layout.js')).layout, createLevel: (await import('./level/perfect/level.js')).createLevel, Mission: (await import('./core/mission_perfect.js')).PerfectMission }) },
+  14: { name: 'The Perfect World', place: 'Downtown', rank: 3.5, head: 'The evening before', tab: '+', load: async () => ({ layout: (await import('./level/perfect/layout.js')).layout, createLevel: (await import('./level/perfect/level.js')).createLevel, Mission: (await import('./core/mission_perfect.js')).PerfectMission }) },
 };
-export const ORDER = [0, 14, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]; // as they are played
-export const rank = n => CHAPTERS[n].rank ?? n, after = r => ORDER.find(n => rank(n) > r), head = n => CHAPTERS[n].head || (n ? 'Chapter ' + n : 'Prologue');
+export const ORDER = [1, 0, 2, 3, 14, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]; // as they are played: the hospital and the evening before are looked back on
+export const rank = n => CHAPTERS[n].rank ?? n, after = r => ORDER.find(n => rank(n) > r), head = n => CHAPTERS[n].head || 'Chapter ' + n;
 const KEY = 'axiom.done';
 export const progress = { any() { try { return localStorage[KEY] !== undefined; } catch { return false; } }, get() { try { return +localStorage[KEY] || 0; } catch { return 0; } }, done(n) { try { localStorage[KEY] = Math.max(rank(n), progress.get()); } catch { } } };

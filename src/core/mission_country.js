@@ -35,7 +35,7 @@ export class CountryMission extends Mission {
   farTitan() { if (this.titan.mode !== 'far') this.titan.go(this.L.titan.far, { far: true }); }
   // ---- 0: out of the tunnel
   meadow(G) { this.intro = !G.TEST && !this.seenIntro; this.seenIntro = true; const go = () => { this.obj('Go through the tunnel', [0, 0, 32], 2); this.spawn('m0'); this.spawn('arch0'); this.spawn('arch1'); }; if (this.intro) this.open(go); else go(); }
-  open(done) { const S = this.G.story; this.G.events.emit('story:open4', {}); S.run('opening four', [[.8, () => S.show('<b>EIGHT DAYS LATER</b><span>The northern line, April 2, 2066</span>')], [4.6, () => { S.show(''); S.say('co_open1'); }], [10.6, () => S.say('co_open2')], [15.8, () => { S.shot('live'); S.say('co_open3'); }]], 18.6, () => done?.()); }
+  open(done) { const S = this.G.story; this.G.events.emit('story:open4', {}); S.run('opening four', [[.8, () => S.show('<b>APRIL 2, 2066</b><span>The northern line, eight days after the attack</span>')], [4.6, () => { S.show(''); S.say('co_open1'); }], [10.6, () => S.say('co_open2')], [15.8, () => { S.shot('live'); S.say('co_open3'); }]], 18.6, () => done?.()); }
   meadowTick(dt, z, x, G) {
     const F = this.flags, O = this.L.objectives; if (z < 33.5 && !F.out) { F.out = 1; G.events.emit('country:out', {}); this.talk('m_out', 'm_ask', 'm_look'); this.later(3.4, () => { this.obj('Cross the valley, north', O.fence.p, 4); }); this.later(12, () => this.once('m_grass')); }
     if (F.out && (F.oT = (F.oT || 0) + dt) > 24) { this.once('m_radio'); if (F.oT > 34) this.once('a_welcome'); }

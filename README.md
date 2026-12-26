@@ -6,11 +6,11 @@ A sci-fi first-person shooter that runs in a web browser, on a computer, phone o
 
 It is being made one chapter at a time. Playable now:
 
-- **Prologue: The Cold Week.** January 2027. You are eight years old, in a hospital at night, when the lights go out.
-- **The Perfect World.** September 2065. The evening before: a warm street, a walk home, and a birthday.
 - **Chapter 1: Blackout.** 2065. From a ruined lobby to the last radio in the metro.
+- **The Cold Week.** Looked back on: January 2027. You are eight years old, in a hospital at night, when the lights go out.
 - **Chapter 2: The Fallen.** Six months later, a flooded suburb in the fog, and the first people you have seen alive.
 - **Chapter 3: Resistance.** The people under the city, and what it takes to keep them there.
+- **The Perfect World.** Looked back on: September 2065, the evening before. A warm street, a walk home, and a birthday.
 - **Chapter 4: Machine Country.** Out in the open for the first time, through a valley the machines have been rebuilding.
 - **Chapter 5: The Long Road.** One night, one storm, five trailers behind a tractor, and everything that wants to climb aboard.
 - **Chapter 6: The Foundry.** A works that never stops, three ways in, and something very large on the floor.
